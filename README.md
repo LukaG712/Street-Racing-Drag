@@ -1,6 +1,6 @@
-# Built Different
+# Apex Racer
 
- Turbo Racer is a lightweight, browser‑based arcade racing game built with
+ Apex Racer is a lightweight, browser‑based arcade racing game built with
 Phaser 3 (no bundler, pure ES modules).  The game includes a garage, a
 shop, and a physics‑driven race scene that supports engines, turbos, and a
 wide range of upgrade parts.
