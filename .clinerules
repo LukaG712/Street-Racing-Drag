@@ -1,0 +1,8 @@
+Project: web-based pixel car racer (Phaser 3.x, plain ES modules, no bundler yet).
+- Use the global Phaser from the script tag. Never import Phaser. Phaser 3 only, not 4.
+- Game data lives in data/*.json. Reference parts by id, never by name.
+- physics.js is pure math: no fetch, no Phaser, no DOM.
+- Keep files under ~300 lines. Split into modules when they grow.
+- Only change the files the task needs. Do not add features I did not ask for.
+- All saving goes through save.js, which has a save version number.
+- When finished, list the changed files and tell me how to test it.
