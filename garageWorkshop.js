@@ -49,7 +49,7 @@ export class GarageWorkshop {
     wall.strokeRoundedRect(width / 2 - 130, 42, 260, 36, 6);
     this.container.add(wall);
 
-    const signText = this.scene.add.text(width / 2, 60, 'APEX RACER TUNING', {
+    const signText = this.scene.add.text(width / 2, 60, 'STREET DRAG GARAGE', {
       fontSize: '15px',
       fontStyle: 'bold',
       color: '#38bdf8'

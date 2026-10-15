@@ -31,13 +31,13 @@ export default class MenuScene extends Phaser.Scene {
     }
 
     // 2. Game Title Banner
-    this.add.text(cx, Math.max(50, height * 0.12), 'APEX RACER', {
+    this.add.text(cx, Math.max(50, height * 0.12), 'STREET DRAG', {
       fontSize: '46px',
       fontStyle: 'bold',
       color: '#facc15'
     }).setOrigin(0.5);
 
-    this.add.text(cx, Math.max(88, height * 0.12 + 42), 'TURBO PIXEL RACER', {
+    this.add.text(cx, Math.max(88, height * 0.12 + 42), 'DRAG RACING', {
       fontSize: '14px',
       fontStyle: 'bold',
       color: '#38bdf8'
