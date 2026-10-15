@@ -1,5 +1,5 @@
 // Synchronous car builder – creates a stats object from parts data
-export function buildCar(partsData, carId, engineId, upgrades = []) {
+export function buildCar(partsData, carId, engineId, upgrades = [], tuning = null, engineHealth = 100) {
   const carDef = partsData.cars.find(c => c.id === carId);
   const engineDef = partsData.engines.find(e => e.id === engineId);
   if (!carDef || !engineDef) {
@@ -48,5 +48,18 @@ export function buildCar(partsData, carId, engineId, upgrades = []) {
       };
     }
   }
-  return stats;
+   // Apply tuning overrides if provided
+   if (tuning) {
+     if (tuning.finalDriveMultiplier !== undefined) {
+       stats.finalDriveMultiplier = tuning.finalDriveMultiplier;
+     }
+     if (Array.isArray(tuning.gearRatiosOverrides) && tuning.gearRatiosOverrides.length === 5) {
+       stats.gearRatios = tuning.gearRatiosOverrides;
+     }
+     if (tuning.tirePressure !== undefined) {
+       stats.tirePressure = tuning.tirePressure;
+     }
+   }
+   stats.engineHealth = engineHealth;
+   return stats;
 }

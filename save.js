@@ -44,8 +44,7 @@ export function setInstalledEngineForCar(carId, engineId) {
   const val = localStorage.getItem(INSTALLED_KEY);
   const obj = val ? JSON.parse(val) : {};
   obj[carId] = engineId;
-  localStorage.setItem(INSTALLED_KEY, JSON.stringify(obj));
-}
+108 | }
 // Turbo functions
 export function getOwnedTurboIds() {
   const val = localStorage.getItem('game_owned_turbo_ids');
@@ -89,7 +88,45 @@ export function setInstalledUpgradeForCar(carId, slot, upgradeId) {
   const val = localStorage.getItem(UPGRADE_INSTALLED_KEY);
   const obj = val ? JSON.parse(val) : {};
   const carInstalls = obj[carId] || {};
-  carInstalls[slot] = upgradeId;
-  obj[carId] = carInstalls;
+ 92 |   carInstalls[slot] = upgradeId;
+ 93 |   obj[carId] = carInstalls;
+ 94 | }
+// Tuning persistence per car
+const TUNING_KEY = 'game_tuning_per_car';
+export function getCarTuning(carId) {
+  const val = localStorage.getItem(TUNING_KEY);
+  const obj = val ? JSON.parse(val) : {};
+  return obj[carId] || null;
+}
+export function setCarTuning(carId, tuning) {
+  const val = localStorage.getItem(TUNING_KEY);
+  const obj = val ? JSON.parse(val) : {};
+  obj[carId] = tuning;
+  localStorage.setItem(TUNING_KEY, JSON.stringify(obj));
+}
   localStorage.setItem(UPGRADE_INSTALLED_KEY, JSON.stringify(obj));
+}
+// Current car key for switching
+const CURRENT_CAR_KEY = 'game_current_car_id';
+
+export function getCurrentCarId() {
+  const val = localStorage.getItem(CURRENT_CAR_KEY);
+  return val ? parseInt(val, 10) : null;
+}
+
+export function setCurrentCarId(id) {
+  localStorage.setItem(CURRENT_CAR_KEY, id.toString());
+}
+// Engine health per car (0-100)
+const ENGINE_HEALTH_KEY = 'game_engine_health_per_car';
+export function getEngineHealth(carId) {
+  const val = localStorage.getItem(ENGINE_HEALTH_KEY);
+  const obj = val ? JSON.parse(val) : {};
+  return obj[carId] ?? 100;
+}
+export function setEngineHealth(carId, health) {
+  const val = localStorage.getItem(ENGINE_HEALTH_KEY);
+  const obj = val ? JSON.parse(val) : {};
+  obj[carId] = health;
+  localStorage.setItem(ENGINE_HEALTH_KEY, JSON.stringify(obj));
 }

@@ -1,6 +1,6 @@
 // Phaser is available globally via CDN script
 import * as save from '../save.js'; // optional, can be used later
-import { getInstalledTurboForCar, getInstalledUpgradeForCar } from '../save.js';
+import { getInstalledTurboForCar, getInstalledUpgradeForCar, getCurrentCarId } from '../save.js';
 import { CarPhysics } from '../physics.js';
 import { buildCar } from '../carBuilder.js';
 
@@ -32,13 +32,19 @@ export default class RaceScene extends Phaser.Scene {
       });
     this.physics.add.existing(this.car);
     this.car.body.setCollideWorldBounds(false);
-    // Physics handler
-    // Get parts data from registry
+    // Check engine health before starting race
     const parts = this.registry.get('parts');
-    // Determine selected car and engine
     const ownedCars = save.getOwnedCarIds();
-    const selectedCar = ownedCars[0] || parts.cars[0].id;
-     const selectedEngine = save.getInstalledEngineForCar(selectedCar) || parts.engines[0].id;
+    const currentCar = save.getCurrentCarId();
+    const selectedCar = currentCar || ownedCars[0] || parts.cars[0].id;
+    const health = save.getEngineHealth(selectedCar);
+    if (health <= 0) {
+      this.add.text(200, 200, 'Engine needs repair before racing', { color: '#f00' });
+      this.scene.start('GarageScene');
+      this.scene.stop();
+      return;
+    }
+    const selectedEngine = save.getInstalledEngineForCar(selectedCar) || parts.engines[0].id;
      // Build stats for the car
       // Gather installed upgrades for selected car
       const slots = ['intake', 'exhaust', 'ECU', 'tires', 'weight', 'finalDrive', 'nitrous'];
@@ -157,10 +163,26 @@ export default class RaceScene extends Phaser.Scene {
        this.timerText.setText(`Finish! ${totalTime.toFixed(2)}s`);
        // stop car movement
        this.car.body.setVelocity(0, 0);
-       // Award money based on time (inverse relationship)
-       const reward = Math.max(0, Math.floor(20000 / totalTime));
-       const current = save.getMoney();
-       save.setMoney(current + reward);
+        // Award money based on time (inverse relationship)
+        const reward = Math.max(0, Math.floor(20000 / totalTime));
+        const current = save.getMoney();
+        save.setMoney(current + reward);
+        // Reduce engine health based on nitrous usage and turbo activity
+        const carId = getCurrentCarId();
+        let health = save.getEngineHealth(carId);
+        // Nitro usage
+        if (this.physicsScene.nitrousActive) {
+          health -= 5; // 5% per race
+        }
+        // Turbo boost
+        if (this.physicsScene.turbo && this.physicsScene.turboMultiplier > 1) {
+          health -= 3; // 3% per race
+        }
+        health = Math.max(0, Math.floor(health));
+        save.setEngineHealth(carId, health);
+        if (health === 0) {
+          this.add.text(200, 220, 'Engine damaged, repair required', { color: '#f00' });
+        }
        // Notify GarageScene to update UI if active
        const garage = this.scene.get('GarageScene');
        if (garage && typeof garage.updateMoneyDisplay === 'function') {
