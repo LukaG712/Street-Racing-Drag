@@ -10,7 +10,7 @@ export function buildCar(partsData, carId, engineId, upgrades = [], tuning = nul
     power: engineDef.power,
     weight: carDef.weight + engineDef.weight,
     redline: engineDef.redline,
-    gearRatios: engineDef.gearRatios ?? [3.5, 2.1, 1.4, 1.0, 0.8],
+    gearRatios: carDef.gearRatios ?? engineDef.gearRatios ?? [3.5, 2.1, 1.4, 1.0, 0.8],
     turbo: null, // will hold turbo definition if installed
   };
   // Apply upgrades in fixed order by slot
@@ -50,11 +50,11 @@ export function buildCar(partsData, carId, engineId, upgrades = [], tuning = nul
   }
    // Apply tuning overrides if provided
    if (tuning) {
-     if (tuning.finalDriveMultiplier !== undefined) {
-       stats.finalDriveMultiplier = tuning.finalDriveMultiplier;
-     }
      if (Array.isArray(tuning.gearRatiosOverrides) && tuning.gearRatiosOverrides.length === 5) {
        stats.gearRatios = tuning.gearRatiosOverrides;
+     }
+     if (tuning.finalDriveMultiplier !== undefined) {
+       stats.gearRatios = stats.gearRatios.map(r => r * tuning.finalDriveMultiplier);
      }
      if (tuning.tirePressure !== undefined) {
        stats.tirePressure = tuning.tirePressure;

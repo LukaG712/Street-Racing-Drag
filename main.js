@@ -10,13 +10,6 @@ import TuningScene from './scenes/TuningScene.js';
    width: window.innerWidth,
    height: window.innerHeight,
    backgroundColor: 0x000000,
-   physics: {
-     default: 'arcade',
-     arcade: {
-       gravity: { y: 0 },
-       debug: false
-     }
-   },
    scale: {
      mode: Phaser.Scale.FIT,
      autoCenter: Phaser.Scale.CENTER_BOTH

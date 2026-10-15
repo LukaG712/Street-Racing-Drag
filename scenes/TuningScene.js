@@ -23,7 +23,18 @@ export default class TuningScene extends Phaser.Scene {
       this.add.text(10, 10, 'Car not found', { color: '#f00' });
       return;
     }
-    this.engine = this.parts.engines.find(e => e.id === this.car.defaultEngine);
+    const installedEngineId = save.getInstalledEngineForCar(this.carId);
+    const isCompatible = (engine) => engine
+      && (!engine.compatible_cars || engine.compatible_cars.includes(this.carId));
+    this.engine = this.parts.engines.find((engine) =>
+      engine.id === installedEngineId && isCompatible(engine))
+      || this.parts.engines.find((engine) =>
+        engine.id === this.car.defaultEngine && isCompatible(engine))
+      || this.parts.engines.find(isCompatible);
+    if (!this.engine) {
+      this.add.text(10, 10, 'No compatible engine found', { color: '#f00' });
+      return;
+    }
     this.turbo = this.parts.turbos.find(t => t.id === save.getInstalledTurboForCar(this.carId));
     this.upgrades = this.parts.upgrades;
 
@@ -33,8 +44,13 @@ export default class TuningScene extends Phaser.Scene {
       gearRatiosOverrides: null,
       tirePressure: 30,
     };
-    if (!this.tuning.gearRatiosOverrides) {
-      this.tuning.gearRatiosOverrides = this.engine.gearRatios.slice();
+    if (!Array.isArray(this.tuning.gearRatiosOverrides)
+      || this.tuning.gearRatiosOverrides.length !== 5) {
+      this.tuning.gearRatiosOverrides = (
+        this.car.gearRatios
+        || this.engine.gearRatios
+        || [3.5, 2.1, 1.4, 1.0, 0.8]
+      ).slice();
     }
 
     // UI layout constants
@@ -57,10 +73,11 @@ export default class TuningScene extends Phaser.Scene {
     this.add.text(labelX, y, 'Gear Ratios:').setOrigin(0, 0.5);
     y += 20;
     for (let i = 0; i < 5; i++) {
-      const gearLabel = this.add.text(labelX + i * 110, y, `G${i + 1}`);
-      const valText = this.add.text(valueX, y, this.tuning.gearRatiosOverrides[i].toFixed(2)).setOrigin(0, 0.5);
-      const btnMinus = this.add.text(buttonX, y, '-').setOrigin(0.5).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.changeGearRatio(i, -0.05));
-      const btnPlus = this.add.text(buttonX + 20, y, '+').setOrigin(0.5).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.changeGearRatio(i, 0.05));
+      const columnX = 20 + i * 110;
+      this.add.text(columnX, y, `G${i + 1}`);
+      const valText = this.add.text(columnX + 30, y, this.tuning.gearRatiosOverrides[i].toFixed(2));
+      const btnMinus = this.add.text(columnX + 70, y, '-').setInteractive({ useHandCursor: true }).on('pointerdown', () => this.changeGearRatio(i, -0.05));
+      const btnPlus = this.add.text(columnX + 90, y, '+').setInteractive({ useHandCursor: true }).on('pointerdown', () => this.changeGearRatio(i, 0.05));
       this.gearTexts[i] = valText;
       this.gearButtons.push({ minus: btnMinus, plus: btnPlus });
       y += 25;
@@ -78,6 +95,9 @@ export default class TuningScene extends Phaser.Scene {
     this.graph = this.add.graphics();
     this.graph.setPosition(margin, y);
     this.graph.setSize(600, 300);
+    this.add.text(margin + 570, y + 315, 'RPM');
+    this.add.text(margin, y + 10, 'Power (kW)');
+    this.add.text(margin, y + 25, 'Torque (Nm)');
     this.updateDynoGraph();
 
     // Back button
@@ -94,7 +114,7 @@ export default class TuningScene extends Phaser.Scene {
   }
 
   changeGearRatio(index, delta) {
-    const newVal = Phaser.Math.Clamp(this.tuning.gearRatiosOverrides[index] + delta, 1.5, 5.0);
+    const newVal = Phaser.Math.Clamp(this.tuning.gearRatiosOverrides[index] + delta, 0.1, 5.0);
     this.tuning.gearRatiosOverrides[index] = newVal;
     this.gearTexts[index].setText(newVal.toFixed(2));
     this.saveAndRefresh();
@@ -121,7 +141,6 @@ export default class TuningScene extends Phaser.Scene {
     this.graph.lineStyle(1, 0xffffff);
     this.graph.strokeRect(0, 0, width, height);
     // Scale factors
-    const rpmScale = width / peak;
     const powerScale = height / this.engine.power;
     const torqueScale = height / this.engine.torque;
     // Plot power
@@ -136,10 +155,5 @@ export default class TuningScene extends Phaser.Scene {
     this.graph.moveTo(0, height - this.engine.torque * torqueScale);
     this.graph.lineTo(width, height - this.engine.torque * torqueScale);
     this.graph.strokePath();
-    // Labels
-    this.graph.fillStyle(0xffffff);
-    this.graph.fillText('RPM', width - 30, height + 15);
-    this.graph.fillText('Power (kW)', 0, 10);
-    this.graph.fillText('Torque (Nm)', 0, 25);
   }
 }

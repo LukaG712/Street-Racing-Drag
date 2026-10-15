@@ -21,25 +21,24 @@ wide range of upgrade parts.
    └─ ...
 data/
   └─ parts.json        ← cars, engines, turbos, upgrades
-scripts/
-  └─ balance.js        ← run a quarter‑mile simulation
+balance.js             ← run a quarter‑mile simulation
 index.html
 ```
 
 ## 🎮 Running the game
-1. **Open `index.html`** in any modern browser (Chrome, Edge, Firefox).
-2. The game loads the Phaser CDN automatically.
-3. Use the UI to buy cars, upgrade parts, and race.
+1. Start a local server from the project root with `python -m http.server 8000`.
+2. Open `http://localhost:8000` in a modern browser (Chrome, Edge, Firefox).
+3. The game loads the Phaser CDN automatically. Use the UI to buy cars, upgrade parts, and race.
 
- The project does not require a build step – simply edit the files in the
- project root and reload `index.html`.
+The game uses ES modules and JSON assets, so it must be served over HTTP rather
+than opened directly as a `file://` URL. No build step is required.
 
 ## 📈 Balance simulation
 The `balance.js` script demonstrates how the physics engine behaves for
 different car builds.
 
 ```bash
-node scripts/balance.js
+node balance.js
 ```
 
 It prints a table of quarter‑mile times for every car with
@@ -53,8 +52,8 @@ Key points:
 * Prices are set so that after 2‑3 races a player can afford each upgrade.
 * Stat modifiers are expressed as multipliers (e.g., `{"power": 0.05}` for a
   5 % power boost) or absolute changes (`{"weight": -100}`).
-* The balance script verifies that stock cars run ~16 s, good builds ~12 s, and
-  top builds < 9 s.
+* The balance script prints comparative quarter-mile times using the current
+  physics parameters; it does not enforce fixed target times.
 
 ## 📦 Installation (optional)
 The game uses only vanilla JS, so no installation is required.  If you want to

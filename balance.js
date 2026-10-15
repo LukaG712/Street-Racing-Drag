@@ -8,13 +8,15 @@
 //
 // The simulation uses the same physics model that the game uses.
 
-const fs = require('fs');
-const path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildCar } from './carBuilder.js';
+import { CarPhysics } from './physics.js';
 
 // Load data
-const partsData = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'parts.json'), 'utf8'));
-const { buildCar } = require('./carBuilder.js');
-const { CarPhysics } = require('./physics.js');
+const directory = path.dirname(fileURLToPath(import.meta.url));
+const partsData = JSON.parse(fs.readFileSync(path.join(directory, 'data', 'parts.json'), 'utf8'));
 
 // Helper to simulate a quarter‑mile.
 function simulate(carId, engineId, upgrades = []) {
@@ -23,7 +25,10 @@ function simulate(carId, engineId, upgrades = []) {
   const physics = new CarPhysics(null, car, stats);
   physics.setThrottle(1); // full throttle
   if (stats.turbo) physics.setTurbo(stats.turbo);
-  if (stats.nitrous) physics.setNitrous(stats.nitrous);
+  if (stats.nitrous) {
+    physics.setNitrous(stats.nitrous);
+    physics.activateNitrous();
+  }
 
   const distance = 402.3; // meters
   let time = 0;
@@ -37,12 +42,13 @@ function simulate(carId, engineId, upgrades = []) {
 
 // Simulation parameters
 const carIds = partsData.cars.map(c => c.id);
-const engineId = partsData.engines[0].id; // use the first engine as the default starter
 const allUpgrades = partsData.upgrades;
 
 // Run simulations
 const results = [];
 for (const carId of carIds) {
+  const car = partsData.cars.find((definition) => definition.id === carId);
+  const engineId = car.defaultEngine;
   const stockTime = simulate(carId, engineId, []);
   const upgradedTime = simulate(carId, engineId, allUpgrades);
   results.push({ carId, stockTime, upgradedTime });

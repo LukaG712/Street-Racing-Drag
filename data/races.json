@@ -1,0 +1,19 @@
+{
+  "quartermile": {
+    "name": "Quarter Mile",
+    "distance_km": 0.402336
+  },
+  "halfmile": {
+    "name": "Half Mile",
+    "distance_km": 0.804672
+  },
+  "zero100": {
+    "name": "0-100 km/h",
+    "target_speed_kmh": 100
+  },
+  "roll": {
+    "name": "Roll Race",
+    "target_speed_kmh": 100,
+    "start_speed_kmh": 60
+  }
+}
