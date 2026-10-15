@@ -3,14 +3,22 @@ export class CarPhysics {
     this.scene = scene;
     this.car = car;
     this.power = stats.power ?? 1000; // kW
+    this.torque = stats.torque ?? this.power * 1.2; // Nm
     this.weight = stats.weight ?? 1500; // kg
     this.redline = stats.redline ?? 7000; // rpm
+    this.traction = Math.min(1, Math.max(0, stats.traction ?? 0.7)); // 0-1 grip factor
     this.gearRatios = stats.gearRatios ?? [3.5, 2.1, 1.4, 1.0, 0.8];
-    if (![this.power, this.weight, this.redline].every(Number.isFinite)
-      || this.power < 0 || this.weight <= 0 || this.redline <= 0
+    // Launch tuning
+    this.launchRPM = stats.launchRPM ?? 0;
+    this.launchBoost = stats.launchBoost ?? 1.0;
+    this.customRevLimiter = stats.revLimiter ?? null;
+    this.boostPressure = stats.boostPressure ?? 0;
+    this.nosDelivery = stats.nosDelivery ?? 1.0;
+    if (![this.power, this.torque, this.weight, this.redline].every(Number.isFinite)
+      || this.power < 0 || this.torque < 0 || this.weight <= 0 || this.redline <= 0
       || !Array.isArray(this.gearRatios) || this.gearRatios.length === 0
       || !this.gearRatios.every((ratio) => Number.isFinite(ratio) && ratio > 0)) {
-      throw new RangeError('Car physics requires valid power, weight, redline, and gear ratios');
+      throw new RangeError('Car physics requires valid power, torque, weight, redline, and gear ratios');
     }
     this.gearIndex = 0;
     this.rpm = 0;
@@ -57,11 +65,11 @@ export class CarPhysics {
   }
   reset() {
     this.gearIndex = 0;
-    this.rpm = 0;
+    this.rpm = this.launchRPM || 0;
     this.throttle = 0;
     this.topSpeed = 0;
     this.speed = 0;
-    this.turboMultiplier = 1;
+    this.turboMultiplier = this.launchBoost || 1;
     this.turboElapsed = 0;
     this.deactivateNitrous();
   }
@@ -99,14 +107,23 @@ export class CarPhysics {
     } else {
       this.rpm -= 2000 * deltaSec; // decelerate
     }
-    // Rev limiter at redline
-    this.rpm = Math.max(0, Math.min(this.redline, this.rpm));
+    // Rev limiter at redline (or custom limit)
+    const effectiveRedline = this.customRevLimiter || this.redline;
+    this.rpm = Math.max(0, Math.min(effectiveRedline, this.rpm));
     const gearRatio = this.gearRatios[this.gearIndex];
     let effectivePower = this.power * this.turboMultiplier;
-    if (this.nitrousActive && this.nitrous) {
-      effectivePower *= this.nitrous.powerMultiplier;
+    // Manual boost pressure adds to turbo multiplier
+    if (this.boostPressure > 0) {
+      effectivePower *= (1 + this.boostPressure / 30);
     }
-    const speed = (this.rpm / this.redline) * (effectivePower / this.weight) * gearRatio * 200; // units/sec
+    if (this.nitrousActive && this.nitrous) {
+      effectivePower *= (1 + (this.nitrous.powerMultiplier - 1) * this.nosDelivery);
+    }
+    // Traction limits effective power (wheelspin at launch)
+    const tractionLimitedPower = effectivePower * this.traction;
+    // Torque contributes to low-RPM acceleration (more punch off the line)
+    const torqueBoost = 1 + 0.4 * (this.torque / this.power) * (1 - this.rpm / this.redline);
+    const speed = (this.rpm / this.redline) * (tractionLimitedPower * torqueBoost / this.weight) * gearRatio * 200; // units/sec
     this.speed = speed;
     // Update top speed
     if (speed > this.topSpeed) this.topSpeed = speed;

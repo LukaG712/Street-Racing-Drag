@@ -3,6 +3,9 @@ import * as save from '../save.js'; // optional, can be used later
 import { getInstalledTurboForCar, getInstalledUpgradeForCar, getCurrentCarId, setCurrentCarId } from '../save.js';
 import { CarPhysics } from '../physics.js';
 import { buildCar } from '../carBuilder.js';
+import { EngineAudio } from '../engineAudio.js';
+import { RaceTrack } from '../raceTrack.js';
+import { RaceHUD } from '../raceHud.js';
 
 export default class RaceScene extends Phaser.Scene {
   constructor() {
@@ -25,7 +28,12 @@ export default class RaceScene extends Phaser.Scene {
      this.finishLine = this.add.line(this.finishDistance, finishY, 0, -50, 0, 50, 0xffffff).setLineWidth(4);
      // Update finish line Y on resize
     this.scale.on('resize', this.handleResize, this);
-    this.events.once('shutdown', () => this.scale.off('resize', this.handleResize, this));
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', this.handleResize, this);
+      if (this.engineAudio) this.engineAudio.stop();
+      if (this.raceTrack) this.raceTrack.destroy();
+      if (this.raceHud) this.raceHud.destroy();
+    });
     // Check engine health before starting race
     const parts = this.registry.get('parts');
     const ownedCars = save.getOwnedCarIds();
@@ -58,7 +66,9 @@ export default class RaceScene extends Phaser.Scene {
     }
      // Build stats for the car
       // Gather installed upgrades for selected car
-      const slots = ['intake', 'exhaust', 'ECU', 'tires', 'weight', 'finalDrive', 'nitrous'];
+      const slots = ['intake', 'exhaust', 'ECU', 'engineInternal', 'forcedInduction',
+        'fuelSystem', 'engineManagement', 'flywheel', 'transmission', 'tires',
+        'weight', 'suspension', 'aero', 'brakes', 'finalDrive', 'nitrous'];
       const upgrades = [];
       for (const slot of slots) {
         const upgradeId = getInstalledUpgradeForCar(selectedCar, slot);
@@ -87,32 +97,37 @@ export default class RaceScene extends Phaser.Scene {
       if (stats.nitrous) {
         this.physicsScene.setNitrous(stats.nitrous);
       }
-     this.throttleKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.UP);
+      this.engineAudio = new EngineAudio(this.sound.context);
+      this.engineAudio.setEngineConfig(selectedEngine);
+      this.engineAudio.start();
+      this.raceTrack = new RaceTrack(this);
+      this.raceTrack.create(this.startDistance, this.finishDistance, this.car);
+      this.raceHud = new RaceHUD(this);
+      this.raceHud.create();
+      this.throttleKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.UP);
       this.shiftKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
       this.nitrousKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.N);
       this.nitrousActive = false;
       this.nitrousUsed = false;
-     this.prevShiftDown = false;
-     // New flags for staged start
-     this.reactionTime = null;
-     this.falseStart = false;
-     this.retryButton = null;
-     this.resultsContainer = null;
-     this.countdownText = this.add.text(400, 300, '', { fontSize: '64px', color: '#fff' }).setOrigin(0.5);
-     this.countdownText.setText('Amber 3');
-     this.timerText = this.add.text(10, 10, '', { color: '#fff' });
-     this.countdown = 3;
-     this.countdownEvent = this.time.addEvent({
-       delay: 1000,
-       callback: this.updateCountdown,
-       callbackScope: this,
-       loop: true
-     });
-     this.raceStarted = false;
-     // this.raceFinished = false; // already set above
-     // this.raceStartTime = 0;   // already set above
-    this.raceFinished = false;
-    this.raceStartTime = null;
+      this.prevShiftDown = false;
+      // New flags for staged start
+      this.reactionTime = null;
+      this.falseStart = false;
+      this.retryButton = null;
+      this.resultsContainer = null;
+      this.countdownText = this.add.text(400, 300, '', { fontSize: '64px', color: '#fff' }).setOrigin(0.5);
+      this.countdownText.setText('Amber 3');
+      this.timerText = this.add.text(10, 10, '', { color: '#fff' });
+      this.countdown = 3;
+      this.countdownEvent = this.time.addEvent({
+        delay: 1000,
+        callback: this.updateCountdown,
+        callbackScope: this,
+        loop: true
+      });
+      this.raceStarted = false;
+      this.raceFinished = false;
+      this.raceStartTime = null;
     // Load selected race mode from registry (set by MenuScene)
     const raceModes = this.cache.json.get('races');
     this.raceMode = this.registry.get('raceMode') || 'quartermile';
@@ -122,8 +137,8 @@ export default class RaceScene extends Phaser.Scene {
     this.startTimer = this.raceConfig.target_speed_kmh ? (this.raceMode !== 'roll') : true;
   }
   handleResize() {
-    this.finishLine.setY(this.cameras.main.height / 2);
     this.updateFinishDistance();
+    if (this.raceTrack) this.raceTrack.drawFinishLine(this.finishDistance);
   }
 
   updateFinishDistance() {
@@ -134,29 +149,36 @@ export default class RaceScene extends Phaser.Scene {
     } else {
       this.finishDistance = Infinity;
     }
-    this.finishLine.setVisible(Boolean(isDistanceRace));
-    this.finishLine.setX(Number.isFinite(this.finishDistance)
-      ? this.finishDistance
-      : this.cameras.main.width - 100);
+    this.finishLine.setVisible(false);
+    if (this.raceTrack) this.raceTrack.drawFinishLine(this.finishDistance);
   }
    updateCountdown() {
      this.countdown--;
      if (this.countdown > 0) {
        this.countdownText.setText(`Amber ${this.countdown}`);
+       if (this.raceTrack) this.raceTrack.setCountdown(this.countdown);
      } else {
        this.countdownText.setText('Go!');
        this.countdownEvent.remove();
-      this.raceStarted = true;
-      if (this.startTimer) {
-        this.raceStartTime = performance.now();
-      }
+       this.raceStarted = true;
+       if (this.raceTrack) this.raceTrack.setGreen();
+       if (this.startTimer) {
+         this.raceStartTime = performance.now();
+       }
        this.countdownText.setAlpha(0); // hide after start
+       // Reset physics with launch tuning at race start
+       if (this.physicsScene) {
+         this.physicsScene.reset();
+         this.physicsScene.setThrottle(0);
+       }
      }
    }
 
   update() {
     if (!this.raceStarted && !this.falseStart && !this.raceFinished && this.throttleKey.isDown) {
       this.falseStart = true;
+      if (this.engineAudio) this.engineAudio.stop();
+      if (this.raceTrack) this.raceTrack.setFalseStart();
       this.countdownEvent.remove();
       this.countdownText.setText('False start');
       if (!this.retryButton) {
@@ -169,7 +191,12 @@ export default class RaceScene extends Phaser.Scene {
       return;
     }
 
-    if (!this.raceStarted || this.raceFinished) return;
+    if (!this.raceStarted || this.raceFinished) {
+      if (this.engineAudio && !this.raceFinished && !this.falseStart) {
+        this.engineAudio.update(0, 0, 1.0, this.game.loop.delta);
+      }
+      return;
+    }
 
     const now = performance.now();
     const pixelPerKm = this.cameras.main.width / 1.609;
@@ -179,6 +206,7 @@ export default class RaceScene extends Phaser.Scene {
       if (speedKmh >= startSpeedKmh) {
         this.startTimer = true;
         this.raceStartTime = now;
+        this.engineTemp = 180;
       }
     }
     if (this.startTimer && this.reactionTime === null && this.throttleKey.isDown) {
@@ -188,6 +216,7 @@ export default class RaceScene extends Phaser.Scene {
     this.physicsScene.setThrottle(this.throttleKey.isDown ? 1 : 0);
     if (this.shiftKey.isDown && !this.prevShiftDown) {
       this.physicsScene.shiftUp();
+      if (this.engineAudio) this.engineAudio.shiftUp();
     }
     if (this.nitrousKey.isDown && !this.nitrousActive) {
       this.physicsScene.activateNitrous();
@@ -199,10 +228,43 @@ export default class RaceScene extends Phaser.Scene {
     }
     this.prevShiftDown = this.shiftKey.isDown;
     this.physicsScene.update(this.game.loop.delta);
+    if (this.engineAudio) {
+      this.engineAudio.update(
+        this.physicsScene.rpm,
+        this.physicsScene.throttle,
+        this.physicsScene.turboMultiplier,
+        this.game.loop.delta
+      );
+    }
+    if (this.raceTrack) {
+      const isRevLimiter = this.physicsScene.rpm >= this.physicsScene.redline * 0.985;
+      this.raceTrack.update(this.car.x, this.physicsScene.throttle, this.nitrousActive, isRevLimiter);
+    }
 
-    if (this.raceStartTime !== null) {
-      const elapsed = (performance.now() - this.raceStartTime) / 1000;
-      this.timerText.setText(`Time: ${elapsed.toFixed(2)}s`);
+    // Engine temperature simulation
+    this.engineTemp = this.engineTemp ?? 180;
+    const load = this.physicsScene.throttle * this.physicsScene.turboMultiplier;
+    const tempChange = load * 0.5 - (200 - this.engineTemp) * 0.02; // heat up under load, cool down when idle
+    this.engineTemp = Math.max(160, Math.min(300, this.engineTemp + tempChange * (this.game.loop.delta / 1000)));
+
+    // Wheelspin detection (low speed, high throttle, low traction)
+    const wheelspin = this.physicsScene.throttle > 0.5
+      && this.physicsScene.speed < 50
+      && Math.random() < (1 - this.physicsScene.traction) * 0.3;
+
+    const elapsed = this.raceStartTime !== null ? (performance.now() - this.raceStartTime) / 1000 : null;
+    if (this.raceHud) {
+      this.raceHud.update({
+        rpm: this.physicsScene.rpm,
+        redline: this.physicsScene.redline,
+        speedKmh,
+        gearIndex: this.physicsScene.gearIndex,
+        turboMultiplier: this.physicsScene.turboMultiplier,
+        nitrousActive: this.nitrousActive,
+        elapsedTime: elapsed,
+        engineTemp: Math.round(this.engineTemp),
+        wheelspin
+      });
     }
 
     const distanceReached = this.raceConfig.distance_km
@@ -212,6 +274,7 @@ export default class RaceScene extends Phaser.Scene {
     if (!distanceReached && !targetSpeedReached) return;
 
     this.raceFinished = true;
+    if (this.engineAudio) this.engineAudio.stop();
     const totalTime = (performance.now() - this.raceStartTime) / 1000;
     this.timerText.setText(`Finish! ${totalTime.toFixed(2)}s`);
     this.physicsScene.setThrottle(0);
@@ -245,6 +308,7 @@ export default class RaceScene extends Phaser.Scene {
      this.reactionTime = null;
      this.raceFinished = false;
     this.raceStartTime = null;
+    this.engineTemp = 180;
      this.countdown = 3;
      this.countdownText.setText('Amber 3');
      this.countdownText.setAlpha(1);
@@ -266,6 +330,14 @@ export default class RaceScene extends Phaser.Scene {
     this.car.x = this.startDistance;
     // Reset physics state for a clean restart
     if (this.physicsScene) this.physicsScene.reset();
+    if (this.engineAudio) {
+      this.engineAudio.stop();
+      this.engineAudio.start();
+    }
+    if (this.raceTrack) {
+      this.raceTrack.setCountdown(3);
+      this.raceTrack.drawFinishLine(this.finishDistance);
+    }
     this.nitrousActive = false;
     this.nitrousUsed = false;
     this.startTimer = this.raceConfig.target_speed_kmh ? (this.raceMode !== 'roll') : true;
@@ -294,6 +366,7 @@ export default class RaceScene extends Phaser.Scene {
      // Garage button
      const garageBtn = this.add.text(500, 450, 'Garage', { fontSize: '28px', color: '#ffcc00' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
      garageBtn.on('pointerdown', () => {
+       if (this.engineAudio) this.engineAudio.stop();
        this.scene.start('GarageScene');
        this.scene.stop();
      });

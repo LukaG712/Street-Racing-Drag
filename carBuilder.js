@@ -8,14 +8,20 @@ export function buildCar(partsData, carId, engineId, upgrades = [], tuning = nul
   // Base stats derived from selected car and engine
   const stats = {
     power: engineDef.power,
+    torque: engineDef.torque ?? engineDef.power * 1.2,
     weight: carDef.weight + engineDef.weight,
     redline: engineDef.redline,
     gearRatios: carDef.gearRatios ?? engineDef.gearRatios ?? [3.5, 2.1, 1.4, 1.0, 0.8],
     turbo: null, // will hold turbo definition if installed
+    traction: carDef.traction ?? 0.7,
   };
   // Apply upgrades in fixed order by slot
-  const slotOrder = ['intake', 'exhaust', 'ECU', 'tires', 'weight', 'finalDrive', 'nitrous'];
-  // Build a map of slot->upgrade
+  const slotOrder = [
+    'intake', 'exhaust', 'ECU', 'engineInternal', 'forcedInduction',
+    'fuelSystem', 'engineManagement', 'flywheel', 'transmission',
+    'tires', 'weight', 'suspension', 'aero', 'brakes', 'finalDrive', 'nitrous'
+  ];
+  // Build a map of slot->upgrade (last upgrade per slot wins)
   const upgradeMap = {};
   for (const up of upgrades) {
     if (up.slot) upgradeMap[up.slot] = up;
@@ -24,24 +30,32 @@ export function buildCar(partsData, carId, engineId, upgrades = [], tuning = nul
     const up = upgradeMap[slot];
     if (!up) continue;
     const mods = up.modifiers || {};
-    // Power percentage
+    // Power percentage multiplier
     if (mods.power !== undefined) {
       stats.power *= 1 + mods.power;
     }
-    // Weight absolute addition
+    // Torque percentage multiplier
+    if (mods.torque !== undefined) {
+      stats.torque *= 1 + mods.torque;
+    }
+    // Weight absolute addition (kg)
     if (mods.weight !== undefined) {
       stats.weight += mods.weight;
     }
-    // Traction addition (not used yet)
+    // Traction addition (0-1 scale)
     if (mods.traction !== undefined) {
       stats.traction = (stats.traction || 0) + mods.traction;
     }
-    // Gear ratio multiplicative
+    // Gear ratio multiplicative (applies to all ratios)
     if (mods.gearRatio !== undefined) {
       stats.gearRatios = stats.gearRatios.map(r => r * (1 + mods.gearRatio));
     }
-    // Nitro special handling
-    if (slot === 'nitrous' && mods.powerMultiplier !== undefined) {
+    // Redline percentage multiplier (rpm)
+    if (mods.redline !== undefined) {
+      stats.redline = Math.floor(stats.redline * (1 + mods.redline));
+    }
+    // Nitrous special handling
+    if ((slot === 'nitrous' || slot === 'fuelSystem') && mods.powerMultiplier !== undefined) {
       stats.nitrous = {
         powerMultiplier: mods.powerMultiplier,
         duration: mods.duration || 3,
@@ -61,5 +75,14 @@ export function buildCar(partsData, carId, engineId, upgrades = [], tuning = nul
      }
    }
    stats.engineHealth = engineHealth;
+   // Pass through tuning parameters for physics
+   if (tuning) {
+     stats.launchRPM = tuning.launchRPM;
+     stats.launchBoost = tuning.launchBoost;
+     stats.revLimiter = tuning.revLimiter;
+     stats.shiftPoints = tuning.shiftPoints;
+     stats.boostPressure = tuning.boostPressure;
+     stats.nosDelivery = tuning.nosDelivery;
+   }
    return stats;
 }
