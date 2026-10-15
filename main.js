@@ -4,6 +4,8 @@ import GarageScene from './scenes/GarageScene.js';
 import RaceScene from './scenes/RaceScene.js';
 import SettingsScene from './scenes/SettingsScene.js';
 import TuningScene from './scenes/TuningScene.js';
+import TournamentScene from './scenes/TournamentScene.js';
+import MultiplayerScene from './scenes/MultiplayerScene.js';
 
  const config = {
    type: Phaser.AUTO,
@@ -14,7 +16,7 @@ import TuningScene from './scenes/TuningScene.js';
      mode: Phaser.Scale.FIT,
      autoCenter: Phaser.Scale.CENTER_BOTH
    },
-    scene: [BootScene, MenuScene, GarageScene, RaceScene, SettingsScene, TuningScene]
+    scene: [BootScene, MenuScene, GarageScene, RaceScene, SettingsScene, TuningScene, TournamentScene, MultiplayerScene]
  };
 
  const game = new Phaser.Game(config);

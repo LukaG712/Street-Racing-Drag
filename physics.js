@@ -34,6 +34,15 @@ export class CarPhysics {
     this.nitrous = null; // nitrous definition
     this.nitrousActive = false;
     this.nitrousTimer = 0;
+    // Temperatures (°F)
+    this.oilTemp = 180;
+    this.transTemp = 170;
+    this.engineTemp = 180;
+    // Parts wear multiplier (0-1, 1 = new, lower = more worn = less power)
+    this.wearMultiplier = 1.0;
+    // Split timing tracking
+    this.splitTimes = {}; // distance -> time
+    this.distanceTraveled = 0;
   }
 
   setThrottle(value) {
@@ -72,6 +81,24 @@ export class CarPhysics {
     this.turboMultiplier = this.launchBoost || 1;
     this.turboElapsed = 0;
     this.deactivateNitrous();
+    this.oilTemp = 180;
+    this.transTemp = 170;
+    this.engineTemp = 180;
+    this.splitTimes = {};
+    this.distanceTraveled = 0;
+  }
+  // Apply parts wear (0-1 multiplier, reduces power)
+  setWearMultiplier(multiplier) {
+    this.wearMultiplier = Math.max(0.2, Math.min(1.0, multiplier));
+  }
+  // Record split time at a given distance marker
+  recordSplit(distanceLabel, distanceMeters, elapsedSec) {
+    if (!this.splitTimes[distanceLabel]) {
+      this.splitTimes[distanceLabel] = { distance: distanceMeters, time: elapsedSec };
+    }
+  }
+  getSplitTime(distanceLabel) {
+    return this.splitTimes[distanceLabel] ?? null;
   }
   // Update turbo boost over time according to lag
   updateTurbo(delta) {
@@ -111,7 +138,7 @@ export class CarPhysics {
     const effectiveRedline = this.customRevLimiter || this.redline;
     this.rpm = Math.max(0, Math.min(effectiveRedline, this.rpm));
     const gearRatio = this.gearRatios[this.gearIndex];
-    let effectivePower = this.power * this.turboMultiplier;
+    let effectivePower = this.power * this.turboMultiplier * this.wearMultiplier;
     // Manual boost pressure adds to turbo multiplier
     if (this.boostPressure > 0) {
       effectivePower *= (1 + this.boostPressure / 30);
@@ -128,6 +155,16 @@ export class CarPhysics {
     // Update top speed
     if (speed > this.topSpeed) this.topSpeed = speed;
     this.car.x += speed * deltaSec;
+    this.distanceTraveled += speed * deltaSec;
+    // Temperature simulation
+    const load = this.throttle * this.turboMultiplier;
+    // Engine/oil heat up under load, cool down when idle
+    const oilChange = load * 0.8 - (200 - this.oilTemp) * 0.015;
+    this.oilTemp = Math.max(160, Math.min(320, this.oilTemp + oilChange * deltaSec));
+    const transChange = load * 0.6 - (190 - this.transTemp) * 0.012;
+    this.transTemp = Math.max(150, Math.min(300, this.transTemp + transChange * deltaSec));
+    const engChange = load * 1.0 - (200 - this.engineTemp) * 0.018;
+    this.engineTemp = Math.max(160, Math.min(340, this.engineTemp + engChange * deltaSec));
   }
 }
 

@@ -1,19 +1,33 @@
 {
+  "eighthmile": {
+    "name": "1/8 Mile Sprint (201m)",
+    "distance_km": 0.201168
+  },
   "quartermile": {
-    "name": "Quarter Mile",
+    "name": "1/4 Mile Drag (402m)",
     "distance_km": 0.402336
   },
   "halfmile": {
-    "name": "Half Mile",
+    "name": "1/2 Mile Speed (804m)",
     "distance_km": 0.804672
   },
   "zero100": {
-    "name": "0-100 km/h",
+    "name": "0-100 km/h Sprint",
     "target_speed_kmh": 100
   },
   "roll": {
-    "name": "Roll Race",
+    "name": "Highway Roll Race",
     "target_speed_kmh": 100,
     "start_speed_kmh": 60
+  },
+  "career": {
+    "name": "Career Series",
+    "series": [
+      { "id": "career_novice", "name": "Novice Night", "race": "eighthmile", "requiredRep": 0, "reward": 1500, "repReward": 50 },
+      { "id": "career_street", "name": "Street Outlaws", "race": "quartermile", "requiredRep": 100, "reward": 3000, "repReward": 100 },
+      { "id": "career_pro", "name": "Pro Drag Circuit", "race": "quartermile", "requiredRep": 300, "reward": 6000, "repReward": 150 },
+      { "id": "career_elite", "name": "Elite Half-Mile", "race": "halfmile", "requiredRep": 600, "reward": 12000, "repReward": 250 },
+      { "id": "career_champion", "name": "Champion's Sprint", "race": "eighthmile", "requiredRep": 1000, "reward": 25000, "repReward": 500 }
+    ]
   }
 }

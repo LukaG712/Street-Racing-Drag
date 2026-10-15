@@ -1,6 +1,8 @@
 // MenuScene.js
 // Main menu with cyber/retro arcade background, mode cards, and styled buttons.
 
+import * as save from '../save.js';
+
 export default class MenuScene extends Phaser.Scene {
   constructor() {
     super({ key: 'MenuScene' });
@@ -43,10 +45,12 @@ export default class MenuScene extends Phaser.Scene {
 
     // 3. Race Mode Selection Cards
     const modes = [
+      { key: 'eighthmile', label: '1/8 Mile Sprint (201m)' },
       { key: 'quartermile', label: '1/4 Mile Drag (402m)' },
       { key: 'halfmile', label: '1/2 Mile Speed (804m)' },
       { key: 'zero100', label: '0-100 KM/H Sprint' },
       { key: 'roll', label: 'Highway Roll Race' },
+      { key: 'career', label: 'CAREER MODE', special: true },
     ];
     this.selectedMode = this.registry.get('raceMode') || 'quartermile';
 
@@ -86,8 +90,12 @@ export default class MenuScene extends Phaser.Scene {
 
     // PLAY Button (Large glowing blue)
     this.createNavButton(cx, btnStartY, '🏁 PLAY / RACE', '#ffffff', '#0284c7', () => {
-      this.registry.set('raceMode', this.selectedMode);
-      this.scene.start('RaceScene');
+      if (this.selectedMode === 'career') {
+        this.startCareerRace();
+      } else {
+        this.registry.set('raceMode', this.selectedMode);
+        this.scene.start('RaceScene');
+      }
     }, 280, 44, '17px');
 
     // GARAGE Button
@@ -99,6 +107,40 @@ export default class MenuScene extends Phaser.Scene {
     this.createNavButton(cx, btnStartY + 104, '⚙️ SETTINGS', '#94a3b8', '#0f172a', () => {
       this.scene.start('SettingsScene');
     }, 280, 36, '13px');
+
+    // TOURNAMENT Button
+    this.createNavButton(cx, btnStartY + 158, '🏆 TOURNAMENT', '#a855f7', '#0f172a', () => {
+      this.scene.start('TournamentScene');
+    }, 280, 36, '14px');
+
+    // MULTIPLAYER Button
+    this.createNavButton(cx, btnStartY + 212, '🌐 ONLINE MULTIPLAYER', '#38bdf8', '#0f172a', () => {
+      this.scene.start('MultiplayerScene');
+    }, 280, 36, '14px');
+  }
+
+  startCareerRace() {
+    // Load races data to find career series
+    const raceModes = this.cache.json.get('races');
+    if (!raceModes || !raceModes.career) {
+      this.scene.start('RaceScene');
+      return;
+    }
+    const careerProgress = save.getCareerProgress();
+    const currentRep = save.getReputation();
+    // Find next available career race
+    const nextEvent = raceModes.career.series.find((s) =>
+      !careerProgress.includes(s.race) && s.requiredRep <= currentRep
+    );
+    if (!nextEvent) {
+      // All career races completed or none available
+      this.add.text(this.cameras.main.width / 2, this.cameras.main.height / 2,
+        'All career races completed!', { fontSize: '24px', color: '#facc15' }).setOrigin(0.5);
+      return;
+    }
+    this.registry.set('raceMode', nextEvent.race);
+    this.registry.set('careerEvent', nextEvent);
+    this.scene.start('RaceScene');
   }
 
   drawModeCard(graphics, x, y, w, h, isSelected) {

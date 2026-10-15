@@ -1,11 +1,17 @@
 // Phaser is available globally via CDN script
-import * as save from '../save.js'; // optional, can be used later
-import { getInstalledTurboForCar, getInstalledUpgradeForCar, getCurrentCarId, setCurrentCarId } from '../save.js';
+import * as save from '../save.js';
+import {
+  getInstalledTurboForCar, getInstalledUpgradeForCar,
+  getCurrentCarId, setCurrentCarId,
+  addReputation, getReputation, addCareerRace, getCareerProgress,
+  setPersonalBest, getPersonalBest, degradePartsWear, getPartsWear
+} from '../save.js';
 import { CarPhysics } from '../physics.js';
 import { buildCar } from '../carBuilder.js';
 import { EngineAudio } from '../engineAudio.js';
 import { RaceTrack } from '../raceTrack.js';
 import { RaceHUD } from '../raceHud.js';
+import { TournamentScene } from '../scenes/TournamentScene.js';
 
 export default class RaceScene extends Phaser.Scene {
   constructor() {
@@ -97,6 +103,23 @@ export default class RaceScene extends Phaser.Scene {
       if (stats.nitrous) {
         this.physicsScene.setNitrous(stats.nitrous);
       }
+     // Apply parts wear multiplier (average wear across all installed parts)
+     const allSlots = ['intake', 'exhaust', 'ECU', 'engineInternal', 'forcedInduction',
+       'fuelSystem', 'engineManagement', 'flywheel', 'transmission', 'tires',
+       'weight', 'suspension', 'aero', 'brakes', 'finalDrive', 'nitrous'];
+     let totalWear = 100;
+     let wearCount = 0;
+     allSlots.forEach((slot) => {
+       const w = getPartsWear(selectedCar, slot);
+       if (w !== undefined && w !== 100) {
+         totalWear += w;
+         wearCount++;
+       }
+     });
+     totalWear += health;
+     wearCount++;
+     const avgWear = totalWear / Math.max(1, wearCount);
+     this.physicsScene.setWearMultiplier(avgWear / 100);
       this.engineAudio = new EngineAudio(this.sound.context);
       this.engineAudio.setEngineConfig(selectedEngine);
       this.engineAudio.start();
@@ -241,18 +264,33 @@ export default class RaceScene extends Phaser.Scene {
       this.raceTrack.update(this.car.x, this.physicsScene.throttle, this.nitrousActive, isRevLimiter);
     }
 
-    // Engine temperature simulation
-    this.engineTemp = this.engineTemp ?? 180;
-    const load = this.physicsScene.throttle * this.physicsScene.turboMultiplier;
-    const tempChange = load * 0.5 - (200 - this.engineTemp) * 0.02; // heat up under load, cool down when idle
-    this.engineTemp = Math.max(160, Math.min(300, this.engineTemp + tempChange * (this.game.loop.delta / 1000)));
+    // Split timing: 60ft (18.288m), 330ft (100.584m), 1/8 mile (201.168m)
+    const raceStartX = this.startDistance;
+    const splitMarkers = [
+      { label: '60ft', distanceMeters: 18.288 },
+      { label: '330ft', distanceMeters: 100.584 },
+      { label: '1/8mi', distanceMeters: 201.168 },
+    ];
+    const elapsed = this.raceStartTime !== null ? (performance.now() - this.raceStartTime) / 1000 : null;
+    if (elapsed !== null) {
+      const raceDistMeters = (this.car.x - raceStartX) / (this.cameras.main.width / 1.609) * 1000;
+      splitMarkers.forEach((m) => {
+        if (raceDistMeters >= m.distanceMeters) {
+          this.physicsScene.recordSplit(m.label, m.distanceMeters, elapsed);
+        }
+      });
+    }
 
-    // Wheelspin detection (low speed, high throttle, low traction)
+    // Engine temperature simulation (from physics, but also track here for HUD)
+    this.engineTemp = this.physicsScene.engineTemp;
+    const oilTemp = this.physicsScene.oilTemp;
+    const transTemp = this.physicsScene.transTemp;
+
+    // Wheelspin detection
     const wheelspin = this.physicsScene.throttle > 0.5
       && this.physicsScene.speed < 50
       && Math.random() < (1 - this.physicsScene.traction) * 0.3;
 
-    const elapsed = this.raceStartTime !== null ? (performance.now() - this.raceStartTime) / 1000 : null;
     if (this.raceHud) {
       this.raceHud.update({
         rpm: this.physicsScene.rpm,
@@ -263,7 +301,12 @@ export default class RaceScene extends Phaser.Scene {
         nitrousActive: this.nitrousActive,
         elapsedTime: elapsed,
         engineTemp: Math.round(this.engineTemp),
-        wheelspin
+        oilTemp: Math.round(oilTemp),
+        transTemp: Math.round(transTemp),
+        wheelspin,
+        split60ft: this.physicsScene.getSplitTime('60ft'),
+        split330ft: this.physicsScene.getSplitTime('330ft'),
+        split18mi: this.physicsScene.getSplitTime('1/8mi'),
       });
     }
 
@@ -279,7 +322,52 @@ export default class RaceScene extends Phaser.Scene {
     this.timerText.setText(`Finish! ${totalTime.toFixed(2)}s`);
     this.physicsScene.setThrottle(0);
 
-    const reward = Math.max(0, Math.floor(20000 / totalTime));
+    // Parts wear degradation from racing
+    const wearSlots = ['engineInternal', 'forcedInduction', 'transmission', 'tires', 'brakes'];
+    wearSlots.forEach((slot) => {
+      degradePartsWear(this.carId, slot, 5); // 5% wear per race
+    });
+
+    // Calculate reward
+    const baseReward = Math.max(0, Math.floor(20000 / totalTime));
+    let reward = baseReward;
+    let repReward = 0;
+
+    // Career mode integration
+    const raceModes = this.cache.json.get('races');
+    const careerData = raceModes.career;
+    const isCareerRace = careerData && careerData.series.some((s) => s.race === this.raceMode);
+    const careerProgress = getCareerProgress();
+    const currentRep = getReputation();
+
+    if (isCareerRace && !careerProgress.includes(this.raceMode)) {
+      // Find the career event for this race type
+      const careerEvent = careerData.series.find((s) => s.race === this.raceMode && s.requiredRep <= currentRep);
+      if (careerEvent) {
+        addCareerRace(this.raceMode);
+        reward += careerEvent.reward;
+        repReward += careerEvent.repReward;
+        addReputation(careerEvent.repReward);
+      }
+    } else {
+      // Regular race rep gain
+      repReward = Math.floor(totalTime < 12 ? 25 : 10);
+      addReputation(repReward);
+    }
+
+    // Personal best tracking
+    const isNewBest = setPersonalBest(this.raceMode, totalTime);
+
+    // Tournament mode integration
+    const tournamentRound = this.registry.get('tournamentRound');
+    if (tournamentRound !== undefined && tournamentRound !== null) {
+      const tournamentReward = this.registry.get('tournamentReward') || 0;
+      const tournamentRepReward = this.registry.get('tournamentRepReward') || 0;
+      // Player wins if they finished the race (completed = true)
+      TournamentScene.recordTournamentResult(true, tournamentReward, tournamentRepReward);
+      this.registry.set('tournamentRound', undefined);
+    }
+
     save.setMoney(save.getMoney() + reward);
 
     let health = save.getEngineHealth(this.carId);
@@ -299,7 +387,7 @@ export default class RaceScene extends Phaser.Scene {
     if (garage && typeof garage.updateMoneyDisplay === 'function') {
       garage.updateMoneyDisplay();
     }
-    this.showResultsPanel(totalTime, this.physicsScene.topSpeed, this.reactionTime, reward);
+    this.showResultsPanel(totalTime, this.physicsScene.topSpeed, this.reactionTime, reward, repReward, isNewBest, this.physicsScene.splitTimes);
   }
 
    restartRace() {
@@ -343,28 +431,35 @@ export default class RaceScene extends Phaser.Scene {
     this.startTimer = this.raceConfig.target_speed_kmh ? (this.raceMode !== 'roll') : true;
    }
 
-   showResultsPanel(totalTime, topSpeed, reactionTime, reward) {
+   showResultsPanel(totalTime, topSpeed, reactionTime, reward, repReward, isNewBest, splitTimes) {
      if (this.resultsContainer) this.resultsContainer.destroy();
      this.resultsContainer = this.add.container(0, 0);
-     const bg = this.add.rectangle(400, 300, 600, 400, 0x000000, 0.8);
+     const bg = this.add.rectangle(400, 300, 600, 420, 0x000000, 0.85);
      this.resultsContainer.add(bg);
      const texts = [
       `${this.raceConfig.name} Result`,
        `Race Time: ${totalTime.toFixed(2)} s`,
+       `60ft: ${splitTimes && splitTimes['60ft'] ? splitTimes['60ft'].toFixed(3) : '---'} s`,
+       `330ft: ${splitTimes && splitTimes['330ft'] ? splitTimes['330ft'].toFixed(3) : '---'} s`,
+       `1/8mi: ${splitTimes && splitTimes['1/8mi'] ? splitTimes['1/8mi'].toFixed(3) : '---'} s`,
        `Top Speed: ${topSpeed.toFixed(2)} units/s`,
        `Reaction Time: ${reactionTime !== null ? reactionTime.toFixed(2) : 'N/A'} ms`,
-       `Payout: $${reward}`
+       `Payout: $${reward}`,
+       `Rep: +${repReward}`,
+       isNewBest ? 'PERSONAL BEST!' : ''
      ];
      texts.forEach((t, i) => {
-       const txt = this.add.text(400, 200 + i * 40, t, { fontSize: '28px', color: '#fff' }).setOrigin(0.5);
+       if (!t) return;
+       const color = t === 'PERSONAL BEST!' ? '#facc15' : '#fff';
+       const txt = this.add.text(400, 170 + i * 34, t, { fontSize: '24px', color }).setOrigin(0.5);
        this.resultsContainer.add(txt);
      });
      // Retry button
-     const retryBtn = this.add.text(300, 450, 'Retry', { fontSize: '28px', color: '#ffcc00' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+     const retryBtn = this.add.text(300, 470, 'Retry', { fontSize: '24px', color: '#ffcc00' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
      retryBtn.on('pointerdown', () => this.restartRace());
      this.resultsContainer.add(retryBtn);
      // Garage button
-     const garageBtn = this.add.text(500, 450, 'Garage', { fontSize: '28px', color: '#ffcc00' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+     const garageBtn = this.add.text(500, 470, 'Garage', { fontSize: '24px', color: '#ffcc00' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
      garageBtn.on('pointerdown', () => {
        if (this.engineAudio) this.engineAudio.stop();
        this.scene.start('GarageScene');

@@ -141,13 +141,65 @@ export class RaceHUD {
     this.tempBar = this.scene.add.graphics();
     this.container.add(this.tempBar);
 
+    // Oil Temperature gauge
+    const oilLabel = this.scene.add.text(rightX, hudY + 150, 'OIL TEMP', {
+      fontSize: '11px',
+      fontStyle: 'bold',
+      color: '#a855f7'
+    });
+    this.oilValText = this.scene.add.text(rightX + rightBarW, hudY + 150, '180°F', {
+      fontSize: '11px',
+      color: '#c084fc'
+    }).setOrigin(1, 0);
+    this.container.add([oilLabel, this.oilValText]);
+
+    this.oilBar = this.scene.add.graphics();
+    this.container.add(this.oilBar);
+
+    // Transmission Temperature gauge
+    const transLabel = this.scene.add.text(rightX, hudY + 168, 'TRANS TEMP', {
+      fontSize: '11px',
+      fontStyle: 'bold',
+      color: '#38bdf8'
+    });
+    this.transValText = this.scene.add.text(rightX + rightBarW, hudY + 168, '170°F', {
+      fontSize: '11px',
+      color: '#67e8f9'
+    }).setOrigin(1, 0);
+    this.container.add([transLabel, this.transValText]);
+
+    this.transBar = this.scene.add.graphics();
+    this.container.add(this.transBar);
+
     // Wheelspin indicator
-    this.wheelspinText = this.scene.add.text(rightX, hudY + 150, '', {
+    this.wheelspinText = this.scene.add.text(rightX, hudY + 186, '', {
       fontSize: '11px',
       fontStyle: 'bold',
       color: '#ef4444'
     });
     this.container.add(this.wheelspinText);
+
+    // Split times (left side, below speedometer)
+    this.split60Text = this.scene.add.text(hudX + 75, hudY + 144, '60ft: ---', {
+      fontSize: '12px',
+      fontStyle: 'bold',
+      color: '#38bdf8'
+    });
+    this.container.add(this.split60Text);
+
+    this.split330Text = this.scene.add.text(hudX + 75, hudY + 162, '330ft: ---', {
+      fontSize: '12px',
+      fontStyle: 'bold',
+      color: '#38bdf8'
+    });
+    this.container.add(this.split330Text);
+
+    this.split18Text = this.scene.add.text(hudX + 75, hudY + 180, '1/8mi: ---', {
+      fontSize: '12px',
+      fontStyle: 'bold',
+      color: '#38bdf8'
+    });
+    this.container.add(this.split18Text);
 
     // 6. Top Screen Timing Banner
     this.createTopBanner(width);
@@ -184,7 +236,7 @@ export class RaceHUD {
     }
   }
 
-  update({ rpm, redline, speedKmh, gearIndex, turboMultiplier, nitrousActive, elapsedTime, engineTemp, wheelspin }) {
+  update({ rpm, redline, speedKmh, gearIndex, turboMultiplier, nitrousActive, elapsedTime, engineTemp, oilTemp, transTemp, wheelspin, split60ft, split330ft, split18mi }) {
     if (!this.container) return;
 
     // Speedometer
@@ -218,8 +270,22 @@ export class RaceHUD {
     const temp = engineTemp !== undefined ? engineTemp : 180;
     const tempNormalized = Math.min(1, Math.max(0, (temp - 160) / 240));
     this.tempValText.setText(`${temp}°F`);
-    this.drawTempBar(tempNormalized);
+    this.drawTempBar(tempNormalized, this.tempBar);
     this.tempValText.setStyle({ color: temp > 240 ? '#ef4444' : (temp > 200 ? '#f59e0b' : '#fbbf24') });
+
+    // Oil Temperature
+    const oil = oilTemp !== undefined ? oilTemp : 180;
+    const oilNorm = Math.min(1, Math.max(0, (oil - 160) / 240));
+    this.oilValText.setText(`${oil}°F`);
+    this.drawTempBar(oilNorm, this.oilBar);
+    this.oilValText.setStyle({ color: oil > 260 ? '#ef4444' : (oil > 220 ? '#f59e0b' : '#c084fc') });
+
+    // Transmission Temperature
+    const trans = transTemp !== undefined ? transTemp : 170;
+    const transNorm = Math.min(1, Math.max(0, (trans - 160) / 240));
+    this.transValText.setText(`${trans}°F`);
+    this.drawTempBar(transNorm, this.transBar);
+    this.transValText.setStyle({ color: trans > 250 ? '#ef4444' : (trans > 210 ? '#f59e0b' : '#67e8f9') });
 
     // Wheelspin indicator
     if (wheelspin) {
@@ -229,15 +295,20 @@ export class RaceHUD {
       this.wheelspinText.setText('');
     }
 
+    // Split times
+    this.split60Text.setText(split60ft !== null && split60ft !== undefined ? `60ft: ${split60ft.toFixed(3)}s` : '60ft: ---');
+    this.split330Text.setText(split330ft !== null && split330ft !== undefined ? `330ft: ${split330ft.toFixed(3)}s` : '330ft: ---');
+    this.split18Text.setText(split18mi !== null && split18mi !== undefined ? `1/8mi: ${split18mi.toFixed(3)}s` : '1/8mi: ---');
+
     // Timer
     if (elapsedTime !== null) {
       this.timerText.setText(`TIME: ${elapsedTime.toFixed(2)}s`);
     }
   }
 
-  drawTempBar(progress) {
-    if (!this.tempBar) return;
-    this.tempBar.clear();
+  drawTempBar(progress, barGraphics) {
+    if (!barGraphics) return;
+    barGraphics.clear();
     const { width, height } = this.scene.cameras.main;
     const hudY = Math.max(400, height - 190);
     const hudW = Math.min(840, width - 40);
@@ -246,11 +317,11 @@ export class RaceHUD {
     const barW = hudX + hudW - rightX - 25;
 
     const color = progress > 0.8 ? 0xef4444 : (progress > 0.5 ? 0xf59e0b : 0x22c55e);
-    this.tempBar.fillStyle(0x1e1b4b, 1);
-    this.tempBar.fillRoundedRect(rightX, hudY + 150, barW, 12, 3);
+    barGraphics.fillStyle(0x1e1b4b, 1);
+    barGraphics.fillRoundedRect(rightX, barGraphics === this.tempBar ? hudY + 150 : (barGraphics === this.oilBar ? hudY + 170 : hudY + 190), barW, 12, 3);
     if (progress > 0) {
-      this.tempBar.fillStyle(color, 1);
-      this.tempBar.fillRoundedRect(rightX, hudY + 150, Math.max(4, barW * progress), 12, 3);
+      barGraphics.fillStyle(color, 1);
+      barGraphics.fillRoundedRect(rightX, barGraphics === this.tempBar ? hudY + 150 : (barGraphics === this.oilBar ? hudY + 170 : hudY + 190), Math.max(4, barW * progress), 12, 3);
     }
   }
 
