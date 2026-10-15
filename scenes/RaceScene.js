@@ -13,11 +13,23 @@ export default class RaceScene extends Phaser.Scene {
     // Load assets if any
   }
 
-  create() {
+   create() {
     this.startDistance = 0;
-    this.finishDistance = 5000;
-    // Car sprite
-    this.car = this.add.rectangle(100, 300, 32, 64, 0xff0000);
+    // Place finish line near the right edge, leaving a margin
+    this.finishDistance = this.cameras.main.width - 100;
+     // Car sprite
+     this.car = this.add.rectangle(100, 300, 32, 64, 0xff0000);
+     // Visual finish line
+     const finishY = this.cameras.main.height / 2;
+     this.finishLine = this.add.line(this.finishDistance, finishY, 0, -50, 0, 50, 0xffffff).setLineWidth(4);
+     // Update finish line Y on resize
+      this.scale.on('resize', () => {
+        const newY = this.cameras.main.height / 2;
+        this.finishLine.setY(newY);
+        // Reposition finish line horizontally when canvas width changes
+        this.finishDistance = this.cameras.main.width - 100;
+        this.finishLine.setX(this.finishDistance);
+      });
     this.physics.add.existing(this.car);
     this.car.body.setCollideWorldBounds(false);
     // Physics handler

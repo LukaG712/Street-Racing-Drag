@@ -1,24 +1,24 @@
-# Pixel Car Racer
+# Turbo Racer
 
-Pixel Car Racer is a lightweight, browser‑based arcade racing game built with
+ Turbo Racer is a lightweight, browser‑based arcade racing game built with
 Phaser 3 (no bundler, pure ES modules).  The game includes a garage, a
 shop, and a physics‑driven race scene that supports engines, turbos, and a
 wide range of upgrade parts.
 
-This repository contains the game source, a simple **balance** script, and a
-ready‑to‑use upgrade catalogue.
+ This repository contains the game source, a balance simulation script, and a ready‑to‑use upgrade catalogue.
 
 ## 📦 Project structure
 ```
-src/
-  ├─ scenes/
-  │  ├─ GarageScene.js
-  │  ├─ RaceScene.js
-  │  └─ ...
-  ├─ carBuilder.js
-  ├─ physics.js
-  ├─ save.js
-  └─ ...
+ .
+   ├─ scenes/
+   │  ├─ GarageScene.js
+   │  ├─ RaceScene.js
+   │  └─ ...
+   ├─ carBuilder.js
+   ├─ physics.js
+   ├─ save.js
+   ├─ index.html
+   └─ ...
 data/
   └─ parts.json        ← cars, engines, turbos, upgrades
 scripts/
@@ -31,8 +31,8 @@ index.html
 2. The game loads the Phaser CDN automatically.
 3. Use the UI to buy cars, upgrade parts, and race.
 
-The project does not require a build step – simply edit the files and
-reload the page.
+ The project does not require a build step – simply edit the files in the
+ project root and reload `index.html`.
 
 ## 📈 Balance simulation
 The `balance.js` script demonstrates how the physics engine behaves for
