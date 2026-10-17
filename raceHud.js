@@ -1,6 +1,9 @@
 // RaceHUD - High-octane instrument cluster and heads-up display
 // Includes digital speedometer, segmented LED tachometer, shift light,
 // gear indicator, turbo boost gauge, nitrous status, and race timing.
+// Supports colorblind mode with patterns and text scaling.
+
+import { getColorblindMode, getTextScale } from './save.js';
 
 export class RaceHUD {
   constructor(scene) {
@@ -8,9 +11,17 @@ export class RaceHUD {
     this.container = null;
     this.tachBlocks = [];
     this.numBlocks = 22;
+    this.colorblindMode = false;
+    this.textScale = 1.0;
   }
 
-  create() {
+  async loadAccessibilitySettings() {
+    this.colorblindMode = await getColorblindMode();
+    this.textScale = await getTextScale();
+  }
+
+  async create() {
+    await this.loadAccessibilitySettings();
     const { width, height } = this.scene.cameras.main;
     this.container = this.scene.add.container(0, 0);
 
@@ -45,6 +56,7 @@ export class RaceHUD {
 
     this.gearText = this.scene.add.text(centerX, hudY + 71, '1', {
       fontSize: '44px',
+      fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     }).setOrigin(0.5);
@@ -52,6 +64,7 @@ export class RaceHUD {
 
     const gearLabel = this.scene.add.text(centerX, hudY + 116, 'GEAR', {
       fontSize: '11px',
+      fontFamily: '"Orbitron", sans-serif',
       color: '#94a3b8'
     }).setOrigin(0.5);
     this.container.add(gearLabel);
@@ -60,6 +73,7 @@ export class RaceHUD {
     const speedX = hudX + 75;
     this.speedText = this.scene.add.text(speedX, hudY + 62, '0', {
       fontSize: '56px',
+      fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#ffffff'
     }).setOrigin(0.5);
@@ -67,6 +81,7 @@ export class RaceHUD {
 
     const kmhLabel = this.scene.add.text(speedX, hudY + 104, 'KM/H', {
       fontSize: '14px',
+      fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     }).setOrigin(0.5);
@@ -74,6 +89,7 @@ export class RaceHUD {
 
     this.mphText = this.scene.add.text(speedX, hudY + 124, '0 MPH', {
       fontSize: '12px',
+      fontFamily: '"Orbitron", sans-serif',
       color: '#64748b'
     }).setOrigin(0.5);
     this.container.add(this.mphText);
@@ -87,6 +103,7 @@ export class RaceHUD {
 
     this.rpmText = this.scene.add.text(tachStartX + 60, hudY + 54, '0 RPM', {
       fontSize: '15px',
+      fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#e2e8f0'
     }).setOrigin(0, 0.5);
@@ -99,11 +116,13 @@ export class RaceHUD {
     // Boost meter
     const boostLabel = this.scene.add.text(rightX, hudY + 36, 'BOOST', {
       fontSize: '12px',
+      fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#a855f7'
     });
     this.boostValText = this.scene.add.text(rightX + rightBarW, hudY + 36, '0.0 PSI', {
       fontSize: '12px',
+      fontFamily: '"Orbitron", sans-serif',
       color: '#c084fc'
     }).setOrigin(1, 0);
     this.container.add([boostLabel, this.boostValText]);
@@ -114,11 +133,13 @@ export class RaceHUD {
     // Nitrous meter
     const nosLabel = this.scene.add.text(rightX, hudY + 84, 'NITROUS [N]', {
       fontSize: '12px',
+      fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     });
     this.nosValText = this.scene.add.text(rightX + rightBarW, hudY + 84, 'READY', {
       fontSize: '12px',
+      fontFamily: '"Orbitron", sans-serif',
       color: '#38bdf8'
     }).setOrigin(1, 0);
     this.container.add([nosLabel, this.nosValText]);
@@ -129,11 +150,13 @@ export class RaceHUD {
     // Engine Temperature gauge
     const tempLabel = this.scene.add.text(rightX, hudY + 132, 'ENGINE TEMP', {
       fontSize: '11px',
+      fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#f59e0b'
     });
     this.tempValText = this.scene.add.text(rightX + rightBarW, hudY + 132, '180°F', {
       fontSize: '11px',
+      fontFamily: '"Orbitron", sans-serif',
       color: '#fbbf24'
     }).setOrigin(1, 0);
     this.container.add([tempLabel, this.tempValText]);
@@ -144,11 +167,13 @@ export class RaceHUD {
     // Oil Temperature gauge
     const oilLabel = this.scene.add.text(rightX, hudY + 150, 'OIL TEMP', {
       fontSize: '11px',
+      fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#a855f7'
     });
     this.oilValText = this.scene.add.text(rightX + rightBarW, hudY + 150, '180°F', {
       fontSize: '11px',
+      fontFamily: '"Orbitron", sans-serif',
       color: '#c084fc'
     }).setOrigin(1, 0);
     this.container.add([oilLabel, this.oilValText]);
@@ -159,11 +184,13 @@ export class RaceHUD {
     // Transmission Temperature gauge
     const transLabel = this.scene.add.text(rightX, hudY + 168, 'TRANS TEMP', {
       fontSize: '11px',
+      fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     });
     this.transValText = this.scene.add.text(rightX + rightBarW, hudY + 168, '170°F', {
       fontSize: '11px',
+      fontFamily: '"Orbitron", sans-serif',
       color: '#67e8f9'
     }).setOrigin(1, 0);
     this.container.add([transLabel, this.transValText]);
@@ -174,6 +201,7 @@ export class RaceHUD {
     // Wheelspin indicator
     this.wheelspinText = this.scene.add.text(rightX, hudY + 186, '', {
       fontSize: '11px',
+      fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#ef4444'
     });
@@ -182,6 +210,7 @@ export class RaceHUD {
     // Split times (left side, below speedometer)
     this.split60Text = this.scene.add.text(hudX + 75, hudY + 144, '60ft: ---', {
       fontSize: '12px',
+      fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     });
@@ -189,6 +218,7 @@ export class RaceHUD {
 
     this.split330Text = this.scene.add.text(hudX + 75, hudY + 162, '330ft: ---', {
       fontSize: '12px',
+      fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     });
@@ -196,10 +226,19 @@ export class RaceHUD {
 
     this.split18Text = this.scene.add.text(hudX + 75, hudY + 180, '1/8mi: ---', {
       fontSize: '12px',
+      fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     });
     this.container.add(this.split18Text);
+
+    // Position indicator (1st/2nd place)
+    this.positionText = this.add.text(width / 2 + 160, 35, '1st', {
+      fontSize: '20px',
+      fontFamily: '"Orbitron", sans-serif',
+      fontStyle: 'bold',
+      color: '#facc15'
+    }).setOrigin(0.5);
 
     // 6. Top Screen Timing Banner
     this.createTopBanner(width);
@@ -218,6 +257,7 @@ export class RaceHUD {
 
     this.timerText = this.scene.add.text(width / 2, 35, 'TIME: 0.00s', {
       fontSize: '22px',
+      fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#facc15'
     }).setOrigin(0.5);
@@ -227,12 +267,25 @@ export class RaceHUD {
   updateShiftLight(isShiftTime, cx, cy) {
     if (!this.shiftLight) return;
     this.shiftLight.clear();
-    const color = isShiftTime ? 0xef4444 : 0x1e293b;
-    this.shiftLight.fillStyle(color, 1);
-    this.shiftLight.fillRoundedRect(cx - 30, cy, 60, 10, 3);
-    if (isShiftTime) {
+    if (this.colorblindMode && isShiftTime) {
+      // Colorblind mode: use striped pattern instead of just red
+      this.shiftLight.fillStyle(0xfacc15, 1);
+      this.shiftLight.fillRoundedRect(cx - 30, cy, 60, 10, 3);
+      // Add striped pattern
+      for (let i = 0; i < 6; i++) {
+        this.shiftLight.fillStyle(0x000000, 0.5);
+        this.shiftLight.fillRect(cx - 30 + i * 10, cy, 5, 10);
+      }
       this.shiftLight.lineStyle(2, 0xffffff, 1);
       this.shiftLight.strokeRoundedRect(cx - 30, cy, 60, 10, 3);
+    } else {
+      const color = isShiftTime ? 0xef4444 : 0x1e293b;
+      this.shiftLight.fillStyle(color, 1);
+      this.shiftLight.fillRoundedRect(cx - 30, cy, 60, 10, 3);
+      if (isShiftTime) {
+        this.shiftLight.lineStyle(2, 0xffffff, 1);
+        this.shiftLight.strokeRoundedRect(cx - 30, cy, 60, 10, 3);
+      }
     }
   }
 
@@ -295,10 +348,13 @@ export class RaceHUD {
       this.wheelspinText.setText('');
     }
 
-    // Split times
-    this.split60Text.setText(split60ft !== null && split60ft !== undefined ? `60ft: ${split60ft.toFixed(3)}s` : '60ft: ---');
-    this.split330Text.setText(split330ft !== null && split330ft !== undefined ? `330ft: ${split330ft.toFixed(3)}s` : '330ft: ---');
-    this.split18Text.setText(split18mi !== null && split18mi !== undefined ? `1/8mi: ${split18mi.toFixed(3)}s` : '1/8mi: ---');
+    // Split times (values are already extracted as numbers from RaceScene)
+    const s60 = split60ft !== null && split60ft !== undefined ? split60ft : (typeof split60ft === 'object' && split60ft?.time !== undefined ? split60ft.time : null);
+    const s330 = split330ft !== null && split330ft !== undefined ? split330ft : (typeof split330ft === 'object' && split330ft?.time !== undefined ? split330ft.time : null);
+    const s18 = split18mi !== null && split18mi !== undefined ? split18mi : (typeof split18mi === 'object' && split18mi?.time !== undefined ? split18mi.time : null);
+    this.split60Text.setText(s60 !== null && s60 !== undefined ? `60ft: ${s60.toFixed(3)}s` : '60ft: ---');
+    this.split330Text.setText(s330 !== null && s330 !== undefined ? `330ft: ${s330.toFixed(3)}s` : '330ft: ---');
+    this.split18Text.setText(s18 !== null && s18 !== undefined ? `1/8mi: ${s18.toFixed(3)}s` : '1/8mi: ---');
 
     // Timer
     if (elapsedTime !== null) {

@@ -15,10 +15,23 @@
     "name": "0-100 km/h Sprint",
     "target_speed_kmh": 100
   },
+  "zero200": {
+    "name": "0-200 km/h Sprint",
+    "target_speed_kmh": 200
+  },
   "roll": {
-    "name": "Highway Roll Race",
+    "name": "60-100 km/h Roll",
     "target_speed_kmh": 100,
     "start_speed_kmh": 60
+  },
+  "topspeed": {
+    "name": "Top Speed Challenge (1km)",
+    "distance_km": 1.0
+  },
+  "timeattack": {
+    "name": "Time Attack (1/4 Mile)",
+    "distance_km": 0.402336,
+    "target_time": 12.0
   },
   "career": {
     "name": "Career Series",

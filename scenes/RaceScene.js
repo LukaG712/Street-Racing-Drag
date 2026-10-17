@@ -1,17 +1,29 @@
-// Phaser is available globally via CDN script
+﻿// RaceScene - Main racing scene with AI rivals, weather, and achievements
 import * as save from '../save.js';
 import {
   getInstalledTurboForCar, getInstalledUpgradeForCar,
   getCurrentCarId, setCurrentCarId,
   addReputation, getReputation, addCareerRace, getCareerProgress,
-  setPersonalBest, getPersonalBest, degradePartsWear, getPartsWear
+  setPersonalBest, getPersonalBest, degradePartsWear, getPartsWear,
+  incrementTotalRaces, incrementTotalWins, incrementWinStreak, resetWinStreak,
+  getWinStreak, setBestQuarterTime, setBestReactionTime, unlockAchievement,
+  getDifficulty, getWeather, incrementTotalUpgrades, getReducedMotion,
+  getKonamiUnlocked, setKonamiUnlocked,
+  unlockHiddenAchievement, isHiddenAchievementUnlocked,
+  addWeatherWin, addNightWin, setAllTimeTopSpeed, getAllTimeTopSpeed
 } from '../save.js';
 import { CarPhysics } from '../physics.js';
 import { buildCar } from '../carBuilder.js';
 import { EngineAudio } from '../engineAudio.js';
 import { RaceTrack } from '../raceTrack.js';
 import { RaceHUD } from '../raceHud.js';
-import { TournamentScene } from '../scenes/TournamentScene.js';
+import { getRandomRival, getTaunt, buildAIStats, getAIBehavior } from '../aiRivals.js';
+import { getGameState } from '../gameState.js';
+import { ACHIEVEMENTS, getAchievement, checkAchievementConditions } from '../achievements.js';
+import TouchControls from '../touchControls.js';
+import SFX from '../sfx.js';
+import ReplaySystem from '../replaySystem.js';
+import { checkChallengeCompletion, completeChallenge, getChallengeReward, getStreakBonus } from '../dailyChallenges.js';
 
 export default class RaceScene extends Phaser.Scene {
   constructor() {
@@ -19,146 +31,405 @@ export default class RaceScene extends Phaser.Scene {
   }
 
   preload() {
-    // Load assets if any
     this.load.json('races', 'data/races.json');
   }
 
-   create() {
+  async create() {
+    const gameState = getGameState();
+    
+    // Apply saved settings
+    gameState.setDifficulty(getDifficulty());
+    gameState.setWeather(getWeather());
+    
     this.startDistance = 100;
-    // Place finish line near the right edge, leaving a margin
     this.finishDistance = this.cameras.main.width - 100;
-     // Car sprite
-     this.car = this.add.rectangle(this.startDistance, 300, 32, 64, 0xff0000);
-     // Visual finish line
-     const finishY = this.cameras.main.height / 2;
-     this.finishLine = this.add.line(this.finishDistance, finishY, 0, -50, 0, 50, 0xffffff).setLineWidth(4);
-     // Update finish line Y on resize
+    
+    // Car sprite (hidden, used for physics)
+    this.car = this.add.rectangle(this.startDistance, 300, 32, 64, 0xff0000);
+    
+    // Visual finish line
+    const finishY = this.cameras.main.height / 2;
+    this.finishLine = this.add.line(this.finishDistance, finishY, 0, -50, 0, 50, 0xffffff).setLineWidth(4);
+    
     this.scale.on('resize', this.handleResize, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.handleResize, this);
       if (this.engineAudio) this.engineAudio.stop();
       if (this.raceTrack) this.raceTrack.destroy();
       if (this.raceHud) this.raceHud.destroy();
+      if (this.touchControls) this.touchControls.destroy();
     });
-    // Check engine health before starting race
+    
+    // Check engine health
     const parts = this.registry.get('parts');
     const ownedCars = save.getOwnedCarIds();
     const currentCar = save.getCurrentCarId();
-    const selectedCar = ownedCars.includes(currentCar)
-      ? currentCar
-      : ownedCars[0] || parts.cars[0].id;
+    const selectedCar = ownedCars.includes(currentCar) ? currentCar : ownedCars[0] || parts.cars[0].id;
     this.carId = selectedCar;
-    if (currentCar !== selectedCar) {
-      setCurrentCarId(selectedCar);
-    }
+    if (currentCar !== selectedCar) setCurrentCarId(selectedCar);
+    
     const health = save.getEngineHealth(selectedCar);
     if (health <= 0) {
-      this.add.text(200, 200, 'Engine needs repair before racing', { color: '#f00' });
-      this.scene.start('GarageScene');
-      this.scene.stop();
+      this.showEngineBrokenMessage();
       return;
     }
+    
     const carDefinition = parts.cars.find((car) => car.id === selectedCar);
-    const isCompatible = (engine) => engine
-      && (!engine.compatible_cars || engine.compatible_cars.includes(selectedCar));
-    const selectedEngine = parts.engines.find((engine) =>
-      engine.id === save.getInstalledEngineForCar(selectedCar) && isCompatible(engine))
+    const isCompatible = (engine) => engine && (!engine.compatible_cars || engine.compatible_cars.includes(selectedCar));
+    const selectedEngine = parts.engines.find((engine) => engine.id === save.getInstalledEngineForCar(selectedCar) && isCompatible(engine))
       || parts.engines.find((engine) => engine.id === carDefinition.defaultEngine && isCompatible(engine))
       || parts.engines.find(isCompatible);
+    
     if (!selectedEngine) {
-      this.add.text(200, 200, 'No compatible engine is available', { color: '#f00' });
-      this.scene.start('GarageScene');
+      this.showEngineBrokenMessage();
       return;
     }
-     // Build stats for the car
-      // Gather installed upgrades for selected car
-      const slots = ['intake', 'exhaust', 'ECU', 'engineInternal', 'forcedInduction',
-        'fuelSystem', 'engineManagement', 'flywheel', 'transmission', 'tires',
-        'weight', 'suspension', 'aero', 'brakes', 'finalDrive', 'nitrous'];
-      const upgrades = [];
-      for (const slot of slots) {
-        const upgradeId = getInstalledUpgradeForCar(selectedCar, slot);
-        if (upgradeId) {
-          const up = parts.upgrades.find(u => u.id === upgradeId);
-          if (up) upgrades.push(up);
+    
+    // Build car stats
+    const slots = ['intake', 'exhaust', 'ECU', 'engineInternal', 'forcedInduction',
+      'fuelSystem', 'engineManagement', 'flywheel', 'transmission', 'tires',
+      'weight', 'suspension', 'aero', 'brakes', 'finalDrive', 'nitrous'];
+    const upgrades = [];
+    for (const slot of slots) {
+      const upgradeId = getInstalledUpgradeForCar(selectedCar, slot);
+      if (upgradeId) {
+        const up = parts.upgrades.find(u => u.id === upgradeId);
+        if (up) upgrades.push(up);
+      }
+    }
+    
+    const stats = buildCar(parts, selectedCar, selectedEngine.id, upgrades, save.getCarTuning(selectedCar), health);
+    stats.turbo = parts.turbos.find((turbo) => turbo.id === getInstalledTurboForCar(selectedCar)) || null;
+    
+    // Apply weather traction modifier
+    const weatherMod = gameState.getWeatherModifiers();
+    stats.traction *= weatherMod.traction;
+    
+    // Create physics
+    this.physicsScene = new CarPhysics(this, this.car, stats);
+    if (stats.turbo) this.physicsScene.setTurbo(stats.turbo);
+    if (stats.nitrous) this.physicsScene.setNitrous(stats.nitrous);
+    
+    // Apply parts wear
+    let totalWear = 100;
+    let wearCount = 0;
+    slots.forEach((slot) => {
+      const w = getPartsWear(selectedCar, slot);
+      if (w !== undefined && w !== 100) { totalWear += w; wearCount++; }
+    });
+    totalWear += health;
+    wearCount++;
+    this.physicsScene.setWearMultiplier((totalWear / Math.max(1, wearCount)) / 100);
+    
+    // Audio
+    this.engineAudio = new EngineAudio(this.sound.context);
+    this.engineAudio.setEngineConfig(selectedEngine);
+    this.engineAudio.start();
+    
+    // SFX - Initialize sound effects
+    this.sfx = new SFX();
+    this.sfx.init();
+    const savedVol = await save.getVolume();
+    this.sfx.setVolume(savedVol / 100);
+    const savedSfxVol = await save.getSfxVolume();
+    this.sfx.setSfxVolume(savedSfxVol / 100);
+    const savedUiVol = await save.getUiVolume();
+    this.sfx.setUiVolume(savedUiVol / 100);
+    
+    // Track & HUD - Apply visual settings
+    this.raceTrack = new RaceTrack(this);
+    const trackId = await save.getTrack();
+    const timeOfDay = await save.getTimeOfDay();
+    const weatherId = await save.getWeather();
+    const bloomEnabled = await save.getBloom();
+    const motionBlurEnabled = await save.getMotionBlur();
+    const chromaticEnabled = await save.getChromaticAberration();
+    const reducedMotion = await getReducedMotion();
+    
+    this.raceTrack.setTrack(trackId);
+    this.raceTrack.setTimeOfDay(timeOfDay);
+    this.raceTrack.setWeather(weatherId);
+    this.raceTrack.setBloom(bloomEnabled);
+    this.raceTrack.setMotionBlur(motionBlurEnabled);
+    this.raceTrack.setChromaticAberration(chromaticEnabled);
+    this.raceTrack.setReducedMotion(reducedMotion);
+    this.raceTrack.create(this.startDistance, this.finishDistance, this.car);
+    
+    this.raceHud = new RaceHUD(this);
+    await this.raceHud.create();
+
+    // FPS Counter
+    this.fpsEnabled = await save.getFpsCounter();
+    if (this.fpsEnabled) {
+      this.fpsText = this.add.text(this.cameras.main.width - 10, 50, 'FPS: 60', {
+        fontSize: '12px',
+        fontFamily: '"Orbitron", sans-serif',
+        color: '#22c55e'
+      }).setOrigin(1, 0.5);
+      this.fpsFrames = 0;
+      this.fpsLastTime = this.time.now;
+    }
+
+    // Touch Controls - Initialize for mobile
+    this.touchControls = new TouchControls(this);
+    this.touchControls.create();
+    
+    // Touch control event listeners
+    this.events.on('touchThrottleDown', () => { this.throttleKey.isDown = true; });
+    this.events.on('touchThrottleUp', () => { this.throttleKey.isDown = false; });
+    this.events.on('touchShift', () => {
+      if (this.physicsScene) {
+        this.physicsScene.shiftUp();
+        if (this.engineAudio) this.engineAudio.shiftUp();
+        if (this.raceTrack) this.raceTrack.shakeScreen(3, 150);
+        if (this.sfx) this.sfx.shift();
+      }
+    });
+    this.events.on('touchNitrousDown', () => {
+      if (!this.nitrousActive && this.physicsScene) {
+        this.physicsScene.activateNitrous();
+        if (this.physicsScene.nitrous) this.nitrousUsed = true;
+        this.nitrousActive = true;
+        if (this.sfx) this.sfx.nitrous();
+      }
+    });
+    this.events.on('touchNitrousUp', () => { this.nitrousActive = false; });
+    
+    // === AI RIVAL ===
+    const rep = getReputation();
+    this.rival = getRandomRival(rep);
+    this.rivalBehavior = getAIBehavior(this.rival);
+    
+    // Show rival info
+    this.showRivalIntro();
+    
+    // === INPUT ===
+    this.throttleKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.UP);
+    this.shiftKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+    this.nitrousKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.N);
+    this.burnoutKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
+
+    // === KONAMI CODE ===
+    // ↑↑↓↓←→←→BA
+    this.konamiSequence = ['UP', 'UP', 'DOWN', 'DOWN', 'LEFT', 'RIGHT', 'LEFT', 'RIGHT', 'B', 'A'];
+    this.konamiIndex = 0;
+    this.input.keyboard.on('keydown', (event) => {
+      const expected = this.konamiSequence[this.konamiIndex];
+      let matched = false;
+      if (expected === 'UP' && event.code === 'ArrowUp') matched = true;
+      else if (expected === 'DOWN' && event.code === 'ArrowDown') matched = true;
+      else if (expected === 'LEFT' && event.code === 'ArrowLeft') matched = true;
+      else if (expected === 'RIGHT' && event.code === 'ArrowRight') matched = true;
+      else if (expected === 'B' && event.code === 'KeyB') matched = true;
+      else if (expected === 'A' && event.code === 'KeyA') matched = true;
+
+      if (matched) {
+        this.konamiIndex++;
+        if (this.konamiIndex === this.konamiSequence.length) {
+          this.konamiIndex = 0;
+          this.onKonamiCode();
+        }
+      } else {
+        this.konamiIndex = 0;
+      }
+    });
+    
+    this.nitrousActive = false;
+    this.nitrousUsed = false;
+    this.prevShiftDown = false;
+    this.reactionTime = null;
+    this.falseStart = false;
+    this.retryButton = null;
+    this.resultsContainer = null;
+    
+    // === REPLAY SYSTEM ===
+    this.replaySystem = new ReplaySystem();
+    
+    // === GHOST CAR MODE ===
+    this.isGhostRace = this.registry.get('isGhostRace') || false;
+    this.ghostReplay = null;
+    this.ghostInputStream = null;
+    this.ghostPhysics = null;
+    this.ghostCar = null;
+    
+    if (this.isGhostRace) {
+      // Load the best replay for this mode
+      const raceModes = this.cache.json.get('races');
+      const mode = this.registry.get('raceMode') || 'quartermile';
+      const bestReplay = await this.replaySystem.getBestReplay(mode);
+      
+      if (bestReplay) {
+        this.ghostReplay = await this.replaySystem.loadReplay(bestReplay.id);
+        if (this.ghostReplay) {
+          this.ghostInputStream = this.replaySystem.getInputStream(this.ghostReplay);
+          
+          // Show ghost info
+          this.showGhostIntro();
         }
       }
-      const stats = buildCar(
-        parts,
-        selectedCar,
-        selectedEngine.id,
-        upgrades,
-        save.getCarTuning(selectedCar),
-        health,
-      );
-      stats.turbo = parts.turbos.find(
-        (turbo) => turbo.id === getInstalledTurboForCar(selectedCar),
-      ) || null;
-      // Create physics handler
-      this.physicsScene = new CarPhysics(this, this.car, stats);
-     // If turbo present, inform physics
-      if (stats.turbo) {
-        this.physicsScene.setTurbo(stats.turbo);
+      
+      // Create ghost car physics
+      this.ghostCar = this.add.rectangle(this.startDistance, 300, 32, 64, 0x94a3b8).setVisible(false);
+      if (this.ghostReplay) {
+        const ghostStats = {
+          power: stats.power,
+          torque: stats.torque,
+          weight: stats.weight,
+          redline: stats.redline,
+          gearRatios: stats.gearRatios,
+          traction: stats.traction,
+          launchRPM: stats.launchRPM,
+          launchBoost: stats.launchBoost,
+          topSpeed: stats.topSpeed,
+          nitrous: stats.nitrous,
+        };
+        this.ghostPhysics = new CarPhysics(this, this.ghostCar, ghostStats);
+        if (stats.turbo) this.ghostPhysics.setTurbo(stats.turbo);
+        if (stats.nitrous) this.ghostPhysics.setNitrous(stats.nitrous);
+        this.ghostPhysics.reset();
       }
-      if (stats.nitrous) {
-        this.physicsScene.setNitrous(stats.nitrous);
-      }
-     // Apply parts wear multiplier (average wear across all installed parts)
-     const allSlots = ['intake', 'exhaust', 'ECU', 'engineInternal', 'forcedInduction',
-       'fuelSystem', 'engineManagement', 'flywheel', 'transmission', 'tires',
-       'weight', 'suspension', 'aero', 'brakes', 'finalDrive', 'nitrous'];
-     let totalWear = 100;
-     let wearCount = 0;
-     allSlots.forEach((slot) => {
-       const w = getPartsWear(selectedCar, slot);
-       if (w !== undefined && w !== 100) {
-         totalWear += w;
-         wearCount++;
-       }
-     });
-     totalWear += health;
-     wearCount++;
-     const avgWear = totalWear / Math.max(1, wearCount);
-     this.physicsScene.setWearMultiplier(avgWear / 100);
-      this.engineAudio = new EngineAudio(this.sound.context);
-      this.engineAudio.setEngineConfig(selectedEngine);
-      this.engineAudio.start();
-      this.raceTrack = new RaceTrack(this);
-      this.raceTrack.create(this.startDistance, this.finishDistance, this.car);
-      this.raceHud = new RaceHUD(this);
-      this.raceHud.create();
-      this.throttleKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.UP);
-      this.shiftKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
-      this.nitrousKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.N);
-      this.nitrousActive = false;
-      this.nitrousUsed = false;
-      this.prevShiftDown = false;
-      // New flags for staged start
-      this.reactionTime = null;
-      this.falseStart = false;
-      this.retryButton = null;
-      this.resultsContainer = null;
-      this.countdownText = this.add.text(400, 300, '', { fontSize: '64px', color: '#fff' }).setOrigin(0.5);
-      this.countdownText.setText('Amber 3');
-      this.timerText = this.add.text(10, 10, '', { color: '#fff' });
-      this.countdown = 3;
-      this.countdownEvent = this.time.addEvent({
-        delay: 1000,
-        callback: this.updateCountdown,
-        callbackScope: this,
-        loop: true
+      
+      // Create ghost car visual
+      this.raceTrack.createGhostCarVisual();
+    } else {
+      // Normal race - start recording
+      const raceModes = this.cache.json.get('races');
+      const mode = this.registry.get('raceMode') || 'quartermile';
+      const modeConfig = raceModes[mode] || raceModes.quartermile;
+      
+      this.replaySystem.startRecording({
+        carId: selectedCar,
+        carName: carDefinition.name,
+        engineId: selectedEngine.id,
+        raceMode: mode,
+        raceModeName: modeConfig.name,
+        opponent: this.rival ? this.rival.name : null,
       });
-      this.raceStarted = false;
-      this.raceFinished = false;
-      this.raceStartTime = null;
-    // Load selected race mode from registry (set by MenuScene)
+    }
+    
+    // Load accessibility settings
+    this.reducedMotion = await getReducedMotion();
+    if (this.raceTrack) this.raceTrack.setReducedMotion(this.reducedMotion);
+    
+    // Countdown
+    this.countdownText = this.add.text(400, 300, '', { fontSize: '64px', fontFamily: '"Orbitron", sans-serif', color: '#fff' }).setOrigin(0.5);
+    this.timerText = this.add.text(10, 10, '', { color: '#fff' });
+    this.countdown = 3;
+    this.countdownEvent = this.time.addEvent({
+      delay: 1000, callback: this.updateCountdown, callbackScope: this, loop: true
+    });
+    this.raceStarted = false;
+    this.raceFinished = false;
+    this.raceStartTime = null;
+    
+    // Race mode
     const raceModes = this.cache.json.get('races');
     this.raceMode = this.registry.get('raceMode') || 'quartermile';
     this.raceConfig = raceModes[this.raceMode] || raceModes.quartermile;
     this.updateFinishDistance();
-    // Timer control for speed-based modes
+    
+    // Timer control
     this.startTimer = this.raceConfig.target_speed_kmh ? (this.raceMode !== 'roll') : true;
+    
+    // Weather visual overlay
+    this.createWeatherOverlay();
   }
+  
+  showEngineBrokenMessage() {
+    const { width, height } = this.cameras.main;
+    this.add.text(width / 2, height / 2 - 40, 'Engine needs repair!', {
+      fontSize: '28px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold', color: '#ef4444'
+    }).setOrigin(0.5);
+    this.add.text(width / 2, height / 2 + 20, 'Visit the garage to fix your engine.', {
+      fontSize: '16px', fontFamily: '"Orbitron", sans-serif', color: '#94a3b8'
+    }).setOrigin(0.5);
+    
+    const btn = this.add.text(width / 2, height / 2 + 70, 'GARAGE', {
+      fontSize: '16px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold', color: '#ffffff',
+      backgroundColor: '#0284c7', padding: { x: 20, y: 8 }
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    btn.on('pointerdown', () => { this.scene.start('GarageScene'); this.scene.stop(); });
+    
+    this.scene.launch('GarageScene');
+    this.time.delayedCall(3000, () => { this.scene.start('GarageScene'); this.scene.stop(); });
+  }
+  
+  showRivalIntro() {
+    const { width } = this.cameras.main;
+    const taunt = getTaunt(this.rival, 'before');
+    
+    // Rival name banner
+    const rivalBg = this.add.graphics();
+    rivalBg.fillStyle(0x0a0f1d, 0.9);
+    rivalBg.fillRoundedRect(width / 2 - 200, 70, 400, 50, 8);
+    rivalBg.lineStyle(1, 0xef4444, 0.8);
+    rivalBg.strokeRoundedRect(width / 2 - 200, 70, 400, 50, 8);
+    
+    this.add.text(width / 2, 82, `🏎️ ${this.rival.name}`, {
+      fontSize: '16px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold', color: '#ef4444'
+    }).setOrigin(0.5);
+    
+    this.add.text(width / 2, 102, `"${taunt}"`, {
+      fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'italic', color: '#94a3b8'
+    }).setOrigin(0.5);
+    
+    // Weather indicator
+    const weather = this.raceConfig.weather || save.getWeather() || 'clear';
+    const weatherIcons = { clear: '☀️', rain: '🌧️', fog: '🌫️', night: '🌙' };
+    this.add.text(width - 80, 80, `${weatherIcons[weather] || '☀️'} ${weather.toUpperCase()}`, {
+      fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#64748b'
+    }).setOrigin(1, 0.5);
+  }
+  
+  showGhostIntro() {
+    const { width } = this.cameras.main;
+    
+    // Ghost car banner
+    const ghostBg = this.add.graphics();
+    ghostBg.fillStyle(0x0a0f1d, 0.9);
+    ghostBg.fillRoundedRect(width / 2 - 200, 70, 400, 50, 8);
+    ghostBg.lineStyle(1, 0x38bdf8, 0.8);
+    ghostBg.strokeRoundedRect(width / 2 - 200, 70, 400, 50, 8);
+    
+    this.add.text(width / 2, 82, `👻 RACE YOUR GHOST`, {
+      fontSize: '16px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+    }).setOrigin(0.5);
+    
+    const bestTime = this.ghostReplay ? this.ghostReplay.totalTime.toFixed(3) + 's' : 'N/A';
+    this.add.text(width / 2, 102, `Best time: ${bestTime} - Beat it!`, {
+      fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'italic', color: '#94a3b8'
+    }).setOrigin(0.5);
+  }
+  
+  createWeatherOverlay() {
+    const weather = save.getWeather() || 'clear';
+    const { width, height } = this.cameras.main;
+    
+    this.weatherOverlay = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0);
+    
+    if (weather === 'rain') {
+      this.weatherOverlay.setFillStyle(0x1e3a5f, 0.15);
+      // Rain particles
+      this.rainGraphics = this.add.graphics();
+    } else if (weather === 'fog') {
+      this.weatherOverlay.setFillStyle(0x94a3b8, 0.2);
+    } else if (weather === 'night') {
+      this.weatherOverlay.setFillStyle(0x020617, 0.3);
+    }
+  }
+  
+  updateRain(delta) {
+    if (!this.rainGraphics) return;
+    this.rainGraphics.clear();
+    const { width, height } = this.cameras.main;
+    this.rainGraphics.lineStyle(1, 0x60a5fa, 0.3);
+    for (let i = 0; i < 50; i++) {
+      const x = Math.random() * width;
+      const y = Math.random() * height;
+      this.rainGraphics.lineBetween(x, y, x - 2, y + 10);
+    }
+  }
+
   handleResize() {
     this.updateFinishDistance();
     if (this.raceTrack) this.raceTrack.drawFinishLine(this.finishDistance);
@@ -175,40 +446,57 @@ export default class RaceScene extends Phaser.Scene {
     this.finishLine.setVisible(false);
     if (this.raceTrack) this.raceTrack.drawFinishLine(this.finishDistance);
   }
-   updateCountdown() {
-     this.countdown--;
-     if (this.countdown > 0) {
-       this.countdownText.setText(`Amber ${this.countdown}`);
-       if (this.raceTrack) this.raceTrack.setCountdown(this.countdown);
-     } else {
-       this.countdownText.setText('Go!');
-       this.countdownEvent.remove();
-       this.raceStarted = true;
-       if (this.raceTrack) this.raceTrack.setGreen();
-       if (this.startTimer) {
-         this.raceStartTime = performance.now();
-       }
-       this.countdownText.setAlpha(0); // hide after start
-       // Reset physics with launch tuning at race start
-       if (this.physicsScene) {
-         this.physicsScene.reset();
-         this.physicsScene.setThrottle(0);
-       }
-     }
-   }
+
+  updateCountdown() {
+    this.countdown--;
+    if (this.countdown > 0) {
+      this.countdownText.setText(`Amber ${this.countdown}`);
+      if (this.raceTrack) this.raceTrack.setCountdown(this.countdown);
+    } else {
+      this.countdownText.setText('Go!');
+      this.countdownEvent.remove();
+      this.raceStarted = true;
+      if (this.raceTrack) this.raceTrack.setGreen();
+      if (this.startTimer) this.raceStartTime = performance.now();
+      this.countdownText.setAlpha(0);
+      if (this.physicsScene) {
+        this.physicsScene.reset();
+        this.physicsScene.setThrottle(0);
+      }
+    }
+  }
 
   update() {
+    // FPS Counter
+    if (this.fpsEnabled && this.fpsText) {
+      this.fpsFrames++;
+      const now = this.time.now;
+      if (now - this.fpsLastTime >= 1000) {
+        const fps = Math.round((this.fpsFrames * 1000) / (now - this.fpsLastTime));
+        this.fpsText.setText(`FPS: ${fps}`);
+        this.fpsText.setColor(fps >= 50 ? '#22c55e' : fps >= 30 ? '#f59e0b' : '#ef4444');
+        this.fpsFrames = 0;
+        this.fpsLastTime = now;
+      }
+    }
+
+    // Rain animation
+    if (this.rainGraphics) this.updateRain(this.game.loop.delta);
+    
+    // False start check
     if (!this.raceStarted && !this.falseStart && !this.raceFinished && this.throttleKey.isDown) {
       this.falseStart = true;
       if (this.engineAudio) this.engineAudio.stop();
       if (this.raceTrack) this.raceTrack.setFalseStart();
       this.countdownEvent.remove();
-      this.countdownText.setText('False start');
+      this.countdownText.setText('False start!');
+      this.countdownText.setAlpha(1);
+      
       if (!this.retryButton) {
-        this.retryButton = this.add
-          .text(400, 400, 'Retry', { fontSize: '28px', color: '#ffcc00' })
-          .setOrigin(0.5)
-          .setInteractive({ useHandCursor: true });
+        this.retryButton = this.add.text(400, 400, 'Retry', {
+          fontSize: '28px', fontFamily: '"Russo One", sans-serif', color: '#ffcc00', backgroundColor: '#0f172a',
+          padding: { x: 16, y: 8 }
+        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
         this.retryButton.on('pointerdown', () => this.restartRace());
       }
       return;
@@ -224,47 +512,177 @@ export default class RaceScene extends Phaser.Scene {
     const now = performance.now();
     const pixelPerKm = this.cameras.main.width / 1.609;
     const speedKmh = this.physicsScene.speed * 3600 / pixelPerKm;
+    
+    // Speed-based timer start
     if (!this.startTimer && this.raceConfig.target_speed_kmh) {
       const startSpeedKmh = this.raceConfig.start_speed_kmh || 0;
       if (speedKmh >= startSpeedKmh) {
         this.startTimer = true;
         this.raceStartTime = now;
-        this.engineTemp = 180;
       }
     }
+    
+    // Reaction time
     if (this.startTimer && this.reactionTime === null && this.throttleKey.isDown) {
-      this.reactionTime = now - this.raceStartTime;
+      this.reactionTime = (now - this.raceStartTime) / 1000;
     }
 
+    // Player input
+    const throttleValue = this.throttleKey.isDown ? 255 : 0;
+    const shifted = this.shiftKey.isDown && !this.prevShiftDown;
+    const nitrousValue = this.nitrousActive;
+    
     this.physicsScene.setThrottle(this.throttleKey.isDown ? 1 : 0);
+    
     if (this.shiftKey.isDown && !this.prevShiftDown) {
       this.physicsScene.shiftUp();
       if (this.engineAudio) this.engineAudio.shiftUp();
+      if (this.raceTrack && !this.reducedMotion) this.raceTrack.shakeScreen(3, 150);
+      if (this.sfx) this.sfx.shift();
     }
+    
     if (this.nitrousKey.isDown && !this.nitrousActive) {
       this.physicsScene.activateNitrous();
       if (this.physicsScene.nitrous) this.nitrousUsed = true;
       this.nitrousActive = true;
+      if (this.sfx) this.sfx.nitrous();
     }
-    if (!this.nitrousKey.isDown) {
-      this.nitrousActive = false;
-    }
+    if (!this.nitrousKey.isDown) this.nitrousActive = false;
+    
     this.prevShiftDown = this.shiftKey.isDown;
     this.physicsScene.update(this.game.loop.delta);
-    if (this.engineAudio) {
-      this.engineAudio.update(
-        this.physicsScene.rpm,
-        this.physicsScene.throttle,
-        this.physicsScene.turboMultiplier,
-        this.game.loop.delta
-      );
+    
+    // Record this frame's input for replay
+    if (!this.isGhostRace) {
+      this.replaySystem.recordFrame(throttleValue, shifted ? 1 : 0, nitrousValue ? 1 : 0);
     }
-    if (this.raceTrack) {
-      const isRevLimiter = this.physicsScene.rpm >= this.physicsScene.redline * 0.985;
-      this.raceTrack.update(this.car.x, this.physicsScene.throttle, this.nitrousActive, isRevLimiter);
+    
+    if (this.engineAudio) {
+      this.engineAudio.update(this.physicsScene.rpm, this.physicsScene.throttle, this.physicsScene.turboMultiplier, this.game.loop.delta);
+    }
+    
+    // === AI OPPONENT (only in normal mode, not ghost race) ===
+    let aiX = this.startDistance;
+    let aiThrottle = 0;
+    let aiNitrous = false;
+    let aiRevLimiter = false;
+
+    if (!this.isGhostRace) {
+      if (!this.aiPhysics && this.raceStarted && !this.raceFinished) {
+        const aiStats = buildAIStats(this.rival, {
+          power: this.physicsScene.power,
+          torque: this.physicsScene.torque,
+          weight: this.physicsScene.weight,
+          redline: this.physicsScene.redline,
+          gearRatios: this.physicsScene.gearRatios,
+          traction: this.physicsScene.traction,
+          launchRPM: this.physicsScene.launchRPM,
+          launchBoost: this.physicsScene.launchBoost,
+          difficultyMultiplier: getGameState().getDifficultyMultiplier(),
+        });
+        
+        this.aiCar = this.add.rectangle(this.startDistance, 300, 32, 64, 0xff0000).setVisible(false);
+        this.aiPhysics = new CarPhysics(this, this.aiCar, aiStats);
+        this.aiPhysics.reset();
+        this.aiNitrousActive = false;
+        this.aiShiftTimer = 0;
+      }
+
+      if (this.aiPhysics && this.raceStarted && !this.raceFinished) {
+        // AI throttle with variance
+        aiThrottle = this.rivalBehavior.throttleBase + (Math.random() - 0.5) * this.rivalBehavior.throttleVariance;
+        this.aiPhysics.setThrottle(aiThrottle);
+
+        // AI shift logic
+        this.aiShiftTimer += this.game.loop.delta;
+        if (this.aiPhysics.rpm >= this.aiPhysics.redline * this.rivalBehavior.shiftPoint && this.aiShiftTimer > 200) {
+          this.aiPhysics.shiftUp();
+          this.aiShiftTimer = 0;
+          if (this.raceTrack && !this.reducedMotion) this.raceTrack.shakeScreen(2, 100);
+        }
+
+        // AI nitrous
+        if (this.aiPhysics.nitrous && !this.aiNitrousActive && this.aiPhysics.gearIndex >= this.rivalBehavior.nitrousGear && Math.random() < this.rivalBehavior.nitrousChance * 0.01) {
+          this.aiPhysics.activateNitrous();
+          this.aiNitrousActive = true;
+        }
+
+        aiNitrous = this.aiNitrousActive;
+        aiRevLimiter = this.aiPhysics.rpm >= this.aiPhysics.redline * 0.985;
+        this.aiPhysics.update(this.game.loop.delta);
+        aiX = this.aiCar.x;
+      }
+    }
+    
+    // === GHOST CAR (replay input feeding) ===
+    let ghostX = this.startDistance;
+    let ghostNitrous = false;
+    
+    if (this.isGhostRace && this.ghostPhysics && this.ghostInputStream && this.raceStarted && !this.raceFinished) {
+      const inputResult = this.ghostInputStream.next();
+      if (!inputResult.done && inputResult.value) {
+        const { throttle, shift, nitrous } = inputResult.value;
+        
+        this.ghostPhysics.setThrottle(throttle / 255);
+        
+        if (shift) {
+          this.ghostPhysics.shiftUp();
+        }
+        
+        if (nitrous && this.ghostPhysics.nitrous) {
+          this.ghostPhysics.activateNitrous();
+          ghostNitrous = true;
+        }
+      }
+      
+      this.ghostPhysics.update(this.game.loop.delta);
+      ghostX = this.ghostCar.x;
     }
 
-    // Split timing: 60ft (18.288m), 330ft (100.584m), 1/8 mile (201.168m)
+    // Update track visuals
+    if (this.raceTrack) {
+      const isRevLimiter = this.physicsScene.rpm >= this.physicsScene.redline * 0.985;
+      const speedRatio = this.physicsScene.speed / Math.max(1, this.physicsScene.topSpeed);
+      
+      if (this.isGhostRace) {
+        // Ghost car mode: show ghost instead of AI
+        this.raceTrack.update(
+          this.car.x, this.physicsScene.throttle, this.nitrousActive, isRevLimiter,
+          0, 0, false, false, Math.min(1, speedRatio)
+        );
+        this.raceTrack.setGhostCarPosition(ghostX, ghostNitrous);
+      } else {
+        this.raceTrack.update(
+          this.car.x, this.physicsScene.throttle, this.nitrousActive, isRevLimiter,
+          aiX, aiThrottle, aiNitrous, aiRevLimiter, Math.min(1, speedRatio)
+        );
+      }
+    }
+    
+    // Update touch controls
+    if (this.touchControls) {
+      this.touchControls.update({ nitrous: this.physicsScene.nitrous ? this.physicsScene.nitrous.amount : 0 });
+    }
+
+    // Position indicator
+    if (this.raceHud && this.raceStarted && !this.raceFinished) {
+      let opponentDist = 0;
+      
+      if (this.isGhostRace && this.ghostCar) {
+        opponentDist = this.ghostCar.x - this.startDistance;
+      } else if (this.aiPhysics && this.aiCar) {
+        opponentDist = this.aiCar.x - this.startDistance;
+      }
+      
+      const playerDist = this.car.x - this.startDistance;
+      const position = playerDist >= opponentDist ? 1 : 2;
+      if (this.raceHud.positionText) {
+        this.raceHud.positionText.setText(`${position}${position === 1 ? 'st' : 'nd'}`);
+        this.raceHud.positionText.setColor(position === 1 ? '#facc15' : '#ef4444');
+      }
+    }
+
+    // Split timing
     const raceStartX = this.startDistance;
     const splitMarkers = [
       { label: '60ft', distanceMeters: 18.288 },
@@ -281,15 +699,10 @@ export default class RaceScene extends Phaser.Scene {
       });
     }
 
-    // Engine temperature simulation (from physics, but also track here for HUD)
-    this.engineTemp = this.physicsScene.engineTemp;
+    // HUD update
     const oilTemp = this.physicsScene.oilTemp;
     const transTemp = this.physicsScene.transTemp;
-
-    // Wheelspin detection
-    const wheelspin = this.physicsScene.throttle > 0.5
-      && this.physicsScene.speed < 50
-      && Math.random() < (1 - this.physicsScene.traction) * 0.3;
+    const wheelspin = this.physicsScene.throttle > 0.5 && this.physicsScene.speed < 50 && Math.random() < (1 - this.physicsScene.traction) * 0.3;
 
     if (this.raceHud) {
       this.raceHud.update({
@@ -300,171 +713,606 @@ export default class RaceScene extends Phaser.Scene {
         turboMultiplier: this.physicsScene.turboMultiplier,
         nitrousActive: this.nitrousActive,
         elapsedTime: elapsed,
-        engineTemp: Math.round(this.engineTemp),
+        engineTemp: Math.round(this.physicsScene.engineTemp),
         oilTemp: Math.round(oilTemp),
         transTemp: Math.round(transTemp),
         wheelspin,
-        split60ft: this.physicsScene.getSplitTime('60ft'),
-        split330ft: this.physicsScene.getSplitTime('330ft'),
-        split18mi: this.physicsScene.getSplitTime('1/8mi'),
+        split60ft: this.physicsScene.getSplitTime('60ft')?.time ?? null,
+        split330ft: this.physicsScene.getSplitTime('330ft')?.time ?? null,
+        split18mi: this.physicsScene.getSplitTime('1/8mi')?.time ?? null,
       });
     }
 
-    const distanceReached = this.raceConfig.distance_km
-      && this.car.x >= this.finishDistance;
-    const targetSpeedReached = this.raceConfig.target_speed_kmh
-      && this.physicsScene.speed * 3600 / pixelPerKm >= this.raceConfig.target_speed_kmh;
+    // Check finish
+    const distanceReached = this.raceConfig.distance_km && this.car.x >= this.finishDistance;
+    const targetSpeedReached = this.raceConfig.target_speed_kmh && speedKmh >= this.raceConfig.target_speed_kmh;
+    
     if (!distanceReached && !targetSpeedReached) return;
+    
+    this.finishRace();
+  }
 
+  finishRace() {
     this.raceFinished = true;
     if (this.engineAudio) this.engineAudio.stop();
-    const totalTime = (performance.now() - this.raceStartTime) / 1000;
+    
+    // SFX: finish line
+    if (this.sfx) this.sfx.finish();
+    
+    const totalTime = this.raceStartTime !== null ? (performance.now() - this.raceStartTime) / 1000 : 0;
     this.timerText.setText(`Finish! ${totalTime.toFixed(2)}s`);
     this.physicsScene.setThrottle(0);
-
-    // Parts wear degradation from racing
+    
+    // Determine winner
+    const playerDist = this.car.x - this.startDistance;
+    let opponentDist = 0;
+    
+    if (this.isGhostRace && this.ghostCar) {
+      opponentDist = this.ghostCar.x - this.startDistance;
+    } else if (this.aiCar) {
+      opponentDist = this.aiCar.x - this.startDistance;
+    }
+    
+    const won = playerDist >= opponentDist;
+    
+    // SFX: win or lose
+    if (this.sfx) {
+      this.time.delayedCall(300, () => {
+        if (this.sfx) {
+          if (won) this.sfx.win();
+          else this.sfx.lose();
+        }
+      });
+    }
+    
+    // Parts wear
     const wearSlots = ['engineInternal', 'forcedInduction', 'transmission', 'tires', 'brakes'];
-    wearSlots.forEach((slot) => {
-      degradePartsWear(this.carId, slot, 5); // 5% wear per race
-    });
-
-    // Calculate reward
+    wearSlots.forEach((slot) => degradePartsWear(this.carId, slot, 5));
+    
+    // Rewards
     const baseReward = Math.max(0, Math.floor(20000 / totalTime));
     let reward = baseReward;
-    let repReward = 0;
-
-    // Career mode integration
+    let repReward = won ? 25 : 10;
+    
+    // Career mode
     const raceModes = this.cache.json.get('races');
     const careerData = raceModes.career;
     const isCareerRace = careerData && careerData.series.some((s) => s.race === this.raceMode);
     const careerProgress = getCareerProgress();
     const currentRep = getReputation();
-
+    
     if (isCareerRace && !careerProgress.includes(this.raceMode)) {
-      // Find the career event for this race type
       const careerEvent = careerData.series.find((s) => s.race === this.raceMode && s.requiredRep <= currentRep);
       if (careerEvent) {
         addCareerRace(this.raceMode);
         reward += careerEvent.reward;
         repReward += careerEvent.repReward;
-        addReputation(careerEvent.repReward);
       }
-    } else {
-      // Regular race rep gain
-      repReward = Math.floor(totalTime < 12 ? 25 : 10);
-      addReputation(repReward);
     }
-
-    // Personal best tracking
+    
+    // Personal bests
     const isNewBest = setPersonalBest(this.raceMode, totalTime);
-
-    // Tournament mode integration
-    const tournamentRound = this.registry.get('tournamentRound');
-    if (tournamentRound !== undefined && tournamentRound !== null) {
-      const tournamentReward = this.registry.get('tournamentReward') || 0;
-      const tournamentRepReward = this.registry.get('tournamentRepReward') || 0;
-      // Player wins if they finished the race (completed = true)
-      TournamentScene.recordTournamentResult(true, tournamentReward, tournamentRepReward);
-      this.registry.set('tournamentRound', undefined);
+    if (this.raceMode === 'quartermile') setBestQuarterTime(totalTime);
+    if (this.reactionTime !== null) setBestReactionTime(this.reactionTime);
+    
+    // Win/loss tracking
+    incrementTotalRaces();
+    if (won) {
+      incrementTotalWins();
+      incrementWinStreak();
+    } else {
+      resetWinStreak();
     }
-
+    
+    // Reputation
+    addReputation(repReward);
+    
+    // Money
     save.setMoney(save.getMoney() + reward);
-
+    
+    // Engine health
     let health = save.getEngineHealth(this.carId);
-    if (this.nitrousUsed) {
-      health -= 5;
-    }
-    if (this.physicsScene.turbo && this.physicsScene.turboMultiplier > 1) {
-      health -= 3;
-    }
+    if (this.nitrousUsed) health -= 5;
+    if (this.physicsScene.turbo && this.physicsScene.turboMultiplier > 1) health -= 3;
     health = Math.max(0, Math.floor(health));
     save.setEngineHealth(this.carId, health);
-    if (health === 0) {
-      this.add.text(200, 220, 'Engine damaged, repair required', { color: '#f00' });
-    }
+    
+    // === ACHIEVEMENTS ===
+    this.checkAchievements(won, totalTime);
 
-    const garage = this.scene.get('GarageScene');
-    if (garage && typeof garage.updateMoneyDisplay === 'function') {
-      garage.updateMoneyDisplay();
+    // === HIDDEN ACHIEVEMENTS ===
+    this.checkHiddenAchievements(won, totalTime, this.physicsScene.topSpeed);
+    
+    // === SAVE REPLAY ===
+    if (!this.isGhostRace) {
+      const splitTimes = this.physicsScene.splitTimes || {};
+      const raceResult = {
+        totalTime,
+        won,
+        topSpeed: this.physicsScene.topSpeed,
+        reactionTime: this.reactionTime,
+        split60ft: splitTimes['60ft']?.time || null,
+        split330ft: splitTimes['330ft']?.time || null,
+        split18mi: splitTimes['1/8mi']?.time || null,
+        reward,
+      };
+      await this.replaySystem.stopRecording(raceResult);
     }
-    this.showResultsPanel(totalTime, this.physicsScene.topSpeed, this.reactionTime, reward, repReward, isNewBest, this.physicsScene.splitTimes);
+    
+    // === DAILY CHALLENGE ===
+    const weather = save.getWeather() || 'clear';
+    const challengeResult = {
+      won,
+      totalTime,
+      raceMode: this.raceMode,
+      nitrousUsed: this.nitrousUsed,
+      reactionTime: this.reactionTime,
+      topSpeedKmh: speedKmh,
+      split60ft: (this.physicsScene.splitTimes || {})['60ft']?.time || null,
+      isCareer: this.raceMode === 'career',
+      isGhostRace: this.isGhostRace,
+      weather,
+    };
+    
+    const challengeCompleted = await checkChallengeCompletion(challengeResult);
+    if (challengeCompleted) {
+      const streak = await completeChallenge();
+      const challengeReward = getChallengeReward();
+      const streakBonus = getStreakBonus(streak);
+      const bonusReward = Math.floor(challengeReward.reward * streakBonus);
+      const bonusRep = Math.floor(challengeReward.repReward * streakBonus);
+      
+      save.setMoney(save.getMoney() + bonusReward);
+      addReputation(bonusRep);
+      
+      this.challengeCompleted = true;
+      this.challengeBonusReward = bonusReward;
+      this.challengeBonusRep = bonusRep;
+      this.challengeStreak = streak;
+    }
+    
+    // Show results
+    const gameState = getGameState();
+    gameState.recordRaceResult(won, this.raceMode, totalTime);
+    
+    this.showResultsPanel(totalTime, this.physicsScene.topSpeed, this.reactionTime, reward, repReward, isNewBest, this.physicsScene.splitTimes, won);
+  }
+  
+  checkAchievements(won, totalTime) {
+    const gameState = getGameState();
+    const state = {
+      totalRaces: save.getTotalRaces(),
+      totalWins: save.getTotalWins(),
+      bestQuarterTime: save.getBestQuarterTime(),
+      bestReactionTime: save.getBestReactionTime(),
+      currentWinStreak: save.getWinStreak(),
+      careerCompleted: getCareerProgress().length >= 5,
+      tournamentWins: save.getTournamentWins(),
+      totalUpgradesInstalled: save.getTotalUpgradesInstalled(),
+      ownedCarCount: save.getOwnedCarIds().length,
+      totalCarsAvailable: this.registry.get('parts').cars.length,
+      hasTuned: save.getHasTuned(),
+      hasCustomPaint: save.getHasCustomPaint(),
+      money: save.getMoney(),
+      reputation: getReputation(),
+    };
+    
+    // Check each achievement
+    for (const achievement of ACHIEVEMENTS) {
+      if (save.isAchievementUnlocked(achievement.id)) continue;
+      
+      let shouldUnlock = false;
+      
+      switch (achievement.id) {
+        case 'first_race': shouldUnlock = state.totalRaces >= 1; break;
+        case 'first_win': shouldUnlock = won && state.totalWins >= 1; break;
+        case 'ten_races': shouldUnlock = state.totalRaces >= 10; break;
+        case 'fifty_races': shouldUnlock = state.totalRaces >= 50; break;
+        case 'hundred_races': shouldUnlock = state.totalRaces >= 100; break;
+        case 'sub_12_quarter': shouldUnlock = this.raceMode === 'quartermile' && totalTime < 12; break;
+        case 'sub_10_quarter': shouldUnlock = this.raceMode === 'quartermile' && totalTime < 10; break;
+        case 'perfect_launch': shouldUnlock = this.reactionTime !== null && this.reactionTime < 0.150; break;
+        case 'win_streak_5': shouldUnlock = state.currentWinStreak >= 5; break;
+        case 'win_streak_10': shouldUnlock = state.currentWinStreak >= 10; break;
+        case 'rich_10k': shouldUnlock = state.money >= 10000; break;
+        case 'rich_50k': shouldUnlock = state.money >= 50000; break;
+        case 'rich_100k': shouldUnlock = state.money >= 100000; break;
+        case 'rep_500': shouldUnlock = state.reputation >= 500; break;
+        case 'rep_1000': shouldUnlock = state.reputation >= 1000; break;
+        case 'five_cars': shouldUnlock = state.ownedCarCount >= 5; break;
+        case 'all_cars': shouldUnlock = state.ownedCarCount >= state.totalCarsAvailable; break;
+      }
+      
+      if (shouldUnlock) {
+        save.unlockAchievement(achievement.id);
+        // Show achievement toast (will be shown in results panel)
+        if (!this.unlockedAchievements) this.unlockedAchievements = [];
+        this.unlockedAchievements.push(achievement);
+        // SFX: achievement unlock
+        if (this.sfx) this.sfx.achievement();
+      }
+    }
   }
 
-   restartRace() {
-     this.raceStarted = false;
-     this.falseStart = false;
-     this.reactionTime = null;
-     this.raceFinished = false;
+  restartRace() {
+    this.raceStarted = false;
+    this.falseStart = false;
+    this.reactionTime = null;
+    this.raceFinished = false;
     this.raceStartTime = null;
-    this.engineTemp = 180;
-     this.countdown = 3;
-     this.countdownText.setText('Amber 3');
-     this.countdownText.setAlpha(1);
-     this.countdownEvent = this.time.addEvent({
-       delay: 1000,
-       callback: this.updateCountdown,
-       callbackScope: this,
-       loop: true
-     });
-     if (this.retryButton) {
-       this.retryButton.destroy();
-       this.retryButton = null;
-     }
-     if (this.resultsContainer) {
-       this.resultsContainer.destroy();
-       this.resultsContainer = null;
-     }
-    // Reset car position, velocity and physics state
+    this.countdown = 3;
+    this.countdownText.setText('Amber 3');
+    this.countdownText.setAlpha(1);
+    this.countdownEvent = this.time.addEvent({
+      delay: 1000, callback: this.updateCountdown, callbackScope: this, loop: true
+    });
+    
+    if (this.retryButton) { this.retryButton.destroy(); this.retryButton = null; }
+    if (this.resultsContainer) { this.resultsContainer.destroy(); this.resultsContainer = null; }
+    
     this.car.x = this.startDistance;
-    // Reset physics state for a clean restart
     if (this.physicsScene) this.physicsScene.reset();
-    if (this.engineAudio) {
-      this.engineAudio.stop();
-      this.engineAudio.start();
+    if (this.aiPhysics) { this.aiPhysics.reset(); if (this.aiCar) this.aiCar.x = this.startDistance; }
+    this.aiNitrousActive = false;
+    this.aiShiftTimer = 0;
+    
+    // Reset ghost car
+    if (this.ghostPhysics) {
+      this.ghostPhysics.reset();
+      if (this.ghostCar) this.ghostCar.x = this.startDistance;
     }
-    if (this.raceTrack) {
-      this.raceTrack.setCountdown(3);
-      this.raceTrack.drawFinishLine(this.finishDistance);
-    }
+    if (this.ghostInputStream) this.ghostInputStream.reset();
+    
+    if (this.engineAudio) { this.engineAudio.stop(); this.engineAudio.start(); }
+    if (this.raceTrack) { this.raceTrack.setCountdown(3); this.raceTrack.drawFinishLine(this.finishDistance); }
+    
     this.nitrousActive = false;
     this.nitrousUsed = false;
     this.startTimer = this.raceConfig.target_speed_kmh ? (this.raceMode !== 'roll') : true;
-   }
+  }
 
-   showResultsPanel(totalTime, topSpeed, reactionTime, reward, repReward, isNewBest, splitTimes) {
-     if (this.resultsContainer) this.resultsContainer.destroy();
-     this.resultsContainer = this.add.container(0, 0);
-     const bg = this.add.rectangle(400, 300, 600, 420, 0x000000, 0.85);
-     this.resultsContainer.add(bg);
-     const texts = [
-      `${this.raceConfig.name} Result`,
-       `Race Time: ${totalTime.toFixed(2)} s`,
-       `60ft: ${splitTimes && splitTimes['60ft'] ? splitTimes['60ft'].toFixed(3) : '---'} s`,
-       `330ft: ${splitTimes && splitTimes['330ft'] ? splitTimes['330ft'].toFixed(3) : '---'} s`,
-       `1/8mi: ${splitTimes && splitTimes['1/8mi'] ? splitTimes['1/8mi'].toFixed(3) : '---'} s`,
-       `Top Speed: ${topSpeed.toFixed(2)} units/s`,
-       `Reaction Time: ${reactionTime !== null ? reactionTime.toFixed(2) : 'N/A'} ms`,
-       `Payout: $${reward}`,
-       `Rep: +${repReward}`,
-       isNewBest ? 'PERSONAL BEST!' : ''
-     ];
-     texts.forEach((t, i) => {
-       if (!t) return;
-       const color = t === 'PERSONAL BEST!' ? '#facc15' : '#fff';
-       const txt = this.add.text(400, 170 + i * 34, t, { fontSize: '24px', color }).setOrigin(0.5);
-       this.resultsContainer.add(txt);
-     });
-     // Retry button
-     const retryBtn = this.add.text(300, 470, 'Retry', { fontSize: '24px', color: '#ffcc00' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-     retryBtn.on('pointerdown', () => this.restartRace());
-     this.resultsContainer.add(retryBtn);
-     // Garage button
-     const garageBtn = this.add.text(500, 470, 'Garage', { fontSize: '24px', color: '#ffcc00' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-     garageBtn.on('pointerdown', () => {
-       if (this.engineAudio) this.engineAudio.stop();
-       this.scene.start('GarageScene');
-       this.scene.stop();
-     });
-     this.resultsContainer.add(garageBtn);
-   }
+  showResultsPanel(totalTime, topSpeed, reactionTime, reward, repReward, isNewBest, splitTimes, won) {
+    if (this.resultsContainer) this.resultsContainer.destroy();
+    this.resultsContainer = this.add.container(0, 0);
+    
+    const { width } = this.cameras.main;
+    const panelW = Math.min(600, width - 40);
+    const panelH = 480;
+    
+    const bg = this.add.rectangle(width / 2, 300, panelW, panelH, 0x000000, 0.88);
+    this.resultsContainer.add(bg);
+    
+    const border = this.add.graphics();
+    border.lineStyle(2, 0x1e293b, 1);
+    border.strokeRoundedRect(width / 2 - panelW / 2, 300 - panelH / 2, panelW, panelH, 12);
+    this.resultsContainer.add(border);
+    
+    const personalBest = getPersonalBest(this.raceMode);
+    const winStreak = save.getWinStreak();
+    
+    const texts = [
+      { text: `${this.raceConfig.name} Result`, color: '#facc15', size: '24px' },
+      { text: '', color: '#fff', size: '16px' },
+      // Win/Loss
+      { text: won ? '🏆 YOU WON!' : `💀 ${this.rival.name} WON`, color: won ? '#22c55e' : '#ef4444', size: '28px', bold: true },
+      { text: '', color: '#fff', size: '12px' },
+      { text: `Time: ${totalTime.toFixed(2)}s`, color: '#fff', size: '22px' },
+      { text: `60ft: ${splitTimes && splitTimes['60ft']?.time ? splitTimes['60ft'].time.toFixed(3) : '---'}s  |  330ft: ${splitTimes && splitTimes['330ft']?.time ? splitTimes['330ft'].time.toFixed(3) : '---'}s  |  1/8mi: ${splitTimes && splitTimes['1/8mi']?.time ? splitTimes['1/8mi'].time.toFixed(3) : '---'}s`, color: '#38bdf8', size: '14px' },
+      { text: `Top Speed: ${topSpeed.toFixed(1)} units/s  |  Reaction: ${reactionTime !== null ? reactionTime.toFixed(3) : 'N/A'}s`, color: '#e2e8f0', size: '14px' },
+      { text: '', color: '#fff', size: '12px' },
+      { text: `Payout: $${reward}  |  Rep: +${repReward}`, color: '#22c55e', size: '18px' },
+    ];
+    
+    if (winStreak >= 3) {
+      texts.push({ text: `🔥 ${winStreak} Win Streak!`, color: '#f59e0b', size: '16px', bold: true });
+    }
+    
+    if (isNewBest) {
+      texts.push({ text: '⭐ NEW PERSONAL BEST!', color: '#facc15', size: '18px', bold: true });
+    } else if (personalBest !== null) {
+      texts.push({ text: `Best: ${personalBest.toFixed(3)}s`, color: '#94a3b8', size: '14px' });
+    }
+    
+    // Rival post-race taunt or ghost info
+    if (this.isGhostRace) {
+      const ghostTime = this.ghostReplay ? this.ghostReplay.totalTime.toFixed(3) + 's' : 'N/A';
+      texts.push({ text: `Ghost time: ${ghostTime}`, color: '#38bdf8', size: '12px', italic: true });
+    } else {
+      const taunt = getTaunt(this.rival, won ? 'lose' : 'win');
+      texts.push({ text: `"${taunt}" - ${this.rival.name}`, color: '#64748b', size: '12px', italic: true });
+    }
+    
+    // Daily challenge completion
+    if (this.challengeCompleted) {
+      texts.push({ text: '', color: '#fff', size: '10px' });
+      texts.push({ text: `🌟 DAILY CHALLENGE COMPLETE!`, color: '#a855f7', size: '14px', bold: true });
+      texts.push({ text: `Bonus: $${this.challengeBonusReward} | Rep: +${this.challengeBonusRep}`, color: '#22c55e', size: '12px' });
+      if (this.challengeStreak >= 3) {
+        texts.push({ text: `🔥 ${this.challengeStreak} Day Streak!`, color: '#f59e0b', size: '12px', bold: true });
+      }
+    }
+    
+    let yPos = 300 - panelH / 2 + 30;
+    texts.forEach((item) => {
+      const txt = this.add.text(width / 2, yPos, item.text, {
+        fontSize: item.size,
+        fontFamily: item.size >= '20px' ? '"Russo One", sans-serif' : '"Orbitron", sans-serif',
+        fontStyle: item.bold ? 'bold' : (item.italic ? 'italic' : 'normal'),
+        color: item.color
+      }).setOrigin(0.5);
+      this.resultsContainer.add(txt);
+      yPos += item.text === '' ? 8 : parseInt(item.size) + 6;
+    });
+    
+    // Achievement notifications
+    if (this.unlockedAchievements && this.unlockedAchievements.length > 0) {
+      this.unlockedAchievements.forEach((ach) => {
+        const achBg = this.add.graphics();
+        achBg.fillStyle(0xa855f7, 0.9);
+        achBg.fillRoundedRect(width / 2 - 140, yPos, 280, 30, 6);
+        this.resultsContainer.add(achBg);
+        
+        const achText = this.add.text(width / 2, yPos + 15, `${ach.icon} ${ach.name} - ${ach.description}`, {
+          fontSize: '11px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#ffffff'
+        }).setOrigin(0.5);
+        this.resultsContainer.add(achText);
+        yPos += 36;
+      });
+    }
+    
+    yPos += 10;
+    
+    // Buttons
+    const btnY = yPos + 10;
+    const btnW = 120;
+    const btnGap = 20;
+    const totalBtnW = btnW * 3 + btnGap * 2;
+    const btnStartX = width / 2 - totalBtnW / 2;
+    
+    // Retry
+    const retryBg = this.add.graphics();
+    retryBg.fillStyle(0x0284c7, 0.9);
+    retryBg.fillRoundedRect(btnStartX, btnY, btnW, 40, 8);
+    this.resultsContainer.add(retryBg);
+    const retryBtn = this.add.text(btnStartX + btnW / 2, btnY + 20, 'Retry', {
+      fontSize: '16px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold', color: '#ffffff'
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    retryBtn.on('pointerdown', () => this.restartRace());
+    retryBtn.on('pointerover', () => retryBg.setAlpha(0.8));
+    retryBtn.on('pointerout', () => retryBg.setAlpha(1));
+    this.resultsContainer.add(retryBtn);
+    
+    // Garage
+    const garageX = btnStartX + btnW + btnGap;
+    const garageBg = this.add.graphics();
+    garageBg.fillStyle(0x0f172a, 0.9);
+    garageBg.fillRoundedRect(garageX, btnY, btnW, 40, 8);
+    garageBg.lineStyle(1, 0x334155, 1);
+    garageBg.strokeRoundedRect(garageX, btnY, btnW, 40, 8);
+    this.resultsContainer.add(garageBg);
+    const garageBtn = this.add.text(garageX + btnW / 2, btnY + 20, 'Garage', {
+      fontSize: '16px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold', color: '#facc15'
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    garageBtn.on('pointerdown', () => { if (this.engineAudio) this.engineAudio.stop(); this.scene.start('GarageScene'); this.scene.stop(); });
+    garageBtn.on('pointerover', () => garageBg.setAlpha(0.8));
+    garageBtn.on('pointerout', () => garageBg.setAlpha(1));
+    this.resultsContainer.add(garageBtn);
+    
+    // Menu
+    const menuX = garageX + btnW + btnGap;
+    const menuBg = this.add.graphics();
+    menuBg.fillStyle(0x0f172a, 0.9);
+    menuBg.fillRoundedRect(menuX, btnY, btnW, 40, 8);
+    menuBg.lineStyle(1, 0x334155, 1);
+    menuBg.strokeRoundedRect(menuX, btnY, btnW, 40, 8);
+    this.resultsContainer.add(menuBg);
+    const menuBtn = this.add.text(menuX + btnW / 2, btnY + 20, 'Menu', {
+      fontSize: '16px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    menuBtn.on('pointerdown', () => { if (this.engineAudio) this.engineAudio.stop(); this.scene.start('MenuScene'); this.scene.stop(); });
+    menuBtn.on('pointerover', () => menuBg.setAlpha(0.8));
+    menuBtn.on('pointerout', () => menuBg.setAlpha(1));
+    this.resultsContainer.add(menuBtn);
+
+    // Share Result button
+    const shareX = menuX + btnW + btnGap;
+    const shareBg = this.add.graphics();
+    shareBg.fillStyle(0x0f172a, 0.9);
+    shareBg.fillRoundedRect(shareX, btnY, btnW, 40, 8);
+    shareBg.lineStyle(1, 0x334155, 1);
+    shareBg.strokeRoundedRect(shareX, btnY, btnW, 40, 8);
+    this.resultsContainer.add(shareBg);
+    const shareBtn = this.add.text(shareX + btnW / 2, btnY + 20, '📤 Share', {
+      fontSize: '14px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold', color: '#a855f7'
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    shareBtn.on('pointerdown', () => this.shareRaceResult(totalTime, won, topSpeed));
+    shareBtn.on('pointerover', () => shareBg.setAlpha(0.8));
+    shareBtn.on('pointerout', () => shareBg.setAlpha(1));
+    this.resultsContainer.add(shareBtn);
+  }
+
+  // === KONAMI CODE HANDLER ===
+  async onKonamiCode() {
+    const alreadyUnlocked = await getKonamiUnlocked();
+    if (alreadyUnlocked) {
+      this.showNotification('🌟 Golden paint already unlocked!', '#facc15');
+      return;
+    }
+    await setKonamiUnlocked(true);
+    this.showNotification('🌟 KONAMI CODE! Golden car paint unlocked!', '#facc15');
+    if (this.sfx) this.sfx.achievement();
+
+    // Apply golden paint to car visual
+    if (this.raceTrack && this.raceTrack.carVisual) {
+      this.raceTrack.setCarColor(0xffd700);
+    }
+  }
+
+  // === HIDDEN ACHIEVEMENTS ===
+  async checkHiddenAchievements(won, totalTime, topSpeed) {
+    const weather = save.getWeather() || 'clear';
+    const timeOfDay = save.getTimeOfDay() || 'day';
+
+    // Speed Demon: reach 300 km/h (topSpeed is in units/s, ~300 km/h ≈ 83 units/s)
+    const topSpeedKmh = topSpeed * 3.6;
+    if (topSpeedKmh >= 300) {
+      const unlocked = await isHiddenAchievementUnlocked('speed_demon');
+      if (!unlocked) {
+        await unlockHiddenAchievement('speed_demon');
+        this.showNotification('🏆 Hidden: Speed Demon — Reached 300 km/h!', '#facc15');
+        if (this.sfx) this.sfx.achievement();
+      }
+    }
+
+    // Night Racer: win 5 races at night
+    if (won && (timeOfDay === 'night' || timeOfDay === 'sunset')) {
+      await addNightWin();
+      const nightWins = await save.getNightWins();
+      if (nightWins >= 5) {
+        const unlocked = await isHiddenAchievementUnlocked('night_racer');
+        if (!unlocked) {
+          await unlockHiddenAchievement('night_racer');
+          this.showNotification('🏆 Hidden: Night Racer — Won 5 races at night!', '#facc15');
+          if (this.sfx) this.sfx.achievement();
+        }
+      }
+    }
+
+    // Weather Master: win in all weather types
+    if (won) {
+      await addWeatherWin(weather);
+      const weatherWins = await save.getWeatherWins();
+      const weatherTypes = ['clear', 'rain', 'fog', 'night'];
+      const allWeatherWon = weatherTypes.every(w => (weatherWins[w] || 0) > 0);
+      if (allWeatherWon) {
+        const unlocked = await isHiddenAchievementUnlocked('weather_master');
+        if (!unlocked) {
+          await unlockHiddenAchievement('weather_master');
+          this.showNotification('🏆 Hidden: Weather Master — Won in all weather types!', '#facc15');
+          if (this.sfx) this.sfx.achievement();
+        }
+      }
+    }
+
+    // Track all-time top speed
+    await setAllTimeTopSpeed(topSpeedKmh);
+  }
+
+  // === SOCIAL SHARING ===
+  shareRaceResult(totalTime, won, topSpeed) {
+    const topSpeedKmh = (topSpeed * 3.6).toFixed(0);
+    const carName = this.parts?.cars?.find(c => c.id === this.carId)?.name || 'Unknown';
+    const modeName = this.raceConfig?.name || 'Race';
+
+    const shareText = `🏎️ Drag Racing\n${modeName}: ${totalTime.toFixed(2)}s\n${won ? '🏆 WIN' : '💀 LOSS'} | ${topSpeedKmh} km/h\nCar: ${carName}`;
+
+    // Try Web Share API first
+    if (navigator.share) {
+      navigator.share({
+        title: 'Drag Racing Result',
+        text: shareText,
+      }).catch(() => {
+        // Fallback to clipboard
+        this.copyToClipboard(shareText);
+      });
+    } else {
+      // Fallback: render as canvas image and download
+      this.renderShareImage(totalTime, won, topSpeedKmh, carName, modeName);
+    }
+  }
+
+  copyToClipboard(text) {
+    navigator.clipboard.writeText(text).then(() => {
+      this.showNotification('Result copied to clipboard!', '#38bdf8');
+    }).catch(() => {
+      this.showNotification('Failed to copy result', '#ef4444');
+    });
+  }
+
+  renderShareImage(totalTime, won, topSpeedKmh, carName, modeName) {
+    // Create a canvas texture for sharing
+    const canvas = this.game.canvas;
+    const ctx = canvas.getContext('2d');
+
+    // Create a temporary canvas for the share image
+    const shareCanvas = document.createElement('canvas');
+    shareCanvas.width = 600;
+    shareCanvas.height = 400;
+    const sctx = shareCanvas.getContext('2d');
+
+    // Background
+    const gradient = sctx.createLinearGradient(0, 0, 0, 400);
+    gradient.addColorStop(0, '#0a0f1d');
+    gradient.addColorStop(1, '#1e1b4b');
+    sctx.fillStyle = gradient;
+    sctx.fillRect(0, 0, 600, 400);
+
+    // Title
+    sctx.fillStyle = '#facc15';
+    sctx.font = 'bold 28px Arial';
+    sctx.textAlign = 'center';
+    sctx.fillText('🏎️ DRAG RACING', 300, 50);
+
+    // Mode
+    sctx.fillStyle = '#38bdf8';
+    sctx.font = '18px Arial';
+    sctx.fillText(modeName, 300, 90);
+
+    // Result
+    sctx.fillStyle = won ? '#22c55e' : '#ef4444';
+    sctx.font = 'bold 36px Arial';
+    sctx.fillText(won ? '🏆 WIN' : '💀 LOSS', 300, 150);
+
+    // Time
+    sctx.fillStyle = '#ffffff';
+    sctx.font = 'bold 24px Arial';
+    sctx.fillText(`${totalTime.toFixed(2)}s`, 300, 200);
+
+    // Speed
+    sctx.fillStyle = '#e2e8f0';
+    sctx.font = '16px Arial';
+    sctx.fillText(`Top Speed: ${topSpeedKmh} km/h`, 300, 240);
+
+    // Car
+    sctx.fillStyle = '#94a3b8';
+    sctx.font = '14px Arial';
+    sctx.fillText(`Car: ${carName}`, 300, 280);
+
+    // Footer
+    sctx.fillStyle = '#475569';
+    sctx.font = '12px Arial';
+    sctx.fillText('Play Drag Racing!', 300, 350);
+
+    // Download as PNG
+    shareCanvas.toBlob((blob) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `drag-racing-${Date.now()}.png`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  // Show notification toast
+  showNotification(message, color) {
+    const { width } = this.cameras.main;
+    const notif = this.add.text(width / 2, 80, message, {
+      fontSize: '16px',
+      fontFamily: '"Russo One", sans-serif',
+      fontStyle: 'bold',
+      color: color || '#facc15',
+      backgroundColor: '#0f172a',
+      padding: { x: 16, y: 8 }
+    }).setOrigin(0.5).setAlpha(0);
+
+    this.tweens.add({
+      targets: notif,
+      alpha: 1,
+      duration: 300,
+      yoyo: true,
+      repeat: 1,
+      onComplete: () => notif.destroy()
+    });
+  }
 }

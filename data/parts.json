@@ -1,4 +1,4 @@
-{
+﻿{
   "cars": [
     {"id": 1, "name": "Speedster", "weight": 1200, "defaultEngine": 1, "price": 5000},
     {"id": 2, "name": "Roadster", "weight": 1400, "defaultEngine": 1, "price": 7000},
@@ -133,7 +133,7 @@
     },
     {
       "id": 4,
-      "name": "Toyota Supra Mk4 — 2JZ-GTE",
+      "name": "Toyota Supra Mk4 - 2JZ-GTE",
       "price": 14500,
       "power": 320,
       "torque": 440,
@@ -148,7 +148,7 @@
     },
     {
       "id": 5,
-      "name": "Honda Civic Type R — K20A",
+      "name": "Honda Civic Type R - K20A",
       "price": 6000,
       "power": 220,
       "torque": 215,
@@ -163,7 +163,7 @@
     },
     {
       "id": 6,
-      "name": "Chevrolet Corvette — LS3",
+      "name": "Chevrolet Corvette - LS3",
       "price": 9000,
       "power": 430,
       "torque": 575,
@@ -178,7 +178,7 @@
     },
     {
       "id": 7,
-      "name": "Mazda RX-7 — 13B-REW",
+      "name": "Mazda RX-7 - 13B-REW",
       "price": 7500,
       "power": 260,
       "torque": 295,
@@ -193,7 +193,7 @@
     },
     {
       "id": 10,
-      "name": "Lexus LFA — 1LR-GUE",
+      "name": "Lexus LFA - 1LR-GUE",
       "price": 38000,
       "power": 552,
       "torque": 480,
@@ -208,7 +208,7 @@
     },
     {
       "id": 11,
-      "name": "Porsche Carrera GT — 980/01",
+      "name": "Porsche Carrera GT - 980/01",
       "price": 42000,
       "power": 603,
       "torque": 590,
@@ -223,7 +223,7 @@
     },
     {
       "id": 12,
-      "name": "Ferrari 458 Italia — F136",
+      "name": "Ferrari 458 Italia - F136",
       "price": 36000,
       "power": 562,
       "torque": 540,
@@ -238,7 +238,7 @@
     },
     {
       "id": 13,
-      "name": "Ferrari F40 — F120A",
+      "name": "Ferrari F40 - F120A",
       "price": 34000,
       "power": 471,
       "torque": 577,
@@ -253,7 +253,7 @@
     },
     {
       "id": 14,
-      "name": "Porsche 911 GT3 RS 4.0 — Mezger",
+      "name": "Porsche 911 GT3 RS 4.0 - Mezger",
       "price": 32000,
       "power": 493,
       "torque": 460,
@@ -268,7 +268,7 @@
     },
     {
       "id": 15,
-      "name": "Mercedes-Benz SLS AMG Black Series — M159",
+      "name": "Mercedes-Benz SLS AMG Black Series - M159",
       "price": 35000,
       "power": 622,
       "torque": 635,
@@ -283,7 +283,7 @@
     },
     {
       "id": 16,
-      "name": "Lamborghini Murciélago LP640 — L539",
+      "name": "Lamborghini Murciélago LP640 - L539",
       "price": 40000,
       "power": 631,
       "torque": 660,
@@ -298,7 +298,7 @@
     },
     {
       "id": 17,
-      "name": "BMW E92 M3 — S65",
+      "name": "BMW E92 M3 - S65",
       "price": 16000,
       "power": 414,
       "torque": 400,
@@ -313,7 +313,7 @@
     },
     {
       "id": 18,
-      "name": "Nissan Skyline GT-R R34 — RB26DETT",
+      "name": "Nissan Skyline GT-R R34 - RB26DETT",
       "price": 15000,
       "power": 327,
       "torque": 392,
@@ -328,7 +328,7 @@
     },
     {
       "id": 19,
-      "name": "Audi RS4 B7 — BBK",
+      "name": "Audi RS4 B7 - BBK",
       "price": 14000,
       "power": 414,
       "torque": 430,
@@ -343,7 +343,7 @@
     },
     {
       "id": 20,
-      "name": "McLaren F1 — S70/2",
+      "name": "McLaren F1 - S70/2",
       "price": 52000,
       "power": 618,
       "torque": 650,
@@ -358,7 +358,7 @@
     },
     {
       "id": 21,
-      "name": "Audi R8 V10 — 5.2 FSI",
+      "name": "Audi R8 V10 - 5.2 FSI",
       "price": 38000,
       "power": 602,
       "torque": 560,
@@ -373,7 +373,7 @@
     },
     {
       "id": 22,
-      "name": "BMW M5 F10 — S63",
+      "name": "BMW M5 F10 - S63",
       "price": 26000,
       "power": 553,
       "torque": 680,
@@ -388,7 +388,7 @@
     },
     {
       "id": 23,
-      "name": "Lexus IS F — 2UR-GSE",
+      "name": "Lexus IS F - 2UR-GSE",
       "price": 15000,
       "power": 416,
       "torque": 503,
@@ -403,7 +403,7 @@
     },
     {
       "id": 24,
-      "name": "Alfa Romeo Giulia Quadrifoglio — 690T",
+      "name": "Alfa Romeo Giulia Quadrifoglio - 690T",
       "price": 28000,
       "power": 503,
       "torque": 600,
@@ -418,7 +418,7 @@
     },
     {
       "id": 25,
-      "name": "Ford Mustang Shelby GT350 — Voodoo",
+      "name": "Ford Mustang Shelby GT350 - Voodoo",
       "price": 22000,
       "power": 526,
       "torque": 582,
@@ -433,7 +433,7 @@
     },
     {
       "id": 26,
-      "name": "Subaru WRX STI — EJ207",
+      "name": "Subaru WRX STI - EJ207",
       "price": 12000,
       "power": 305,
       "torque": 422,
@@ -448,7 +448,7 @@
     },
     {
       "id": 27,
-      "name": "Chevrolet Corvette C6 Z06 — LS7",
+      "name": "Chevrolet Corvette C6 Z06 - LS7",
       "price": 24000,
       "power": 505,
       "torque": 637,
@@ -463,7 +463,7 @@
     },
     {
       "id": 28,
-      "name": "Pagani Zonda C12 S — AMG M120",
+      "name": "Pagani Zonda C12 S - AMG M120",
       "price": 46000,
       "power": 542,
       "torque": 750,
@@ -478,7 +478,7 @@
     },
     {
       "id": 29,
-      "name": "Toyota GR Yaris — G16E-GTS",
+      "name": "Toyota GR Yaris - G16E-GTS",
       "price": 13500,
       "power": 300,
       "torque": 400,
@@ -493,7 +493,7 @@
     },
     {
       "id": 30,
-      "name": "Honda S2000 — F20C",
+      "name": "Honda S2000 - F20C",
       "price": 11000,
       "power": 247,
       "torque": 218,
@@ -508,7 +508,7 @@
     },
     {
       "id": 31,
-      "name": "Audi Sport quattro S1 — 2.1L 20V Turbo",
+      "name": "Audi Sport quattro S1 - 2.1L 20V Turbo",
       "price": 31000,
       "power": 470,
       "torque": 480,
@@ -523,7 +523,7 @@
     },
     {
       "id": 32,
-      "name": "Ferrari 812 Superfast — F140",
+      "name": "Ferrari 812 Superfast - F140",
       "price": 58000,
       "power": 789,
       "torque": 718,
@@ -538,7 +538,7 @@
     },
     {
       "id": 33,
-      "name": "Bugatti Chiron — W16",
+      "name": "Bugatti Chiron - W16",
       "price": 95000,
       "power": 1500,
       "torque": 1600,
@@ -553,7 +553,7 @@
     },
     {
       "id": 34,
-      "name": "Mazda 787B — R26B",
+      "name": "Mazda 787B - R26B",
       "price": 65000,
       "power": 700,
       "torque": 608,
@@ -568,7 +568,7 @@
     }
     ,{
       "id": 35,
-      "name": "Honda Civic Type R — B16B",
+      "name": "Honda Civic Type R - B16B",
       "price": 7500,
       "power": 185,
       "torque": 155,
@@ -658,7 +658,7 @@
     },
     {
       "id": 41,
-      "name": "Nissan GT-R — VR38DETT",
+      "name": "Nissan GT-R - VR38DETT",
       "price": 48000,
       "power": 565,
       "torque": 630,
@@ -793,7 +793,7 @@
     },
     {
       "id": 50,
-      "name": "Dodge Hellcat HEMI — 6.2L Supercharged V8",
+      "name": "Dodge Hellcat HEMI - 6.2L Supercharged V8",
       "price": 52000,
       "power": 707,
       "torque": 650,
@@ -808,7 +808,7 @@
     },
     {
       "id": 51,
-      "name": "Ford Coyote — 5.0L V8",
+      "name": "Ford Coyote - 5.0L V8",
       "price": 22000,
       "power": 435,
       "torque": 530,
@@ -823,7 +823,7 @@
     },
     {
       "id": 52,
-      "name": "Ford Barra — 4.0L Turbo I6",
+      "name": "Ford Barra - 4.0L Turbo I6",
       "price": 18000,
       "power": 400,
       "torque": 500,
@@ -838,7 +838,7 @@
     },
     {
       "id": 53,
-      "name": "Audi DAZA — 2.5L Turbo I5",
+      "name": "Audi DAZA - 2.5L Turbo I5",
       "price": 26000,
       "power": 400,
       "torque": 480,
@@ -853,7 +853,7 @@
     },
     {
       "id": 54,
-      "name": "Porsche M97 — 3.8L Flat-Six",
+      "name": "Porsche M97 - 3.8L Flat-Six",
       "price": 30000,
       "power": 385,
       "torque": 390,
