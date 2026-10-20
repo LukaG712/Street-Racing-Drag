@@ -1159,7 +1159,7 @@ export default class RaceScene extends Phaser.Scene {
       const unlocked = await isHiddenAchievementUnlocked('speed_demon');
       if (!unlocked) {
         await unlockHiddenAchievement('speed_demon');
-        this.showNotification('🏆 Hidden: Speed Demon — Reached 300 km/h!', '#facc15');
+        this.showNotification('🏆 Hidden: Speed Demon - Reached 300 km/h!', '#facc15');
         if (this.sfx) this.sfx.achievement();
       }
     }
@@ -1172,7 +1172,7 @@ export default class RaceScene extends Phaser.Scene {
         const unlocked = await isHiddenAchievementUnlocked('night_racer');
         if (!unlocked) {
           await unlockHiddenAchievement('night_racer');
-          this.showNotification('🏆 Hidden: Night Racer — Won 5 races at night!', '#facc15');
+          this.showNotification('🏆 Hidden: Night Racer - Won 5 races at night!', '#facc15');
           if (this.sfx) this.sfx.achievement();
         }
       }
@@ -1188,7 +1188,7 @@ export default class RaceScene extends Phaser.Scene {
         const unlocked = await isHiddenAchievementUnlocked('weather_master');
         if (!unlocked) {
           await unlockHiddenAchievement('weather_master');
-          this.showNotification('🏆 Hidden: Weather Master — Won in all weather types!', '#facc15');
+          this.showNotification('🏆 Hidden: Weather Master - Won in all weather types!', '#facc15');
           if (this.sfx) this.sfx.achievement();
         }
       }

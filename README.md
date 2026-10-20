@@ -133,7 +133,7 @@ Game/
 
 ## 🚀 Running the Game
 
-The game requires a local HTTP server — it won't work with `file://` URLs due to ES module loading.
+The game requires a local HTTP server - it won't work with `file://` URLs due to ES module loading.
 
 ### Option 1: One-Click Launch (Windows, No Terminal)
 Double-click **`Launch Game.vbs`** in the Game folder. This starts a silent background server and automatically opens your browser to the game. No terminal window appears.
@@ -143,7 +143,7 @@ To stop the server, double-click **`Stop Game.bat`**.
 > **Note:** Requires Python installed. The launcher uses `pythonw.exe` (windowless Python) to run a built-in HTTP server.
 
 ### Option 2: One-Click Launch (Batch Alternative)
-Double-click **`Launch Game.bat`** — same as above but uses a `.bat` file. A terminal window will briefly flash then close.
+Double-click **`Launch Game.bat`** - same as above but uses a `.bat` file. A terminal window will briefly flash then close.
 
 ### Option 3: Python (Manual)
 ```bash
