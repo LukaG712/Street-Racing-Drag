@@ -6,24 +6,24 @@ All notable changes to Street Racing: Drag will be documented in this file.
 
 ### Added
 
-- **AI Rivals** — 8 named opponents with unique personalities and driving styles
-- **Weather System** — Clear, Rain, Fog, and Night conditions affecting grip and visibility
-- **Difficulty Settings** — Easy, Normal, Hard, Expert scaling AI power
-- **Realistic Physics** — Gear-based transmission with RPM, torque curves, and shift timing
-- **Multiple Race Modes** — 1/8 Mile, 1/4 Mile, 1/2 Mile, Top Speed, 0-100, 0-200, Roll Race, Career Mode
-- **Visual Effects** — Speed lines, stars, screen shake, exhaust flames, tire smoke, weather overlays
-- **Garage System** — Buy and own multiple cars with parts shop and tuning
-- **Parts Wear** — Components degrade after racing and need replacement
-- **Build Presets** — Save, load, and share engine builds as encoded strings
-- **Achievements** — 25+ unlockable achievements including hidden ones
-- **Race Replay** — Auto-recorded races with ghost car playback
-- **Daily Challenges** — Rotating challenges with streak bonuses
-- **Statistics Dashboard** — Win/loss charts, race times, per-mode stats, CSV export
-- **Social Sharing** — Share race results via Web Share API or PNG download
-- **Multi-Language** — English and German translations
-- **PWA Support** — Install as standalone app for offline play
-- **Accessibility** — Colorblind mode, reduced motion, text scaling
-- **Konami Code** — Secret golden car paint unlock
+- **AI Rivals**: 8 named opponents with unique personalities and driving styles
+- **Weather System**: Clear, Rain, Fog, and Night conditions affecting grip and visibility
+- **Difficulty Settings**: Easy, Normal, Hard, Expert scaling AI power
+- **Realistic Physics**: Gear-based transmission with RPM, torque curves, and shift timing
+- **Multiple Race Modes**: 1/8 Mile, 1/4 Mile, 1/2 Mile, Top Speed, 0-100, 0-200, Roll Race, Career Mode
+- **Visual Effects**: Speed lines, stars, screen shake, exhaust flames, tire smoke, weather overlays
+- **Garage System**: Buy and own multiple cars with parts shop and tuning
+- **Parts Wear**: Components degrade after racing and need replacement
+- **Build Presets**: Save, load, and share engine builds as encoded strings
+- **Achievements**: 25+ unlockable achievements including hidden ones
+- **Race Replay**: Auto-recorded races with ghost car playback
+- **Daily Challenges**: Rotating challenges with streak bonuses
+- **Statistics Dashboard**: Win/loss charts, race times, per-mode stats, CSV export
+- **Social Sharing**: Share race results via Web Share API or PNG download
+- **Multi-Language**: English and German translations
+- **PWA Support**: Install as standalone app for offline play
+- **Accessibility**: Colorblind mode, reduced motion, text scaling
+- **Konami Code**: Secret golden car paint unlock
 
 ### Technical
 
