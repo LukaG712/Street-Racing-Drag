@@ -108,28 +108,39 @@ export default class MenuScene extends Phaser.Scene {
     const spoilerId = save.getCarSpoiler(curCarId);
     const underglowHex = getUnderglowById(save.getCarUnderglow(curCarId)).hex;
 
-    const stripY = titleY + 42;
-    const pillW = Math.min(540, width - 36);
+    const isNarrow = width < 460;
+    const stripY = titleY + (isNarrow ? 38 : 42);
+    const pillW = Math.min(540, width - 24);
+    const pillLeft = cx - pillW / 2;
+    const pillRight = cx + pillW / 2;
     const stripBg = this.add.graphics();
-    stripBg.fillStyle(0x090f20, 0.88);
-    stripBg.fillRoundedRect(cx - pillW / 2, stripY - 20, pillW, 40, 20);
-    stripBg.lineStyle(1, 0x38bdf8, 0.55);
-    stripBg.strokeRoundedRect(cx - pillW / 2, stripY - 20, pillW, 40, 20);
+    stripBg.fillStyle(0x090f20, 0.9);
+    stripBg.fillRoundedRect(pillLeft, stripY - 19, pillW, 38, 19);
+    stripBg.lineStyle(1, 0x38bdf8, 0.6);
+    stripBg.strokeRoundedRect(pillLeft, stripY - 19, pillW, 38, 19);
 
-    // Live Pixel-Art Car preview inside status pill
+    // Live Pixel-Art Car preview inside status pill (cleanly padded from text)
+    const carX = pillLeft + (isNarrow ? 46 : 62);
+    const carScale = isNarrow ? 0.72 : 0.88;
     if (underglowHex !== null) {
       stripBg.fillStyle(underglowHex, 0.45);
-      stripBg.fillEllipse(cx - pillW / 2 + 64, stripY + 11, 76, 8);
+      stripBg.fillEllipse(carX, stripY + 10, isNarrow ? 62 : 76, 7);
     }
     const heroKey = createPixelCarTexture(this, carStyle, carPaint, 2, wheelColor, spoilerId);
     if (heroKey) {
       this.heroBaseY = stripY;
-      this.heroCarSprite = this.add.image(cx - pillW / 2 + 64, stripY, heroKey).setScale(0.88);
+      this.heroCarSprite = this.add.image(carX, stripY, heroKey).setScale(carScale);
     }
 
-    const carLabel = curCarDef ? curCarDef.name.toUpperCase() : 'GARAGE CAR';
-    this.statusBanner = this.add.text(cx + 34, stripY, `${carLabel}   |   $${save.getMoney().toLocaleString()}   |   REP ${save.getReputation()}`, {
-      fontSize: width < 640 ? '11px' : '13px',
+    const carLabel = curCarDef ? curCarDef.name.toUpperCase() : 'CAR';
+    const formatBanner = () => (
+      isNarrow
+        ? `${carLabel} | $${save.getMoney().toLocaleString()} | REP ${save.getReputation()}`
+        : `${carLabel}   |   $${save.getMoney().toLocaleString()}   |   REP ${save.getReputation()}`
+    );
+    const textCenterX = ((carX + (isNarrow ? 40 : 50)) + (pillRight - 14)) / 2;
+    this.statusBanner = this.add.text(textCenterX, stripY, formatBanner(), {
+      fontSize: isNarrow ? '10px' : '13px',
       fontFamily: '"JetBrains Mono", "Chakra Petch", monospace',
       fontStyle: 'bold',
       color: '#e2e8f0'
@@ -142,22 +153,22 @@ export default class MenuScene extends Phaser.Scene {
       const nextStreak = save.getDailyStreak() + 1;
       const bonusAmt = getDailyBonusReward(nextStreak);
       const bx = isMobile ? cx : width - 16;
-      const by = isMobile ? stripY + 34 : 22;
-      if (isMobile) extraTopOffset = 26;
+      const by = isMobile ? stripY + 32 : 22;
+      if (isMobile) extraTopOffset = 24;
       const dailyBtn = this.add.text(bx, by, `DAILY BONUS +$${bonusAmt.toLocaleString()}`, {
         fontSize: '11px',
         fontFamily: '"Chakra Petch", sans-serif',
         fontStyle: 'bold',
         color: '#060913',
         backgroundColor: '#22c55e',
-        padding: { x: 10, y: 5 }
+        padding: { x: 10, y: 4 }
       }).setOrigin(isMobile ? 0.5 : 1, 0.5).setInteractive({ useHandCursor: true });
 
       dailyBtn.on('pointerdown', () => {
         const res = save.claimDailyBonus(bonusAmt);
         if (res.claimed) {
           if (this.sfx) this.sfx.purchase();
-          this.statusBanner.setText(`${carLabel}   |   $${save.getMoney().toLocaleString()}   |   REP ${save.getReputation()}`);
+          this.statusBanner.setText(formatBanner());
           dailyBtn.setText(`DAY ${res.streak} CLAIMED`).setStyle({ color: '#94a3b8', backgroundColor: '#1e293b' }).disableInteractive();
         }
       });
