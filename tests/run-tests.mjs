@@ -333,3 +333,25 @@ test('chassis.js: chassis upgrades reduce weight, increase traction, and persist
   assert.equal(save.getCarBodyStyle(1), 'wagon');
   assert.ok(save.getOwnedChassisIds().includes('carbon_monocoque'));
 });
+
+test('CarPhysics: shiftDown lowers gear and raises RPM proportionally', () => {
+  const car = { x: 0 };
+  const stats = buildCar(partsData, 1, 1, []);
+  const physics = new CarPhysics(null, car, stats);
+  physics.setThrottle(1);
+  for (let i = 0; i < 150; i++) {
+    if (physics.rpm >= physics.redline * 0.9 && physics.gearIndex < 2) physics.shiftUp();
+    physics.update(16);
+  }
+  const gearBefore = physics.gearIndex;
+  assert.ok(gearBefore >= 1, 'Expected car to have shifted up before testing downshift');
+  const rpmBefore = physics.rpm;
+  const didDownshift = physics.shiftDown();
+  assert.equal(didDownshift, true);
+  assert.equal(physics.gearIndex, gearBefore - 1);
+  assert.ok(physics.rpm >= rpmBefore, `Expected RPM to rise or hit redline on downshift (${rpmBefore} -> ${physics.rpm})`);
+
+  // Downshifting at gear 0 returns false
+  while (physics.gearIndex > 0) physics.shiftDown();
+  assert.equal(physics.shiftDown(), false);
+});

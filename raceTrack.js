@@ -469,121 +469,36 @@ export class RaceTrack {
     this.opponentCarVisual = this.scene.add.container(this.startDistance, this.roadY + 60);
 
     const g = this.scene.add.graphics();
-    // Car Shadow
     g.fillStyle(0x000000, 0.45);
-    g.fillEllipse(0, 16, 88, 16);
-
-    // Opponent Car Body - Red sports car
-    g.fillStyle(0xdc2626, 1); // Red paint
-    g.fillRoundedRect(-42, -10, 84, 22, 4);
-    // Body highlight
-    g.fillStyle(0xf87171, 0.4);
-    g.fillRoundedRect(-40, -8, 80, 6, 2);
-    // Cabin
-    g.fillStyle(0x18181b, 0.95);
-    g.fillRoundedRect(-18, -20, 40, 14, 3);
-    g.fillStyle(0x38bdf8, 0.7);
-    g.fillRoundedRect(-14, -18, 16, 10, 2);
-    g.fillRoundedRect(4, -18, 14, 10, 2);
-
-    // Aero
-    g.fillStyle(0x18181b, 1);
-    g.fillRect(36, 6, 10, 4);
-    g.fillRect(-42, -22, 6, 14);
-    g.fillRect(-46, -24, 14, 4);
-
-    // Headlight
-    g.fillStyle(0xffffff, 0.9);
-    g.fillRect(38, -4, 4, 6);
-    g.fillStyle(0xfde047, 0.3);
-    g.fillRect(38, -6, 6, 10);
-    // Taillight
-    g.fillStyle(0xef4444, 0.9);
-    g.fillRect(-42, -2, 4, 4);
-
-    // Wheels (with rotation markers)
-    this.opponentWheelGraphics = this.scene.add.graphics();
-    this.drawOpponentWheels(this.opponentWheelGraphics, 0);
-    this.opponentCarVisual.add(this.opponentWheelGraphics);
-
+    g.fillEllipse(0, 16, 92, 16);
     this.opponentCarVisual.add(g);
+
+    const rivalStyles = ['jdm', 'muscle', 'drift', 'supercar', 'coupe', 'promod'];
+    const rivalColors = [0xdc2626, 0x7c3aed, 0x059669, 0x2563eb, 0xea580c, 0xe11d48];
+    const rivalIdx = Math.abs((this.scene?.rival?.requiredRep || 0) / 50) % rivalStyles.length;
+    const style = rivalStyles[Math.floor(rivalIdx)] || 'jdm';
+    const color = rivalColors[Math.floor(rivalIdx)] || 0xdc2626;
+
+    const texKey = createPixelCarTexture(this.scene, style, color, 2);
+    if (texKey) {
+      this.opponentCarVisual.add(this.scene.add.image(0, -1, texKey).setOrigin(0.5));
+    }
 
     // Opponent flame
     this.opponentFlameGraphics = this.scene.add.graphics();
     this.opponentCarVisual.add(this.opponentFlameGraphics);
   }
 
-  drawOpponentWheels(graphics, rotation) {
-    graphics.clear();
-    const wheelPositions = [
-      { x: -24, y: 11 }, // rear
-      { x: 24, y: 11 },  // front
-    ];
-    
-    wheelPositions.forEach(pos => {
-      // Tire
-      graphics.fillStyle(0x0f172a, 1);
-      graphics.fillCircle(pos.x, pos.y, 10);
-      // Rim
-      graphics.fillStyle(0x94a3b8, 1);
-      graphics.fillCircle(pos.x, pos.y, 6);
-      // Spokes (rotating)
-      graphics.lineStyle(1, 0x64748b, 1);
-      for (let i = 0; i < 4; i++) {
-        const angle = rotation + (i * Math.PI / 2);
-        const x1 = pos.x + Math.cos(angle) * 3;
-        const y1 = pos.y + Math.sin(angle) * 3;
-        const x2 = pos.x + Math.cos(angle) * 6;
-        const y2 = pos.y + Math.sin(angle) * 6;
-        graphics.lineBetween(x1, y1, x2, y2);
-      }
-      // Center cap
-      graphics.fillStyle(0xef4444, 1);
-      graphics.fillCircle(pos.x, pos.y, 2);
-    });
-  }
-
   // Ghost car for replay racing
   createGhostCarVisual() {
     this.ghostCarVisual = this.scene.add.container(this.startDistance, this.roadY + 20);
-    this.ghostCarVisual.setAlpha(0.4); // Semi-transparent
+    this.ghostCarVisual.setAlpha(0.45);
 
-    const g = this.scene.add.graphics();
-    // Ghost car body - ghostly white/blue
-    g.fillStyle(0x94a3b8, 0.6);
-    g.fillRoundedRect(-42, -10, 84, 22, 4);
-    // Body highlight
-    g.fillStyle(0x38bdf8, 0.3);
-    g.fillRoundedRect(-40, -8, 80, 6, 2);
-    // Cabin
-    g.fillStyle(0x1e293b, 0.5);
-    g.fillRoundedRect(-18, -20, 40, 14, 3);
-    g.fillStyle(0x38bdf8, 0.3);
-    g.fillRoundedRect(-14, -18, 16, 10, 2);
-    g.fillRoundedRect(4, -18, 14, 10, 2);
-
-    // Aero
-    g.fillStyle(0x1e293b, 0.5);
-    g.fillRect(36, 6, 10, 4);
-    g.fillRect(-42, -22, 6, 14);
-    g.fillRect(-46, -24, 14, 4);
-
-    // Headlight
-    g.fillStyle(0x38bdf8, 0.5);
-    g.fillRect(38, -4, 4, 6);
-    // Taillight
-    g.fillStyle(0xef4444, 0.4);
-    g.fillRect(-42, -2, 4, 4);
-
-    // Wheels
-    g.fillStyle(0x0f172a, 0.5);
-    g.fillCircle(-24, 11, 10);
-    g.fillCircle(24, 11, 10);
-    g.fillStyle(0x64748b, 0.4);
-    g.fillCircle(-24, 11, 6);
-    g.fillCircle(24, 11, 6);
-
-    this.ghostCarVisual.add(g);
+    const style = this.customBodyStyle || getCarStyleForId(this.scene?.carId || 1);
+    const texKey = createPixelCarTexture(this.scene, style, 0x38bdf8, 2);
+    if (texKey) {
+      this.ghostCarVisual.add(this.scene.add.image(0, -1, texKey).setOrigin(0.5));
+    }
 
     // Ghost flame
     this.ghostFlameGraphics = this.scene.add.graphics();

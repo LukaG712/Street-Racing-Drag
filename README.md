@@ -1,4 +1,4 @@
-﻿# 🏎️ Street Racing: Drag
+# 🏎️ Street Racing: Drag
 
 Street Racing: Drag is a browser-based arcade drag racing game built with **Phaser 4** using pure ES modules - no bundler or build step required. Race against AI rivals, customize your car with upgrades and tuning, and compete for the best times.
 
@@ -63,18 +63,22 @@ Street Racing: Drag is a browser-based arcade drag racing game built with **Phas
 - **Responsive Design** - Works on desktop and mobile with touch controls
 - **Accessibility** - Colorblind mode, reduced motion, text scaling
 
-## 🎮 Controls
+## 🎮 Controls (Keyboard, Mouse & Touch)
 
-| Key | Action |
+| Input | Action |
 |-----|--------|
-| **↑ Arrow** | Throttle / Accelerate |
-| **Space** | Shift gear up |
-| **N** | Activate nitrous oxide |
+| **↑ Arrow / W / Hold `GAS` button** | Throttle / Accelerate |
+| **Space / E / → / `SHIFT +` / Scroll Up** | Shift gear up |
+| **↓ Arrow / Q / ← / `SHIFT -` / Scroll Down** | Shift gear down |
+| **N / `NOS` button** | Activate nitrous oxide |
+| **Shift / Hold `BURNOUT` button** | Pre-launch tire warming burnout (+12% launch grip) |
+
+On-screen **GAS**, **BURNOUT**, **SHIFT +**, **SHIFT -**, and **NOS** pedals work with **both Mouse and Touch** (with a `HIDE/SHOW PEDALS` toggle in the bottom-right corner).
 
 ### Racing Tips
-- **Launch Control**: Build RPM before the light turns green for a better start
-- **Shift Timing**: Shift at the right RPM for optimal acceleration
-- **Nitrous**: Save your nitrous boost for the right moment - it's limited!
+- **Tire Burnout**: Hold `Shift` (or `BURNOUT`) during the amber countdown to warm your tires for up to +12% launch traction
+- **Shift Timing**: Shift up in the 86%–97% RPM sweet spot for a `PERFECT SHIFT! +8%` boost, or downshift if you shifted too early
+- **Nitrous**: Save your nitrous boost for the final stretch - it's limited!
 
 ## 📦 Project Structure
 

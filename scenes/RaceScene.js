@@ -192,27 +192,42 @@ export default class RaceScene extends Phaser.Scene {
       this.fpsLastTime = this.time.now;
     }
 
-    // === INPUT ===
+    // === INPUT (Keyboard + Mouse + Touch) ===
     this.throttleKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.UP);
+    this.altThrottleKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W);
     this.shiftKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+    this.altShiftUpKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E);
+    this.rightShiftUpKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.RIGHT);
+    this.shiftDownKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.DOWN);
+    this.altShiftDownKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Q);
+    this.leftShiftDownKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.LEFT);
     this.nitrousKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.N);
     this.burnoutKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
 
-    // Touch Controls - Initialize for mobile
+    this.pointerThrottleDown = false;
+    this.pointerBurnoutDown = false;
+    this.prevShiftUpDown = false;
+    this.prevShiftDownPressed = false;
+    this.queuedReplayShift = false;
+
+    // Mouse wheel quick-shift support (scroll up = shift up, scroll down = shift down)
+    this.input.on('wheel', (_pointer, _gameObjects, _dx, dy) => {
+      if (!this.raceStarted || this.raceFinished) return;
+      if (dy < 0) this.performShiftUp();
+      else if (dy > 0) this.performShiftDown();
+    });
+
+    // Universal Mouse & Touch On-Screen Driving Controls
     this.touchControls = new TouchControls(this);
     this.touchControls.create();
 
-    // Touch control event listeners
-    this.events.on('touchThrottleDown', () => { if (this.throttleKey) this.throttleKey.isDown = true; });
-    this.events.on('touchThrottleUp', () => { if (this.throttleKey) this.throttleKey.isDown = false; });
-    this.events.on('touchShift', () => {
-      if (this.physicsScene && this.raceStarted && !this.raceFinished) {
-        this.physicsScene.shiftUp();
-        if (this.engineAudio) this.engineAudio.shiftUp();
-        if (this.raceTrack && !this.reducedMotion) this.raceTrack.shakeScreen(3, 150);
-        if (this.sfx) this.sfx.shift();
-      }
-    });
+    // Mouse / Touch pedal & paddle listeners
+    this.events.on('touchThrottleDown', () => { this.pointerThrottleDown = true; });
+    this.events.on('touchThrottleUp', () => { this.pointerThrottleDown = false; });
+    this.events.on('touchBurnoutDown', () => { this.pointerBurnoutDown = true; });
+    this.events.on('touchBurnoutUp', () => { this.pointerBurnoutDown = false; });
+    this.events.on('touchShift', () => { this.performShiftUp(); });
+    this.events.on('touchShiftDown', () => { this.performShiftDown(); });
     this.events.on('touchNitrousDown', () => {
       if (!this.nitrousActive && this.physicsScene && this.raceStarted && !this.raceFinished) {
         this.physicsScene.activateNitrous();
@@ -417,6 +432,32 @@ export default class RaceScene extends Phaser.Scene {
     });
   }
 
+  performShiftUp() {
+    if (!this.physicsScene || !this.raceStarted || this.raceFinished) return false;
+    const didShift = this.physicsScene.shiftUp();
+    if (!didShift) return false;
+    this.queuedReplayShift = true;
+    if (this.engineAudio) this.engineAudio.shiftUp();
+    if (this.raceTrack && !this.reducedMotion) this.raceTrack.shakeScreen(3, 150);
+    if (this.sfx) this.sfx.shift();
+    const q = this.physicsScene.lastShiftQuality;
+    if (q === 'perfect') this.showFloatingCallout('PERFECT SHIFT! +8%', '#22c55e');
+    else if (q === 'good') this.showFloatingCallout('GOOD SHIFT', '#38bdf8');
+    else if (q === 'early') this.showFloatingCallout('EARLY SHIFT', '#f59e0b');
+    return true;
+  }
+
+  performShiftDown() {
+    if (!this.physicsScene || !this.raceStarted || this.raceFinished) return false;
+    const didShift = this.physicsScene.shiftDown();
+    if (!didShift) return false;
+    if (this.engineAudio) this.engineAudio.shiftUp();
+    if (this.raceTrack && !this.reducedMotion) this.raceTrack.shakeScreen(2, 100);
+    if (this.sfx) this.sfx.shift();
+    this.showFloatingCallout(`DOWNSHIFT -> GEAR ${this.physicsScene.gearIndex + 1}`, '#f59e0b');
+    return true;
+  }
+
   showEngineBrokenMessage() {
     const { width, height } = this.cameras.main;
     this.add.text(width / 2, height / 2 - 40, 'Engine needs repair!', {
@@ -570,8 +611,13 @@ export default class RaceScene extends Phaser.Scene {
     // Rain animation
     if (this.rainGraphics) this.updateRain(this.game.loop.delta);
 
+    const isThrottleHeld = Boolean(
+      this.throttleKey?.isDown || this.altThrottleKey?.isDown || this.pointerThrottleDown
+    );
+    const isBurnoutHeld = Boolean(this.burnoutKey?.isDown || this.pointerBurnoutDown);
+
     // False start check
-    if (!this.raceStarted && !this.falseStart && !this.raceFinished && this.throttleKey.isDown) {
+    if (!this.raceStarted && !this.falseStart && !this.raceFinished && isThrottleHeld) {
       this.falseStart = true;
       if (this.engineAudio) this.engineAudio.stop();
       if (this.raceTrack) this.raceTrack.setFalseStart();
@@ -591,8 +637,8 @@ export default class RaceScene extends Phaser.Scene {
 
     if (!this.raceStarted || this.raceFinished) {
       if (!this.raceStarted && !this.falseStart && !this.raceFinished) {
-        // Pre-launch burnout / tire warming with SHIFT key
-        if (this.burnoutKey && this.burnoutKey.isDown) {
+        // Pre-launch burnout / tire warming (SHIFT key or on-screen BURNOUT button)
+        if (isBurnoutHeld) {
           this.tireTemp = Math.min(100, this.tireTemp + (this.game.loop.delta / 1000) * 45);
           this.physicsScene.traction = Math.min(1.5, this.baseTraction * (1 + (this.tireTemp / 100) * 0.12));
           if (this.raceTrack && Math.random() < 0.45) {
@@ -606,7 +652,7 @@ export default class RaceScene extends Phaser.Scene {
         }
         if (this.burnoutHintText) {
           const pct = Math.round(this.tireTemp);
-          this.burnoutHintText.setText(pct >= 95 ? 'TIRES OPTIMAL (+12% LAUNCH GRIP!)' : `HOLD [SHIFT] FOR BURNOUT (TIRE GRIP: ${pct}%)`);
+          this.burnoutHintText.setText(pct >= 95 ? 'TIRES OPTIMAL (+12% LAUNCH GRIP!)' : `HOLD [SHIFT] OR BURNOUT (TIRE GRIP: ${pct}%)`);
           this.burnoutHintText.setColor(pct >= 95 ? '#22c55e' : '#f59e0b');
         }
       }
@@ -630,7 +676,7 @@ export default class RaceScene extends Phaser.Scene {
     }
 
     // Reaction time + launch quality callout
-    if (this.startTimer && this.reactionTime === null && this.throttleKey.isDown) {
+    if (this.startTimer && this.reactionTime === null && isThrottleHeld) {
       this.reactionTime = (now - this.raceStartTime) / 1000;
       if (this.reactionTime < 0.15) {
         this.showFloatingCallout('PERFECT LAUNCH!', '#22c55e');
@@ -639,24 +685,22 @@ export default class RaceScene extends Phaser.Scene {
       }
     }
 
-    // Player input
-    const throttleValue = this.throttleKey.isDown ? 255 : 0;
-    const shifted = this.shiftKey.isDown && !this.prevShiftDown;
+    // Player input (Keyboard + Mouse + Touch)
+    const throttleValue = isThrottleHeld ? 255 : 0;
+    const shiftUpPressed = Boolean(this.shiftKey?.isDown || this.altShiftUpKey?.isDown || this.rightShiftUpKey?.isDown);
+    const shiftDownPressed = Boolean(this.shiftDownKey?.isDown || this.altShiftDownKey?.isDown || this.leftShiftDownKey?.isDown);
     const nitrousValue = this.nitrousActive;
 
-    this.physicsScene.setThrottle(this.throttleKey.isDown ? 1 : 0);
+    this.physicsScene.setThrottle(isThrottleHeld ? 1 : 0);
 
-    if (this.shiftKey.isDown && !this.prevShiftDown) {
-      const didShift = this.physicsScene.shiftUp();
-      if (didShift) {
-        if (this.engineAudio) this.engineAudio.shiftUp();
-        if (this.raceTrack && !this.reducedMotion) this.raceTrack.shakeScreen(3, 150);
-        if (this.sfx) this.sfx.shift();
-        const q = this.physicsScene.lastShiftQuality;
-        if (q === 'perfect') this.showFloatingCallout('PERFECT SHIFT! +8%', '#22c55e');
-        else if (q === 'good') this.showFloatingCallout('GOOD SHIFT', '#38bdf8');
-        else if (q === 'early') this.showFloatingCallout('EARLY SHIFT', '#f59e0b');
-      }
+    let shiftedThisFrame = this.queuedReplayShift;
+    this.queuedReplayShift = false;
+
+    if (shiftUpPressed && !this.prevShiftUpDown) {
+      if (this.performShiftUp()) shiftedThisFrame = true;
+    }
+    if (shiftDownPressed && !this.prevShiftDownPressed) {
+      this.performShiftDown();
     }
 
     if (this.nitrousKey.isDown && !this.nitrousActive) {
@@ -665,14 +709,17 @@ export default class RaceScene extends Phaser.Scene {
       this.nitrousActive = true;
       if (this.sfx) this.sfx.nitrous();
     }
-    if (!this.nitrousKey.isDown) this.nitrousActive = false;
+    if (!this.nitrousKey.isDown && !this.touchControls?.isNitrousPressed()) {
+      this.nitrousActive = false;
+    }
 
-    this.prevShiftDown = this.shiftKey.isDown;
+    this.prevShiftUpDown = shiftUpPressed;
+    this.prevShiftDownPressed = shiftDownPressed;
     this.physicsScene.update(this.game.loop.delta);
 
     // Record this frame's input for replay
     if (!this.isGhostRace) {
-      this.replaySystem.recordFrame(throttleValue, shifted ? 1 : 0, nitrousValue ? 1 : 0);
+      this.replaySystem.recordFrame(throttleValue, shiftedThisFrame ? 1 : 0, nitrousValue ? 1 : 0);
     }
 
     if (this.engineAudio) {

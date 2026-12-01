@@ -1,26 +1,21 @@
-// Touch Controls Module for Street Racing: Drag
-// Provides on-screen touch buttons for mobile play
-// Auto-detects touch vs keyboard input
-// Uses navigator.vibrate() for haptic feedback
+// Universal On-Screen Driving Controls (Mouse + Touch) for Street Racing: Drag
+// Works on both desktop browsers (mouse click/hold) and mobile/tablets (touch + haptics).
+// Provides GAS, BURNOUT, SHIFT +, SHIFT -, and NOS paddles with a visibility toggle.
 
 import { getReducedMotion } from './save.js';
 
 class TouchControls {
   constructor(scene) {
     this.scene = scene;
-    this.isActive = false;
+    this.isActive = true; // Always available for both Mouse and Touch!
+    this.isVisible = true;
     this.buttons = {};
-    this.isTouchDevice = false;
+    this.isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
     this.throttlePressed = false;
+    this.burnoutPressed = false;
     this.nitrousPressed = false;
     this.container = null;
-
-    // Detect touch support
-    this.isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
-
-    if (this.isTouchDevice) {
-      this.isActive = true;
-    }
+    this.toggleBtn = null;
   }
 
   create() {
@@ -28,65 +23,65 @@ class TouchControls {
 
     const { width, height } = this.scene.cameras.main;
 
-    // Container for all touch buttons
+    // Container for all clickable/touchable driving pedals & paddles
     this.container = this.scene.add.container(0, 0);
     this.container.setScrollFactor(0);
-    this.container.setDepth(1000); // Above everything
+    this.container.setDepth(1000);
 
-    // Throttle button (large, left side)
-    this.createButton('throttle', width * 0.2, height - 180, 120, 120, 'GAS', 0x0284c7, 0x38bdf8);
+    const isCompact = width < 720;
+    const padX = isCompact ? 56 : 74;
+    const bottomY = height - (isCompact ? 76 : 84);
 
-    // Shift button (center-right)
-    this.createButton('shift', width * 0.55, height - 140, 90, 90, 'SHIFT', 0x047857, 0x10b981);
+    // Left Side: GAS pedal (hold) & BURNOUT button (hold during countdown)
+    this.createButton('throttle', padX, bottomY, isCompact ? 88 : 104, isCompact ? 84 : 92, 'GAS\n[HOLD]', 0x0284c7, 0x38bdf8, isCompact ? '13px' : '15px');
+    this.createButton('burnout', padX, bottomY - (isCompact ? 78 : 84), isCompact ? 88 : 104, 42, 'BURNOUT', 0xb45309, 0xf59e0b, '11px');
 
-    // Nitrous button (right side)
-    this.createButton('nitrous', width * 0.85, height - 140, 90, 90, 'NOS', 0xdc2626, 0xef4444);
+    // Right Side: SHIFT + (upshift), SHIFT - (downshift), and NOS
+    const rightX = width - padX;
+    this.createButton('shiftUp', rightX, bottomY - (isCompact ? 58 : 64), isCompact ? 88 : 104, isCompact ? 54 : 58, 'SHIFT +', 0x047857, 0x22c55e, isCompact ? '12px' : '14px');
+    this.createButton('shiftDown', rightX, bottomY + (isCompact ? 8 : 10), isCompact ? 88 : 104, isCompact ? 46 : 50, 'SHIFT -', 0x92400e, 0xf59e0b, isCompact ? '12px' : '13px');
+    this.createButton('nitrous', rightX - (isCompact ? 94 : 114), bottomY - 22, isCompact ? 72 : 84, isCompact ? 62 : 68, 'NOS', 0xb91c1c, 0xef4444, isCompact ? '13px' : '15px');
 
-    // Label text
-    const labelText = this.scene.add.text(width / 2, height - 40, 'TOUCH CONTROLS', {
+    // Compact toggle button to hide/show on-screen pedals on desktop
+    this.toggleBtn = this.scene.add.text(width - 14, height - 16, 'HIDE PEDALS', {
       fontFamily: "'Orbitron', sans-serif",
       fontSize: '10px',
-      color: '#475569'
-    }).setOrigin(0.5, 0);
-    this.container.add(labelText);
+      color: '#64748b',
+      backgroundColor: '#090d16',
+      padding: { x: 6, y: 3 }
+    }).setOrigin(1, 1).setScrollFactor(0).setDepth(1002).setInteractive({ useHandCursor: true });
+
+    this.toggleBtn.on('pointerdown', () => {
+      this.isVisible = !this.isVisible;
+      if (this.container) this.container.setVisible(this.isVisible);
+      this.toggleBtn.setText(this.isVisible ? 'HIDE PEDALS' : 'SHOW PEDALS');
+    });
   }
 
-  createButton(key, x, y, width, height, label, bgColor, hoverColor) {
+  createButton(key, x, y, width, height, label, bgColor, hoverColor, fontSize = '14px') {
     const scene = this.scene;
 
-    // Button background
-    const bg = scene.add.rectangle(x, y, width, height, bgColor, 0.6);
-    bg.setStrokeStyle(2, hoverColor);
+    const bg = scene.add.rectangle(x, y, width, height, bgColor, 0.72);
+    bg.setStrokeStyle(2, hoverColor, 0.95);
     bg.setInteractive({ useHandCursor: true });
 
-    // Button label
-    const isThrottle = key === 'throttle';
-    const fontSize = isThrottle ? '24px' : '14px';
     const text = scene.add.text(x, y, label, {
       fontFamily: "'Russo One', sans-serif",
       fontSize,
-      color: '#ffffff'
+      color: '#ffffff',
+      align: 'center'
     }).setOrigin(0.5);
 
     this.container.add([bg, text]);
     this.buttons[key] = { bg, text, bgColor, hoverColor, pressed: false };
 
-    // Touch events
-    bg.on('pointerdown', () => {
-      this.onButtonDown(key);
-    });
-
-    bg.on('pointerup', () => {
-      this.onButtonUp(key);
-    });
-
+    bg.on('pointerdown', () => this.onButtonDown(key));
+    bg.on('pointerup', () => this.onButtonUp(key));
     bg.on('pointerout', () => {
-      if (this.buttons[key].pressed) {
+      if (this.buttons[key]?.pressed) {
         this.onButtonUp(key);
       }
     });
-
-    // Prevent context menu on long press
     bg.on('context', (pointer) => {
       if (pointer?.event) pointer.event.preventDefault();
     });
@@ -97,15 +92,22 @@ class TouchControls {
     if (!btn) return;
 
     btn.pressed = true;
-    btn.bg.setAlpha(0.9);
-    btn.bg.setScale(0.95);
+    btn.bg.setAlpha(0.95);
+    btn.bg.setScale(0.94);
 
     if (key === 'throttle') {
       this.throttlePressed = true;
       this.scene.events.emit('touchThrottleDown');
-    } else if (key === 'shift') {
+    } else if (key === 'burnout') {
+      this.burnoutPressed = true;
+      this.scene.events.emit('touchBurnoutDown');
+      this.vibrate(25);
+    } else if (key === 'shiftUp') {
       this.scene.events.emit('touchShift');
-      this.vibrate(50);
+      this.vibrate(45);
+    } else if (key === 'shiftDown') {
+      this.scene.events.emit('touchShiftDown');
+      this.vibrate(35);
     } else if (key === 'nitrous') {
       this.nitrousPressed = true;
       this.scene.events.emit('touchNitrousDown');
@@ -118,12 +120,15 @@ class TouchControls {
     if (!btn) return;
 
     btn.pressed = false;
-    btn.bg.setAlpha(0.6);
+    btn.bg.setAlpha(0.72);
     btn.bg.setScale(1);
 
     if (key === 'throttle') {
       this.throttlePressed = false;
       this.scene.events.emit('touchThrottleUp');
+    } else if (key === 'burnout') {
+      this.burnoutPressed = false;
+      this.scene.events.emit('touchBurnoutUp');
     } else if (key === 'nitrous') {
       this.nitrousPressed = false;
       this.scene.events.emit('touchNitrousUp');
@@ -131,7 +136,7 @@ class TouchControls {
   }
 
   vibrate(pattern) {
-    if (navigator.vibrate && !this.getReducedMotion()) {
+    if (this.isTouchDevice && navigator.vibrate && !this.getReducedMotion()) {
       navigator.vibrate(pattern);
     }
   }
@@ -154,7 +159,12 @@ class TouchControls {
 
   triggerShift() {
     this.scene.events.emit('touchShift');
-    this.vibrate(50);
+    this.vibrate(45);
+  }
+
+  triggerShiftDown() {
+    this.scene.events.emit('touchShiftDown');
+    this.vibrate(35);
   }
 
   triggerNitrous() {
@@ -168,7 +178,7 @@ class TouchControls {
     if (this.buttons.nitrous && (gameState && gameState.nitrous <= 0)) {
       this.buttons.nitrous.bg.setAlpha(0.3);
     } else if (this.buttons.nitrous && !this.buttons.nitrous.pressed) {
-      this.buttons.nitrous.bg.setAlpha(0.6);
+      this.buttons.nitrous.bg.setAlpha(0.72);
     }
   }
 
@@ -176,6 +186,10 @@ class TouchControls {
     if (this.container) {
       this.container.destroy(true);
       this.container = null;
+    }
+    if (this.toggleBtn) {
+      this.toggleBtn.destroy();
+      this.toggleBtn = null;
     }
     this.buttons = {};
     this.isActive = false;
