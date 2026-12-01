@@ -39,7 +39,7 @@ const loadingTips = [
 
 // Rotate tips every 3 seconds
 let tipIndex = 0;
-setInterval(() => {
+const tipInterval = setInterval(() => {
   if (loadingTip) {
     tipIndex = (tipIndex + 1) % loadingTips.length;
     loadingTip.textContent = loadingTips[tipIndex];
@@ -54,6 +54,7 @@ window.updateLoadingProgress = (percent) => {
 };
 
 window.hideLoadingScreen = () => {
+  clearInterval(tipInterval);
   if (loadingScreen) {
     loadingScreen.classList.add('hidden');
     setTimeout(() => loadingScreen.remove(), 500);
@@ -137,15 +138,16 @@ import TournamentScene from './scenes/TournamentScene.js';
 import MultiplayerScene from './scenes/MultiplayerScene.js';
 import SaveSelectScene from './scenes/SaveSelectScene.js';
 import StatisticsScene from './scenes/StatisticsScene.js';
-import { initSaveSystem } from './save.js';
+import { initSaveSystem, getLanguage } from './save.js';
 import { initI18n, preloadAllLanguages } from './i18n.js';
 
-// Initialize save system and i18n before game starts
-(async () => {
+async function startGame() {
   try {
     if (window.updateLoadingProgress) window.updateLoadingProgress(5);
     await initSaveSystem();
     if (window.updateLoadingProgress) window.updateLoadingProgress(15);
+    const savedLang = getLanguage();
+    await initI18n(savedLang);
     await preloadAllLanguages();
     if (window.updateLoadingProgress) window.updateLoadingProgress(25);
   } catch (err) {
@@ -155,61 +157,40 @@ import { initI18n, preloadAllLanguages } from './i18n.js';
       loadingTip.style.color = '#ef4444';
     }
   }
-})();
 
-// Log when Phaser is available
-console.log('Phaser available:', typeof Phaser !== 'undefined');
+  console.log('Phaser available:', typeof Phaser !== 'undefined');
 
-const config = {
-  type: Phaser.AUTO,
-  width: window.innerWidth,
-  height: window.innerHeight,
-  backgroundColor: 0x0a0f1d,
-  scale: {
-    mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH
-  },
-  scene: [BootScene, SaveSelectScene, MenuScene, GarageScene, RaceScene, SettingsScene, TuningScene, TournamentScene, MultiplayerScene, StatisticsScene]
-};
+  const config = {
+    type: Phaser.AUTO,
+    width: window.innerWidth,
+    height: window.innerHeight,
+    backgroundColor: 0x0a0f1d,
+    scale: {
+      mode: Phaser.Scale.FIT,
+      autoCenter: Phaser.Scale.CENTER_BOTH
+    },
+    scene: [BootScene, SaveSelectScene, MenuScene, GarageScene, RaceScene, SettingsScene, TuningScene, TournamentScene, MultiplayerScene, StatisticsScene]
+  };
 
-const game = new Phaser.Game(config);
+  const game = new Phaser.Game(config);
 
-// === Animated Scene Transitions ===
-// Add fade-in/fade-out transitions between scenes
-game.events.on('shutdown', () => {
-  // Fade out before scene shutdown
-  const camera = game.scene.getActiveScene()?.cameras?.main;
-  if (camera) {
-    camera.fadeOut(300, 0, 0, 0);
-  }
-});
+  // Resize the game canvas when the window size changes
+  window.addEventListener('resize', () => {
+    const { innerWidth, innerHeight } = window;
+    game.scale.resize(innerWidth, innerHeight);
+  });
 
-// Apply fade-in on scene create
-const originalSceneCreate = Phaser.Scene.prototype.create;
-Phaser.Scene.prototype.create = function (...args) {
-  originalSceneCreate.apply(this, args);
-  const camera = this.cameras?.main;
-  if (camera && this.scene.key !== 'BootScene') {
-    camera.fadeIn(300, 0, 0, 0);
-  }
-};
+  // Workaround for browsers that block AudioContext autoplay.
+  const resumeAudio = () => {
+    const audioCtx = game.sound?.context;
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    document.removeEventListener('click', resumeAudio);
+    document.removeEventListener('keydown', resumeAudio);
+  };
+  document.addEventListener('click', resumeAudio);
+  document.addEventListener('keydown', resumeAudio);
+}
 
-// Resize the game canvas when the window size changes
-window.addEventListener('resize', () => {
-  const { innerWidth, innerHeight } = window;
-  game.scale.resize(innerWidth, innerHeight);
-});
-
-// Workaround for browsers that block AudioContext autoplay.
-// Phaser creates its own AudioContext internally. We resume it after the first user gesture.
-const resumeAudio = () => {
-  const audioCtx = game.sound.context;
-  if (audioCtx && audioCtx.state === 'suspended') {
-    audioCtx.resume();
-  }
-  // Remove listeners after first resume to avoid overhead
-  document.removeEventListener('click', resumeAudio);
-  document.removeEventListener('keydown', resumeAudio);
-};
-document.addEventListener('click', resumeAudio);
-document.addEventListener('keydown', resumeAudio);
+startGame();

@@ -228,20 +228,28 @@ export class EngineAudio {
 
   stop() {
     if (!this.isRunning || !this.ctx) return;
+    this.isRunning = false;
+    const oldMain = this.mainOsc;
+    const oldSub = this.subOsc;
+    const oldTurbo = this.turboOsc;
+    const oldGain = this.masterGain;
+    this.mainOsc = null;
+    this.subOsc = null;
+    this.turboOsc = null;
+    this.masterGain = null;
     try {
       const now = this.ctx.currentTime;
-      this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
-      this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+      if (oldGain) {
+        oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value), now);
+        oldGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+      }
       setTimeout(() => {
         try {
-          if (this.mainOsc) this.mainOsc.stop();
-          if (this.subOsc) this.subOsc.stop();
-          if (this.turboOsc) this.turboOsc.stop();
+          if (oldMain) oldMain.stop();
+          if (oldSub) oldSub.stop();
+          if (oldTurbo) oldTurbo.stop();
         } catch (_) {}
-        this.isRunning = false;
       }, 90);
-    } catch (_) {
-      this.isRunning = false;
-    }
+    } catch (_) {}
   }
 }

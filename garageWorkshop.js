@@ -190,7 +190,7 @@ export class GarageWorkshop {
     this.carVisual.add(g);
   }
 
-  updateCar(carId) {
+  updateCar(carId, customPaint = null) {
     // Distinct sporty colors based on car tier/id
     const colors = [
       0xd97706, // Amber Gold
@@ -205,7 +205,12 @@ export class GarageWorkshop {
       0xffffff, // Alpine White
       0x18181b  // Midnight Black
     ];
-    const color = colors[(carId - 1) % colors.length] || 0xd97706;
+    let color = colors[(carId - 1) % colors.length] || 0xd97706;
+    if (typeof customPaint === 'string' && customPaint.startsWith('#')) {
+      color = parseInt(customPaint.slice(1), 16);
+    } else if (typeof customPaint === 'number') {
+      color = customPaint;
+    }
     this.renderCarVisual(color);
   }
 

@@ -24,14 +24,12 @@ export default class TournamentScene extends Phaser.Scene {
     bg.lineBetween(0, 48, width, 48);
 
     const backBtn = this.add.text(70, 24, '◀ MENU', {
-      $,
       fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8',
       backgroundColor: '#0f172a', padding: { x: 12, y: 6 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     backBtn.on('pointerdown', () => this.scene.start('MenuScene'));
 
     this.add.text(cx, 24, 'TOURNAMENT BRACKET', {
-      $,
       fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#facc15'
     }).setOrigin(0.5);
 
@@ -41,11 +39,9 @@ export default class TournamentScene extends Phaser.Scene {
 
     if (money < entryFee) {
       this.add.text(cx, height / 2 - 40, `Not enough money to enter (need $${entryFee})`, {
-        $,
       fontFamily: '"Orbitron", sans-serif', color: '#ef4444'
       }).setOrigin(0.5);
       this.add.text(cx, height / 2 + 20, 'Earn more money first', {
-        $,
       fontFamily: '"Orbitron", sans-serif', color: '#94a3b8'
       }).setOrigin(0.5);
       return;
@@ -53,11 +49,9 @@ export default class TournamentScene extends Phaser.Scene {
 
     if (rep < 100) {
       this.add.text(cx, height / 2 - 40, 'Reputation too low (need 100 Rep)', {
-        $,
       fontFamily: '"Orbitron", sans-serif', color: '#ef4444'
       }).setOrigin(0.5);
       this.add.text(cx, height / 2 + 20, 'Race more to build rep', {
-        $,
       fontFamily: '"Orbitron", sans-serif', color: '#94a3b8'
       }).setOrigin(0.5);
       return;
@@ -67,15 +61,12 @@ export default class TournamentScene extends Phaser.Scene {
 
     if (tournamentState.completed) {
       this.add.text(cx, height / 2 - 60, 'TOURNAMENT CHAMPION!', {
-        $,
       fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#facc15'
       }).setOrigin(0.5);
       this.add.text(cx, height / 2 - 20, `Wins: ${tournamentState.wins}  Losses: ${tournamentState.losses}`, {
-        $,
       fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0'
       }).setOrigin(0.5);
       const resetBtn = this.add.text(cx, height / 2 + 20, 'Start New Tournament', {
-        $,
       fontFamily: '"Orbitron", sans-serif', color: '#38bdf8', backgroundColor: '#0f172a', padding: { x: 8, y: 4 }
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       resetBtn.on('pointerdown', () => {
@@ -95,7 +86,6 @@ export default class TournamentScene extends Phaser.Scene {
     const roundInfo = rounds[currentRound];
 
     this.add.text(cx, 80, `Round ${currentRound + 1} of ${rounds.length}`, {
-      $,
       fontFamily: '"Orbitron", sans-serif', color: '#94a3b8'
     }).setOrigin(0.5);
 
@@ -103,21 +93,20 @@ export default class TournamentScene extends Phaser.Scene {
 
     if (roundInfo) {
       this.add.text(cx, 320, `Opponent: ${roundInfo.opponent}`, {
-        $,
       fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
       }).setOrigin(0.5);
       this.add.text(cx, 350, `Reward: $${roundInfo.reward} + ${roundInfo.repReward} Rep`, {
-        $,
       fontFamily: '"Orbitron", sans-serif', color: '#facc15'
       }).setOrigin(0.5);
 
       const enterBtn = this.add.text(cx, 400, 'ENTER BRACKET RACE', {
-        $,
       fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#ffffff', backgroundColor: '#0284c7', padding: { x: 20, y: 8 }
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       enterBtn.on('pointerdown', () => {
         save.setMoney(money - entryFee);
         this.registry.set('raceMode', 'quartermile');
+        this.registry.set('isTournamentRace', true);
+        this.registry.set('isGhostRace', false);
         this.registry.set('tournamentRound', currentRound);
         this.registry.set('tournamentOpponent', roundInfo.opponent);
         this.registry.set('tournamentReward', roundInfo.reward);
@@ -127,7 +116,6 @@ export default class TournamentScene extends Phaser.Scene {
     }
 
     this.add.text(cx, height - 40, `Money: $${money}  Rep: ${rep}  Entry: $${entryFee}`, {
-      $,
       fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0'
     }).setOrigin(0.5);
   }  drawBracket(cx, startY, rounds, currentRound) {
@@ -142,7 +130,6 @@ export default class TournamentScene extends Phaser.Scene {
       const isCompleted = idx < currentRound;
 
       this.add.text(roundX - 60, y + nodeH / 2, round.name, {
-        $,
       fontFamily: '"Orbitron", sans-serif', color: isCompleted ? '#22c55e' : (isActive ? '#facc15' : '#64748b')
       }).setOrigin(1, 0.5);
 
@@ -154,7 +141,6 @@ export default class TournamentScene extends Phaser.Scene {
       this.add.existing(node);
 
       this.add.text(roundX + roundW / 2, y + nodeH / 2, 'Match ' + (idx + 1), {
-        $,
       fontFamily: '"Orbitron", sans-serif', color: '#ffffff'
       }).setOrigin(0.5);
     });

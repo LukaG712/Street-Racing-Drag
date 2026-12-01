@@ -24,8 +24,8 @@ export default class BootScene extends Phaser.Scene {
       }
     });
 
-    this.load.on('error', (fileLoadType, key, msg) => {
-      console.error('BootScene load error:', fileLoadType, key, msg);
+    this.load.on('loaderror', (file) => {
+      console.error('BootScene load error:', file?.type, file?.key, file?.url);
       if (window.updateLoadingProgress) {
         window.updateLoadingProgress(50);
       }

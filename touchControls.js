@@ -29,25 +29,26 @@ class TouchControls {
     const { width, height } = this.scene.cameras.main;
 
     // Container for all touch buttons
-    this.container = this.scene.add.container(width / 2, height);
+    this.container = this.scene.add.container(0, 0);
     this.container.setScrollFactor(0);
     this.container.setDepth(1000); // Above everything
 
     // Throttle button (large, left side)
-    this.createButton('throttle', width * 0.2, height - 180, 120, 120, '🏎️', '#0284c7', '#38bdf8');
+    this.createButton('throttle', width * 0.2, height - 180, 120, 120, 'GAS', 0x0284c7, 0x38bdf8);
 
     // Shift button (center-right)
-    this.createButton('shift', width * 0.55, height - 140, 90, 90, '⬆ SHIFT', '#047857', '#10b981');
+    this.createButton('shift', width * 0.55, height - 140, 90, 90, 'SHIFT', 0x047857, 0x10b981);
 
     // Nitrous button (right side)
-    this.createButton('nitrous', width * 0.85, height - 140, 90, 90, '🔥 NOS', '#dc2626', '#ef4444');
+    this.createButton('nitrous', width * 0.85, height - 140, 90, 90, 'NOS', 0xdc2626, 0xef4444);
 
     // Label text
-    this.scene.add.text(width / 2, height - 40, 'TOUCH CONTROLS', {
+    const labelText = this.scene.add.text(width / 2, height - 40, 'TOUCH CONTROLS', {
       fontFamily: "'Orbitron', sans-serif",
       fontSize: '10px',
       color: '#475569'
-    }).setOrigin(0.5, 0).setDepth(1001);
+    }).setOrigin(0.5, 0);
+    this.container.add(labelText);
   }
 
   createButton(key, x, y, width, height, label, bgColor, hoverColor) {
@@ -57,29 +58,29 @@ class TouchControls {
     const bg = scene.add.rectangle(x, y, width, height, bgColor, 0.6);
     bg.setStrokeStyle(2, hoverColor);
     bg.setInteractive({ useHandCursor: true });
-    bg.setDepth(1000);
 
     // Button label
     const isThrottle = key === 'throttle';
-    const fontSize = isThrottle ? '40px' : '14px';
+    const fontSize = isThrottle ? '24px' : '14px';
     const text = scene.add.text(x, y, label, {
-      fontFamily: isThrottle ? 'sans-serif' : "'Russo One', sans-serif",
+      fontFamily: "'Russo One', sans-serif",
       fontSize,
       color: '#ffffff'
-    }).setOrigin(0.5).setDepth(1001);
+    }).setOrigin(0.5);
 
+    this.container.add([bg, text]);
     this.buttons[key] = { bg, text, bgColor, hoverColor, pressed: false };
 
     // Touch events
-    bg.on('pointerdown', (pointer) => {
+    bg.on('pointerdown', () => {
       this.onButtonDown(key);
     });
 
-    bg.on('pointerup', (pointer) => {
+    bg.on('pointerup', () => {
       this.onButtonUp(key);
     });
 
-    bg.on('pointerout', (pointer) => {
+    bg.on('pointerout', () => {
       if (this.buttons[key].pressed) {
         this.onButtonUp(key);
       }
@@ -87,7 +88,7 @@ class TouchControls {
 
     // Prevent context menu on long press
     bg.on('context', (pointer) => {
-      pointer.event.preventDefault();
+      if (pointer?.event) pointer.event.preventDefault();
     });
   }
 
@@ -104,7 +105,6 @@ class TouchControls {
       this.scene.events.emit('touchThrottleDown');
     } else if (key === 'shift') {
       this.scene.events.emit('touchShift');
-      // Vibration feedback
       this.vibrate(50);
     } else if (key === 'nitrous') {
       this.nitrousPressed = true;
@@ -136,41 +136,35 @@ class TouchControls {
     }
   }
 
-  async getReducedMotion() {
+  getReducedMotion() {
     try {
-      return await getReducedMotion();
+      return Boolean(getReducedMotion());
     } catch {
       return false;
     }
   }
 
-  // Check if throttle is currently pressed (touch or keyboard)
   isThrottlePressed() {
     return this.throttlePressed;
   }
 
-  // Check if nitrous is currently pressed (touch or keyboard)
   isNitrousPressed() {
     return this.nitrousPressed;
   }
 
-  // Trigger shift from touch
   triggerShift() {
     this.scene.events.emit('touchShift');
     this.vibrate(50);
   }
 
-  // Trigger nitrous from touch
   triggerNitrous() {
     this.scene.events.emit('touchNitrousDown');
     this.vibrate(30);
   }
 
-  // Update button visuals based on game state
   update(gameState) {
     if (!this.isActive) return;
 
-    // Dim nitrous button when nitrous is empty
     if (this.buttons.nitrous && (gameState && gameState.nitrous <= 0)) {
       this.buttons.nitrous.bg.setAlpha(0.3);
     } else if (this.buttons.nitrous && !this.buttons.nitrous.pressed) {
@@ -178,11 +172,12 @@ class TouchControls {
     }
   }
 
-  // Destroy buttons
   destroy() {
     if (this.container) {
-      this.container.destroy();
+      this.container.destroy(true);
+      this.container = null;
     }
+    this.buttons = {};
     this.isActive = false;
   }
 }

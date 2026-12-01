@@ -25,16 +25,16 @@ export class RaceHUD {
     const { width, height } = this.scene.cameras.main;
     this.container = this.scene.add.container(0, 0);
 
-    const hudY = Math.max(400, height - 190);
+    const hudY = Math.max(375, height - 216);
     const hudW = Math.min(840, width - 40);
     const hudX = (width - hudW) / 2;
 
     // 1. Dashboard Cluster Background
     const bg = this.scene.add.graphics();
     bg.fillStyle(0x0a0f1d, 0.92); // Deep obsidian
-    bg.fillRoundedRect(hudX, hudY, hudW, 160, 10);
+    bg.fillRoundedRect(hudX, hudY, hudW, 204, 10);
     bg.lineStyle(2, 0x1e293b, 1);
-    bg.strokeRoundedRect(hudX, hudY, hudW, 160, 10);
+    bg.strokeRoundedRect(hudX, hudY, hudW, 204, 10);
 
     // Accent glow line at top of dashboard
     bg.lineStyle(2, 0x06b6d4, 0.8);
@@ -233,12 +233,13 @@ export class RaceHUD {
     this.container.add(this.split18Text);
 
     // Position indicator (1st/2nd place)
-    this.positionText = this.add.text(width / 2 + 160, 35, '1st', {
-      fontSize: '20px',
+    this.positionText = this.scene.add.text(width / 2 + 160, 35, '1st', {
+      fontSize: `${Math.round(20 * this.textScale)}px`,
       fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#facc15'
     }).setOrigin(0.5);
+    this.container.add(this.positionText);
 
     // 6. Top Screen Timing Banner
     this.createTopBanner(width);

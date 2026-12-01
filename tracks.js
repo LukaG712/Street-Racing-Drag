@@ -152,19 +152,21 @@ export function drawParallaxLayer(graphics, layer, width, baseY) {
   const { type, count, height, color, offset } = layer;
   graphics.fillStyle(color, 1);
   
+  const wrap = (val, mod) => ((val % mod) + mod) % mod;
+
   switch (type) {
     case 'buildings':
       for (let i = 0; i < count; i++) {
-        const x = ((i * (width / count) * 1.5) - offset) % (width + 200) - 100;
+        const x = wrap((i * (width / count) * 1.5) - offset, width + 200) - 100;
         const h = height * (0.5 + Math.sin(i * 2.5) * 0.5);
         const w = 30 + Math.abs(Math.cos(i * 1.7)) * 50;
         graphics.fillRect(x, baseY - h, w, h);
       }
       break;
-      
+
     case 'structures':
       for (let i = 0; i < count; i++) {
-        const x = ((i * (width / count) * 2) - offset) % (width + 100) - 50;
+        const x = wrap((i * (width / count) * 2) - offset, width + 100) - 50;
         const h = height * (0.3 + Math.sin(i * 3.1) * 0.7);
         graphics.fillRect(x, baseY - h, 20, h);
         // Cross beams
@@ -173,19 +175,19 @@ export function drawParallaxLayer(graphics, layer, width, baseY) {
         }
       }
       break;
-      
+
     case 'dunes':
       for (let i = 0; i < count; i++) {
-        const x = ((i * (width / count) * 2) - offset) % (width + 300) - 150;
+        const x = wrap((i * (width / count) * 2) - offset, width + 300) - 150;
         const h = height * (0.6 + Math.sin(i * 1.3) * 0.4);
         graphics.fillCircle(x + 50, baseY, h);
       }
       break;
-      
+
     case 'cacti':
       for (let i = 0; i < count; i++) {
-        const x = ((i * (width / count) * 2.5) - offset) % (width + 100) - 50;
-        const h = height * (0.5 + Math.random() * 0.5);
+        const x = wrap((i * (width / count) * 2.5) - offset, width + 100) - 50;
+        const h = height * (0.5 + Math.abs(Math.sin(i * 4.3)) * 0.5);
         // Main trunk
         graphics.fillRect(x, baseY - h, 8, h);
         // Arms
@@ -197,19 +199,19 @@ export function drawParallaxLayer(graphics, layer, width, baseY) {
         }
       }
       break;
-      
+
     case 'mountains':
       for (let i = 0; i < count; i++) {
-        const x = ((i * (width / count) * 2) - offset * 0.5) % (width + 400) - 200;
+        const x = wrap((i * (width / count) * 2) - offset * 0.5, width + 400) - 200;
         const h = height * (0.7 + Math.sin(i * 2.1) * 0.3);
         const w = 100 + Math.abs(Math.cos(i * 1.3)) * 80;
         graphics.fillTriangle(x, baseY, x + w / 2, baseY - h, x + w, baseY);
       }
       break;
-      
+
     case 'trees':
       for (let i = 0; i < count; i++) {
-        const x = ((i * (width / count) * 2) - offset) % (width + 100) - 50;
+        const x = wrap((i * (width / count) * 2) - offset, width + 100) - 50;
         const h = height * (0.6 + Math.sin(i * 1.7) * 0.4);
         // Trunk
         graphics.fillStyle(0x8b4513, 1);
@@ -219,25 +221,25 @@ export function drawParallaxLayer(graphics, layer, width, baseY) {
         graphics.fillTriangle(x - 12, baseY - h * 0.3, x + 18, baseY - h * 0.3, x + 3, baseY - h);
       }
       break;
-      
+
     case 'waves':
       for (let i = 0; i < count; i++) {
-        const x = ((i * (width / count) * 3) - offset) % (width + 200) - 100;
+        const x = wrap((i * (width / count) * 3) - offset, width + 200) - 100;
         const h = height * (0.3 + Math.sin(i + offset * 0.01) * 0.7);
         graphics.fillRect(x, baseY - h, width / count * 2, h);
       }
       break;
-      
+
     case 'cliffs':
       for (let i = 0; i < count; i++) {
-        const x = ((i * (width / count) * 2) - offset) % (width + 200) - 100;
+        const x = wrap((i * (width / count) * 2) - offset, width + 200) - 100;
         const h = height * (0.5 + Math.sin(i * 2.3) * 0.5);
         graphics.fillRect(x, baseY - h, 60 + Math.abs(Math.cos(i)) * 40, h);
       }
       break;
-      
+
     case 'lighthouse':
-      const x = (width * 0.7 - offset * 0.5) % (width + 100) - 50;
+      const x = wrap(width * 0.7 - offset * 0.5, width + 100) - 50;
       const h = height * 1.5;
       // Tower
       graphics.fillStyle(0xffffff, 1);

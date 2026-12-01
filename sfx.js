@@ -1,4 +1,4 @@
-﻿// Procedural Sound Effects Synthesizer for Street Racing: Drag
+// Procedural Sound Effects Synthesizer for Street Racing: Drag
 // Uses Web Audio API to generate SFX without external files
 // No dependencies - pure Web Audio API
 

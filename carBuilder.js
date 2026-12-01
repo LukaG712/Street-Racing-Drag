@@ -11,9 +11,11 @@ export function buildCar(partsData, carId, engineId, upgrades = [], tuning = nul
     torque: engineDef.torque ?? engineDef.power * 1.2,
     weight: carDef.weight + engineDef.weight,
     redline: engineDef.redline,
-    gearRatios: carDef.gearRatios ?? engineDef.gearRatios ?? [3.5, 2.1, 1.4, 1.0, 0.8],
+    idleRPM: engineDef.idleRPM ?? 900,
+    peakRPM: engineDef.peakRPM ?? Math.round(engineDef.redline * 0.8),
+    gearRatios: [...(carDef.gearRatios ?? engineDef.gearRatios ?? [3.5, 2.1, 1.4, 1.0, 0.8])],
     turbo: null, // will hold turbo definition if installed
-    traction: carDef.traction ?? 0.7,
+    traction: carDef.traction ?? 0.75,
   };
   // Apply upgrades in fixed order by slot
   const slotOrder = [
@@ -62,27 +64,27 @@ export function buildCar(partsData, carId, engineId, upgrades = [], tuning = nul
       };
     }
   }
-   // Apply tuning overrides if provided
-   if (tuning) {
-     if (Array.isArray(tuning.gearRatiosOverrides) && tuning.gearRatiosOverrides.length === 5) {
-       stats.gearRatios = tuning.gearRatiosOverrides;
-     }
-     if (tuning.finalDriveMultiplier !== undefined) {
-       stats.gearRatios = stats.gearRatios.map(r => r * tuning.finalDriveMultiplier);
-     }
-     if (tuning.tirePressure !== undefined) {
-       stats.tirePressure = tuning.tirePressure;
-     }
-   }
-   stats.engineHealth = engineHealth;
-   // Pass through tuning parameters for physics
-   if (tuning) {
-     stats.launchRPM = tuning.launchRPM;
-     stats.launchBoost = tuning.launchBoost;
-     stats.revLimiter = tuning.revLimiter;
-     stats.shiftPoints = tuning.shiftPoints;
-     stats.boostPressure = tuning.boostPressure;
-     stats.nosDelivery = tuning.nosDelivery;
-   }
-   return stats;
+  stats.weight = Math.max(400, stats.weight);
+  // Apply tuning overrides if provided
+  if (tuning) {
+    if (Array.isArray(tuning.gearRatiosOverrides) && tuning.gearRatiosOverrides.length === 5) {
+      stats.gearRatios = [...tuning.gearRatiosOverrides];
+    }
+    if (tuning.finalDriveMultiplier !== undefined) {
+      stats.gearRatios = stats.gearRatios.map(r => r * tuning.finalDriveMultiplier);
+    }
+    if (tuning.tirePressure !== undefined) {
+      stats.tirePressure = tuning.tirePressure;
+    }
+    stats.launchRPM = tuning.launchRPM;
+    stats.launchBoost = tuning.launchBoost;
+    stats.revLimiter = tuning.revLimiter;
+    stats.shiftPoints = tuning.shiftPoints;
+    stats.boostPressure = tuning.boostPressure;
+    stats.nosDelivery = tuning.nosDelivery;
+    stats.fuelMixture = tuning.fuelMixture;
+    stats.ignitionTiming = tuning.ignitionTiming;
+  }
+  stats.engineHealth = engineHealth;
+  return stats;
 }

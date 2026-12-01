@@ -1,6 +1,6 @@
-﻿// IndexedDB-based persistence layer for the car racing game.
-// Supports multiple save slots with async operations.
-// All data is stored in IndexedDB via db.js.
+// IndexedDB-based persistence layer for Street Racing: Drag.
+// Supports multiple save slots with synchronous in-memory cache and
+// background IndexedDB persistence so both sync and async callers work reliably.
 
 import {
   getSaveSlot,
@@ -15,14 +15,31 @@ import {
 
 // Current active save slot (set at game start)
 let _currentSlot = 0;
-let _saveData = null; // Cached save data for the current slot
+let _saveData = createDefaultSave();
+
+const DEFAULT_SETTINGS = {
+  sfxVolume: 50,
+  uiVolume: 50,
+  language: 'en',
+  colorblind: false,
+  reducedMotion: false,
+  textScale: 1.0,
+  track: 'city',
+  timeOfDay: 'day',
+  fpsCounter: false,
+  bloom: false,
+  motionBlur: false,
+  chromaticAberration: false
+};
+
+const _settingsCache = { ...DEFAULT_SETTINGS };
 
 // Default save data template
 function createDefaultSave() {
   return {
     slotId: _currentSlot,
     money: 5000,
-    ownedCarIds: [1], // Start with car #1
+    ownedCarIds: [],
     ownedEngineIds: [],
     ownedTurboIds: [],
     ownedUpgradeIds: [],
@@ -30,7 +47,7 @@ function createDefaultSave() {
     installedTurbo: {},
     installedUpgrade: {},
     tuning: {},
-    currentCarId: 1,
+    currentCarId: null,
     engineHealth: {},
     reputation: 0,
     careerProgress: [],
@@ -42,6 +59,12 @@ function createDefaultSave() {
     tournamentState: { round: 0, wins: 0, losses: 0, completed: false },
     volume: 50,
     achievements: [],
+    hiddenAchievements: [],
+    konamiUnlocked: false,
+    weatherWins: [],
+    nightWins: 0,
+    allTimeTopSpeed: 0,
+    buildPresets: [],
     winStreak: 0,
     bestQuarterTime: null,
     bestReactionTime: null,
@@ -56,18 +79,63 @@ function createDefaultSave() {
   };
 }
 
-// Initialize the save system - migrate from localStorage if needed
-export async function initSaveSystem() {
-  const migrated = await migrateFromLocalStorage();
-  if (migrated) {
-    console.log('Save system: migrated from localStorage');
+function getData() {
+  if (!_saveData) {
+    _saveData = createDefaultSave();
   }
-  
+  return _saveData;
+}
+
+function persistSlot() {
+  if (typeof indexedDB === 'undefined') return Promise.resolve();
+  return saveCurrentSlot().catch((err) => {
+    console.warn('Save system: failed to persist slot', err);
+  });
+}
+
+function persistSetting(key, value) {
+  _settingsCache[key] = value;
+  if (typeof indexedDB === 'undefined') return Promise.resolve();
+  return setSetting(key, value).catch((err) => {
+    console.warn(`Save system: failed to persist setting ${key}`, err);
+  });
+}
+
+// Initialize the save system - migrate from localStorage if needed and hydrate caches
+export async function initSaveSystem() {
+  if (typeof indexedDB === 'undefined') {
+    _saveData = createDefaultSave();
+    return;
+  }
+
+  try {
+    const migrated = await migrateFromLocalStorage();
+    if (migrated) {
+      console.log('Save system: migrated from localStorage');
+    }
+  } catch (err) {
+    console.warn('Save system: localStorage migration warning:', err);
+  }
+
+  // Hydrate global settings cache
+  await Promise.all(
+    Object.keys(DEFAULT_SETTINGS).map(async (key) => {
+      try {
+        const val = await getSetting(key);
+        if (val !== undefined && val !== null) {
+          _settingsCache[key] = val;
+        }
+      } catch (err) {
+        console.warn(`Save system: failed to load setting ${key}:`, err);
+      }
+    })
+  );
+
   // Load current slot
   await loadSlot(0);
 }
 
-// Set the current active save slot
+// Get the current active save slot
 export function getCurrentSlot() {
   return _currentSlot;
 }
@@ -76,22 +144,22 @@ export function getCurrentSlot() {
 export async function loadSlot(slotId) {
   _currentSlot = slotId;
   let data = await getSaveSlot(slotId);
-  
+
   if (!data) {
-    // Create new save
     data = createDefaultSave();
     data.slotId = slotId;
     await setSaveSlot(slotId, data);
   } else {
-    // Validate and repair if needed
     const { errors, repaired } = validateSaveData(data);
     if (errors.length > 0) {
       console.warn(`Save slot ${slotId} corrupted, auto-repairing:`, errors);
       await setSaveSlot(slotId, repaired);
       data = repaired;
     }
+    // Ensure newer fields exist on older saves
+    data = { ...createDefaultSave(), ...data, slotId };
   }
-  
+
   _saveData = data;
   return data;
 }
@@ -100,6 +168,7 @@ export async function loadSlot(slotId) {
 export async function saveCurrentSlot() {
   if (!_saveData) return;
   _saveData.slotId = _currentSlot;
+  _saveData.lastSaved = Date.now();
   await setSaveSlot(_currentSlot, _saveData);
 }
 
@@ -117,742 +186,618 @@ export async function listAllSlots() {
   return await getAllSaveSlots();
 }
 
-// Ensure we have current save data loaded
-async function ensureData() {
-  if (!_saveData) {
-    await loadSlot(_currentSlot);
-  }
-  return _saveData;
-}
-
-// Auto-save after modifying data
-async function autoSave() {
-  await saveCurrentSlot();
-}
-
 // ==================== Money ====================
 
-export async function getMoney() {
-  const data = await ensureData();
-  return data.money || 0;
+export function getMoney() {
+  return Number(getData().money) || 0;
 }
 
-export async function setMoney(amount) {
-  if (!Number.isFinite(amount) || amount < 0) {
-    throw new RangeError('Money must be a finite, non-negative number');
+export function setMoney(amount) {
+  const num = Number(amount);
+  if (!Number.isFinite(num) || num < 0) {
+    throw new RangeError('Money amount must be a non-negative finite number');
   }
-  const data = await ensureData();
-  data.money = amount;
-  await autoSave();
+  getData().money = Math.round(num);
+  return persistSlot();
 }
 
-export async function addMoney(amount) {
-  const data = await ensureData();
-  data.money = (data.money || 0) + amount;
-  await autoSave();
+export function addMoney(amount) {
+  const current = getMoney();
+  return setMoney(Math.max(0, current + Number(amount || 0)));
 }
 
 // ==================== Owned Cars ====================
 
-export async function getOwnedCarIds() {
-  const data = await ensureData();
-  return data.ownedCarIds || [];
+export function getOwnedCarIds() {
+  return getData().ownedCarIds || [];
 }
 
-export async function setOwnedCarIds(ids) {
-  const data = await ensureData();
-  data.ownedCarIds = ids;
-  await autoSave();
+export function setOwnedCarIds(ids) {
+  getData().ownedCarIds = Array.isArray(ids) ? [...ids] : [];
+  return persistSlot();
 }
 
-export async function addOwnedCar(carId) {
-  const data = await ensureData();
-  if (!data.ownedCarIds) data.ownedCarIds = [];
+export function addOwnedCar(carId) {
+  const data = getData();
+  if (!Array.isArray(data.ownedCarIds)) data.ownedCarIds = [];
   if (!data.ownedCarIds.includes(carId)) {
     data.ownedCarIds.push(carId);
-    await autoSave();
-    return true;
+    return persistSlot();
   }
-  return false;
+  return Promise.resolve();
 }
 
 // ==================== Owned Engines ====================
 
-export async function getOwnedEngineIds() {
-  const data = await ensureData();
-  return data.ownedEngineIds || [];
+export function getOwnedEngineIds() {
+  return getData().ownedEngineIds || [];
 }
 
-export async function setOwnedEngineIds(ids) {
-  const data = await ensureData();
-  data.ownedEngineIds = ids;
-  await autoSave();
+export function setOwnedEngineIds(ids) {
+  getData().ownedEngineIds = Array.isArray(ids) ? [...ids] : [];
+  return persistSlot();
 }
 
-export async function addOwnedEngine(engineId) {
-  const data = await ensureData();
-  if (!data.ownedEngineIds) data.ownedEngineIds = [];
+export function addOwnedEngine(engineId) {
+  const data = getData();
+  if (!Array.isArray(data.ownedEngineIds)) data.ownedEngineIds = [];
   if (!data.ownedEngineIds.includes(engineId)) {
     data.ownedEngineIds.push(engineId);
-    await autoSave();
-    return true;
+    return persistSlot();
   }
-  return false;
+  return Promise.resolve();
 }
 
 // ==================== Owned Turbos ====================
 
-export async function getOwnedTurboIds() {
-  const data = await ensureData();
-  return data.ownedTurboIds || [];
+export function getOwnedTurboIds() {
+  return getData().ownedTurboIds || [];
 }
 
-export async function setOwnedTurboIds(ids) {
-  const data = await ensureData();
-  data.ownedTurboIds = ids;
-  await autoSave();
+export function setOwnedTurboIds(ids) {
+  getData().ownedTurboIds = Array.isArray(ids) ? [...ids] : [];
+  return persistSlot();
 }
 
-export async function addOwnedTurbo(turboId) {
-  const data = await ensureData();
-  if (!data.ownedTurboIds) data.ownedTurboIds = [];
+export function addOwnedTurbo(turboId) {
+  const data = getData();
+  if (!Array.isArray(data.ownedTurboIds)) data.ownedTurboIds = [];
   if (!data.ownedTurboIds.includes(turboId)) {
     data.ownedTurboIds.push(turboId);
-    await autoSave();
-    return true;
+    return persistSlot();
   }
-  return false;
+  return Promise.resolve();
 }
 
-// ==================== Installed Engine ====================
+// ==================== Installed Parts ====================
 
-export async function getInstalledEngineForCar(carId) {
-  const data = await ensureData();
-  return (data.installedEngine && data.installedEngine[carId]) || null;
+export function getInstalledEngineForCar(carId) {
+  return getData().installedEngine?.[carId] ?? null;
 }
 
-export async function setInstalledEngineForCar(carId, engineId) {
-  const data = await ensureData();
+export function setInstalledEngineForCar(carId, engineId) {
+  const data = getData();
   if (!data.installedEngine) data.installedEngine = {};
   data.installedEngine[carId] = engineId;
-  await autoSave();
+  return persistSlot();
 }
 
-// ==================== Installed Turbo ====================
-
-export async function getInstalledTurboForCar(carId) {
-  const data = await ensureData();
-  return (data.installedTurbo && data.installedTurbo[carId]) || null;
+export function getInstalledTurboForCar(carId) {
+  return getData().installedTurbo?.[carId] ?? null;
 }
 
-export async function setInstalledTurboForCar(carId, turboId) {
-  const data = await ensureData();
+export function setInstalledTurboForCar(carId, turboId) {
+  const data = getData();
   if (!data.installedTurbo) data.installedTurbo = {};
   data.installedTurbo[carId] = turboId;
-  await autoSave();
+  return persistSlot();
 }
 
-// ==================== Owned Upgrades ====================
+// ==================== Upgrades ====================
 
-export async function getOwnedUpgradeIds() {
-  const data = await ensureData();
-  return data.ownedUpgradeIds || [];
+export function getOwnedUpgradeIds() {
+  return getData().ownedUpgradeIds || [];
 }
 
-export async function setOwnedUpgradeIds(ids) {
-  const data = await ensureData();
-  data.ownedUpgradeIds = ids;
-  await autoSave();
+export function setOwnedUpgradeIds(ids) {
+  getData().ownedUpgradeIds = Array.isArray(ids) ? [...ids] : [];
+  return persistSlot();
 }
 
-export async function addOwnedUpgrade(upgradeId) {
-  const data = await ensureData();
-  if (!data.ownedUpgradeIds) data.ownedUpgradeIds = [];
+export function addOwnedUpgrade(upgradeId) {
+  const data = getData();
+  if (!Array.isArray(data.ownedUpgradeIds)) data.ownedUpgradeIds = [];
   if (!data.ownedUpgradeIds.includes(upgradeId)) {
     data.ownedUpgradeIds.push(upgradeId);
-    await autoSave();
-    return true;
+    return persistSlot();
   }
-  return false;
+  return Promise.resolve();
 }
 
-// ==================== Installed Upgrades ====================
-
-export async function getInstalledUpgradeForCar(carId, slot) {
-  const data = await ensureData();
-  if (!data.installedUpgrade || !data.installedUpgrade[carId]) return null;
-  return data.installedUpgrade[carId][slot] || null;
+export function getInstalledUpgradeForCar(carId, slot) {
+  return getData().installedUpgrade?.[carId]?.[slot] ?? null;
 }
 
-export async function setInstalledUpgradeForCar(carId, slot, upgradeId) {
-  const data = await ensureData();
+export function setInstalledUpgradeForCar(carId, slot, upgradeId) {
+  const data = getData();
   if (!data.installedUpgrade) data.installedUpgrade = {};
   if (!data.installedUpgrade[carId]) data.installedUpgrade[carId] = {};
   data.installedUpgrade[carId][slot] = upgradeId;
-  await autoSave();
+  return persistSlot();
 }
 
 // ==================== Tuning ====================
 
-export async function getCarTuning(carId) {
-  const data = await ensureData();
-  return (data.tuning && data.tuning[carId]) || null;
+export function getCarTuning(carId) {
+  return getData().tuning?.[carId] ?? null;
 }
 
-export async function setCarTuning(carId, tuning) {
-  const data = await ensureData();
+export function setCarTuning(carId, tuning) {
+  const data = getData();
   if (!data.tuning) data.tuning = {};
   data.tuning[carId] = tuning;
-  await autoSave();
+  return persistSlot();
 }
 
 // ==================== Current Car ====================
 
-export async function getCurrentCarId() {
-  const data = await ensureData();
-  const id = data.currentCarId;
-  if (!id) return null;
-  const parsed = parseInt(id, 10);
-  return Number.isFinite(parsed) ? parsed : null;
+export function getCurrentCarId() {
+  return getData().currentCarId ?? null;
 }
 
-export async function setCurrentCarId(id) {
-  if (id === null || id === undefined) {
-    const data = await ensureData();
-    data.currentCarId = null;
-    await autoSave();
-    return;
-  }
-  const data = await ensureData();
-  data.currentCarId = id;
-  await autoSave();
+export function setCurrentCarId(id) {
+  getData().currentCarId = id;
+  return persistSlot();
 }
 
 // ==================== Engine Health ====================
 
-export async function getEngineHealth(carId) {
-  const data = await ensureData();
-  return (data.engineHealth && data.engineHealth[carId]) || 100;
+export function getEngineHealth(carId) {
+  const health = getData().engineHealth?.[carId];
+  return health === undefined || health === null ? 100 : Number(health);
 }
 
-export async function setEngineHealth(carId, health) {
-  const data = await ensureData();
+export function setEngineHealth(carId, health) {
+  const data = getData();
   if (!data.engineHealth) data.engineHealth = {};
-  data.engineHealth[carId] = Math.max(0, Math.min(100, health));
-  await autoSave();
+  data.engineHealth[carId] = Math.max(0, Math.min(100, Number(health)));
+  return persistSlot();
 }
 
 // ==================== Reputation ====================
 
-export async function getReputation() {
-  const data = await ensureData();
-  return data.reputation || 0;
+export function getReputation() {
+  return Number(getData().reputation) || 0;
 }
 
-export async function setReputation(amount) {
-  if (!Number.isFinite(amount) || amount < 0) {
-    throw new RangeError('Reputation must be a finite, non-negative number');
-  }
-  const data = await ensureData();
-  data.reputation = amount;
-  await autoSave();
+export function setReputation(amount) {
+  getData().reputation = Math.max(0, Math.round(Number(amount) || 0));
+  return persistSlot();
 }
 
-export async function addReputation(amount) {
-  const data = await ensureData();
-  data.reputation = (data.reputation || 0) + amount;
-  await autoSave();
+export function addReputation(amount) {
+  return setReputation(getReputation() + Number(amount || 0));
 }
 
 // ==================== Career Progress ====================
 
-export async function getCareerProgress() {
-  const data = await ensureData();
-  return data.careerProgress || [];
+export function getCareerProgress() {
+  return getData().careerProgress || [];
 }
 
-export async function setCareerProgress(ids) {
-  const data = await ensureData();
-  data.careerProgress = ids;
-  await autoSave();
+export function setCareerProgress(ids) {
+  getData().careerProgress = Array.isArray(ids) ? [...ids] : [];
+  return persistSlot();
 }
 
-export async function addCareerRace(raceId) {
-  const data = await ensureData();
-  if (!data.careerProgress) data.careerProgress = [];
+export function addCareerRace(raceId) {
+  const data = getData();
+  if (!Array.isArray(data.careerProgress)) data.careerProgress = [];
   if (!data.careerProgress.includes(raceId)) {
     data.careerProgress.push(raceId);
-    await autoSave();
+    return persistSlot();
   }
+  return Promise.resolve();
 }
 
 // ==================== Personal Bests ====================
 
-export async function getPersonalBest(raceId) {
-  const data = await ensureData();
-  return (data.personalBests && data.personalBests[raceId]) || null;
+export function getPersonalBest(raceId) {
+  return getData().personalBests?.[raceId] ?? null;
 }
 
-export async function setPersonalBest(raceId, time) {
-  const data = await ensureData();
+export function setPersonalBest(raceId, time) {
+  const data = getData();
   if (!data.personalBests) data.personalBests = {};
-  const existing = data.personalBests[raceId];
-  if (existing === null || existing === undefined || time < existing) {
+  const prev = data.personalBests[raceId];
+  if (prev === undefined || prev === null || time < prev) {
     data.personalBests[raceId] = time;
-    await autoSave();
-    return true; // new best
+    persistSlot();
+    return true;
   }
   return false;
 }
 
 // ==================== Parts Wear ====================
 
-export async function getPartsWear(carId, slot) {
-  const data = await ensureData();
-  if (!data.partsWear || !data.partsWear[carId]) return 100;
-  return data.partsWear[carId][slot] || 100;
+export function getPartsWear(carId, slot) {
+  const wear = getData().partsWear?.[carId]?.[slot];
+  return wear === undefined || wear === null ? 100 : Number(wear);
 }
 
-export async function setPartsWear(carId, slot, wear) {
-  const data = await ensureData();
+export function setPartsWear(carId, slot, wear) {
+  const data = getData();
   if (!data.partsWear) data.partsWear = {};
   if (!data.partsWear[carId]) data.partsWear[carId] = {};
-  data.partsWear[carId][slot] = Math.max(0, Math.min(100, wear));
-  await autoSave();
+  data.partsWear[carId][slot] = Math.max(0, Math.min(100, Number(wear)));
+  return persistSlot();
 }
 
-export async function degradePartsWear(carId, slot, amount) {
-  const data = await ensureData();
-  if (!data.partsWear) data.partsWear = {};
-  if (!data.partsWear[carId]) data.partsWear[carId] = {};
-  const current = data.partsWear[carId][slot] || 100;
-  data.partsWear[carId][slot] = Math.max(0, Math.min(100, current - amount));
-  await autoSave();
+export function degradePartsWear(carId, slot, amount) {
+  const current = getPartsWear(carId, slot);
+  return setPartsWear(carId, slot, Math.max(0, current - Number(amount || 0)));
 }
 
-// ==================== Paint ====================
+// ==================== Paint & Livery ====================
 
-export async function getCarPaint(carId) {
-  const data = await ensureData();
-  return (data.paint && data.paint[carId]) || 0xd97706;
+export function getCarPaint(carId) {
+  return getData().paint?.[carId] ?? null;
 }
 
-export async function setCarPaint(carId, color) {
-  const data = await ensureData();
+export function setCarPaint(carId, color) {
+  const data = getData();
   if (!data.paint) data.paint = {};
   data.paint[carId] = color;
-  await autoSave();
+  return persistSlot();
 }
 
-// ==================== Livery ====================
-
-export async function getCarLivery(carId) {
-  const data = await ensureData();
-  return (data.livery && data.livery[carId]) || 'stock';
+export function getCarLivery(carId) {
+  return getData().livery?.[carId] ?? null;
 }
 
-export async function setCarLivery(carId, livery) {
-  const data = await ensureData();
+export function setCarLivery(carId, livery) {
+  const data = getData();
   if (!data.livery) data.livery = {};
   data.livery[carId] = livery;
-  await autoSave();
+  return persistSlot();
 }
 
-// ==================== Auction Listings ====================
+// ==================== Auction House ====================
 
-export async function getAuctionListings() {
-  const data = await ensureData();
-  return data.auctionListings || [];
+export function getAuctionListings() {
+  return getData().auctionListings || [];
 }
 
-export async function setAuctionListings(listings) {
-  const data = await ensureData();
-  data.auctionListings = listings;
-  await autoSave();
+export function setAuctionListings(listings) {
+  getData().auctionListings = Array.isArray(listings) ? listings : [];
+  return persistSlot();
 }
 
-export async function addAuctionListing(listing) {
-  const data = await ensureData();
-  if (!data.auctionListings) data.auctionListings = [];
+export function addAuctionListing(listing) {
+  const data = getData();
+  if (!Array.isArray(data.auctionListings)) data.auctionListings = [];
   data.auctionListings.push(listing);
-  await autoSave();
+  return persistSlot();
 }
 
-export async function removeAuctionListing(index) {
-  const data = await ensureData();
-  if (data.auctionListings && index >= 0 && index < data.auctionListings.length) {
+export function removeAuctionListing(index) {
+  const data = getData();
+  if (Array.isArray(data.auctionListings) && index >= 0 && index < data.auctionListings.length) {
     data.auctionListings.splice(index, 1);
-    await autoSave();
+    return persistSlot();
   }
+  return Promise.resolve();
 }
 
-// ==================== Tournament State ====================
+// ==================== Tournament ====================
 
-export async function getTournamentState() {
-  const data = await ensureData();
-  return data.tournamentState || { round: 0, wins: 0, losses: 0, completed: false };
+export function getTournamentState() {
+  return getData().tournamentState || { round: 0, wins: 0, losses: 0, completed: false };
 }
 
-export async function setTournamentState(state) {
-  const data = await ensureData();
-  data.tournamentState = state;
-  await autoSave();
+export function setTournamentState(state) {
+  getData().tournamentState = state;
+  return persistSlot();
 }
 
 // ==================== Volume ====================
 
-export async function getVolume() {
-  const data = await ensureData();
-  const vol = data.volume === null ? 50 : Number(data.volume);
-  return Number.isFinite(vol) ? Math.max(0, Math.min(100, vol)) : 50;
+export function getVolume() {
+  const vol = getData().volume;
+  if (vol === undefined || vol === null) return 50;
+  const num = Number(vol);
+  return Number.isFinite(num) ? Math.max(0, Math.min(100, num)) : 50;
 }
 
-export async function setVolume(vol) {
-  const value = Math.max(0, Math.min(100, Math.round(vol)));
-  const data = await ensureData();
-  data.volume = value;
-  await saveData(data);
+export function setVolume(vol) {
+  const value = Math.max(0, Math.min(100, Math.round(Number(vol) || 0)));
+  getData().volume = value;
+  return persistSlot();
 }
 
 // ==================== Audio Mixer ====================
 
-export async function getSfxVolume() {
-  return await getSetting('sfxVolume') ?? 50;
+export function getSfxVolume() {
+  return _settingsCache.sfxVolume ?? 50;
 }
 
-export async function setSfxVolume(vol) {
-  await setSetting('sfxVolume', Math.max(0, Math.min(100, Math.round(vol))));
+export function setSfxVolume(vol) {
+  return persistSetting('sfxVolume', Math.max(0, Math.min(100, Math.round(Number(vol) || 0))));
 }
 
-export async function getUiVolume() {
-  return await getSetting('uiVolume') ?? 50;
+export function getUiVolume() {
+  return _settingsCache.uiVolume ?? 50;
 }
 
-export async function setUiVolume(vol) {
-  await setSetting('uiVolume', Math.max(0, Math.min(100, Math.round(vol))));
+export function setUiVolume(vol) {
+  return persistSetting('uiVolume', Math.max(0, Math.min(100, Math.round(Number(vol) || 0))));
 }
 
 // ==================== Achievements ====================
 
-export async function getUnlockedAchievements() {
-  const data = await ensureData();
-  return data.achievements || [];
+export function getUnlockedAchievements() {
+  return getData().achievements || [];
 }
 
-export async function unlockAchievement(id) {
-  const data = await ensureData();
-  if (!data.achievements) data.achievements = [];
+export function unlockAchievement(id) {
+  const data = getData();
+  if (!Array.isArray(data.achievements)) data.achievements = [];
   if (!data.achievements.includes(id)) {
     data.achievements.push(id);
-    await autoSave();
-    return true; // newly unlocked
+    persistSlot();
+    return true;
   }
   return false;
 }
 
-export async function isAchievementUnlocked(id) {
-  const data = await ensureData();
-  return (data.achievements || []).includes(id);
+export function isAchievementUnlocked(id) {
+  return getUnlockedAchievements().includes(id);
 }
 
-// ==================== Win Streak ====================
+// ==================== Win Streak & Records ====================
 
-export async function getWinStreak() {
-  const data = await ensureData();
-  return data.winStreak || 0;
+export function getWinStreak() {
+  return Number(getData().winStreak) || 0;
 }
 
-export async function setWinStreak(streak) {
-  const data = await ensureData();
-  data.winStreak = Math.max(0, streak);
-  await autoSave();
+export function setWinStreak(streak) {
+  getData().winStreak = Math.max(0, Number(streak) || 0);
+  return persistSlot();
 }
 
-export async function incrementWinStreak() {
-  const data = await ensureData();
-  data.winStreak = (data.winStreak || 0) + 1;
-  await autoSave();
+export function incrementWinStreak() {
+  const next = getWinStreak() + 1;
+  setWinStreak(next);
+  return next;
 }
 
-export async function resetWinStreak() {
-  const data = await ensureData();
-  data.winStreak = 0;
-  await autoSave();
+export function resetWinStreak() {
+  return setWinStreak(0);
 }
 
-// ==================== Best Times ====================
-
-export async function getBestQuarterTime() {
-  const data = await ensureData();
-  const time = data.bestQuarterTime;
-  return (time !== null && time !== undefined && Number.isFinite(time)) ? time : null;
+export function getBestQuarterTime() {
+  return getData().bestQuarterTime ?? null;
 }
 
-export async function setBestQuarterTime(time) {
-  const data = await ensureData();
-  const current = data.bestQuarterTime;
-  if (current === null || current === undefined || time < current) {
+export function setBestQuarterTime(time) {
+  const data = getData();
+  if (data.bestQuarterTime === null || data.bestQuarterTime === undefined || time < data.bestQuarterTime) {
     data.bestQuarterTime = time;
-    await autoSave();
+    persistSlot();
     return true;
   }
   return false;
 }
 
-export async function getBestReactionTime() {
-  const data = await ensureData();
-  const time = data.bestReactionTime;
-  return (time !== null && time !== undefined && Number.isFinite(time)) ? time : null;
+export function getBestReactionTime() {
+  return getData().bestReactionTime ?? null;
 }
 
-export async function setBestReactionTime(time) {
-  const data = await ensureData();
-  const current = data.bestReactionTime;
-  if (current === null || current === undefined || time < current) {
+export function setBestReactionTime(time) {
+  const data = getData();
+  if (data.bestReactionTime === null || data.bestReactionTime === undefined || time < data.bestReactionTime) {
     data.bestReactionTime = time;
-    await autoSave();
+    persistSlot();
     return true;
   }
   return false;
 }
 
-// ==================== Total Stats ====================
+// ==================== Counters ====================
 
-export async function getTotalRaces() {
-  const data = await ensureData();
-  return data.totalRaces || 0;
+export function getTotalRaces() {
+  return Number(getData().totalRaces) || 0;
 }
 
-export async function incrementTotalRaces() {
-  const data = await ensureData();
-  data.totalRaces = (data.totalRaces || 0) + 1;
-  await autoSave();
+export function incrementTotalRaces() {
+  const data = getData();
+  data.totalRaces = (Number(data.totalRaces) || 0) + 1;
+  persistSlot();
+  return data.totalRaces;
 }
 
-export async function getTotalWins() {
-  const data = await ensureData();
-  return data.totalWins || 0;
+export function getTotalWins() {
+  return Number(getData().totalWins) || 0;
 }
 
-export async function incrementTotalWins() {
-  const data = await ensureData();
-  data.totalWins = (data.totalWins || 0) + 1;
-  await autoSave();
+export function incrementTotalWins() {
+  const data = getData();
+  data.totalWins = (Number(data.totalWins) || 0) + 1;
+  persistSlot();
+  return data.totalWins;
 }
 
-// ==================== Difficulty ====================
+// ==================== Difficulty & Weather ====================
 
-export async function getDifficulty() {
-  const data = await ensureData();
-  return data.difficulty || 'normal';
+export function getDifficulty() {
+  return getData().difficulty || 'normal';
 }
 
-export async function setDifficulty(difficulty) {
-  const data = await ensureData();
-  data.difficulty = difficulty;
-  await autoSave();
+export function setDifficulty(difficulty) {
+  getData().difficulty = difficulty;
+  return persistSlot();
 }
 
-// ==================== Weather ====================
-
-export async function getWeather() {
-  const data = await ensureData();
-  return data.weather || 'clear';
+export function getWeather() {
+  return getData().weather || 'clear';
 }
 
-export async function setWeather(weather) {
-  const data = await ensureData();
-  data.weather = weather;
-  await autoSave();
+export function setWeather(weather) {
+  getData().weather = weather;
+  return persistSlot();
 }
 
-// ==================== Tuning Flag ====================
+// ==================== Flags ====================
 
-export async function getHasTuned() {
-  const data = await ensureData();
-  return data.hasTuned || false;
+export function getHasTuned() {
+  return Boolean(getData().hasTuned);
 }
 
-export async function setHasTuned() {
-  const data = await ensureData();
-  data.hasTuned = true;
-  await autoSave();
+export function setHasTuned() {
+  getData().hasTuned = true;
+  return persistSlot();
 }
 
-// ==================== Custom Paint Flag ====================
-
-export async function getHasCustomPaint() {
-  const data = await ensureData();
-  return data.hasCustomPaint || false;
+export function getHasCustomPaint() {
+  return Boolean(getData().hasCustomPaint);
 }
 
-export async function setHasCustomPaint() {
-  const data = await ensureData();
-  data.hasCustomPaint = true;
-  await autoSave();
+export function setHasCustomPaint() {
+  getData().hasCustomPaint = true;
+  return persistSlot();
 }
 
-// ==================== Total Upgrades ====================
-
-export async function getTotalUpgradesInstalled() {
-  const data = await ensureData();
-  return data.totalUpgrades || 0;
+export function getTotalUpgradesInstalled() {
+  return Number(getData().totalUpgrades) || 0;
 }
 
-export async function incrementTotalUpgrades() {
-  const data = await ensureData();
-  data.totalUpgrades = (data.totalUpgrades || 0) + 1;
-  await autoSave();
+export function incrementTotalUpgrades() {
+  const data = getData();
+  data.totalUpgrades = (Number(data.totalUpgrades) || 0) + 1;
+  persistSlot();
+  return data.totalUpgrades;
 }
 
-// ==================== Tournament Wins ====================
-
-export async function getTournamentWins() {
-  const data = await ensureData();
-  return data.tournamentWins || 0;
+export function getTournamentWins() {
+  return Number(getData().tournamentWins) || 0;
 }
 
-export async function incrementTournamentWins() {
-  const data = await ensureData();
-  data.tournamentWins = (data.tournamentWins || 0) + 1;
-  await autoSave();
+export function incrementTournamentWins() {
+  const data = getData();
+  data.tournamentWins = (Number(data.tournamentWins) || 0) + 1;
+  persistSlot();
+  return data.tournamentWins;
 }
 
-// ==================== Export/Import ====================
+// ==================== Export / Import ====================
 
-export async function exportSave(slotId) {
-  const data = await getSaveSlot(slotId);
+export async function exportSave(slotId = _currentSlot) {
+  const data = slotId === _currentSlot ? getData() : await getSaveSlot(slotId);
   if (!data) return null;
-  
-  // Create export object
-  const exportData = {
-    version: 1,
-    exportDate: new Date().toISOString(),
-    game: 'StreetRacingDrag',
-    data: data
-  };
-  
-  return JSON.stringify(exportData, null, 2);
+  return JSON.stringify(data, null, 2);
 }
 
 export function importSave(jsonString) {
-  try {
-    const parsed = JSON.parse(jsonString);
-    
-    // Validate structure
-    if (!parsed || parsed.game !== 'StreetRacingDrag') {
-      throw new Error('Invalid save file format');
-    }
-    
-    if (!parsed.data) {
-      throw new Error('Save file has no data');
-    }
-    
-    // Validate and repair
-    const { errors, repaired } = validateSaveData(parsed.data);
-    if (errors.length > 5) {
-      throw new Error('Save file is too corrupted to import');
-    }
-    
-    return { data: repaired, warnings: errors };
-  } catch (e) {
-    throw new Error(`Import failed: ${e.message}`);
-  }
+  const parsed = JSON.parse(jsonString);
+  const { errors, repaired } = validateSaveData(parsed);
+  return { data: repaired, warnings: errors };
 }
 
 export async function importSaveToSlot(slotId, jsonString) {
   const { data, warnings } = importSave(jsonString);
   data.slotId = slotId;
   await setSaveSlot(slotId, data);
+  if (slotId === _currentSlot) {
+    _saveData = { ...createDefaultSave(), ...data };
+  }
   return warnings;
 }
 
 // ==================== Global Settings (not per-slot) ====================
 
-// These settings are stored globally, not per save slot
-export async function getLanguage() {
-  return await getSetting('language') || 'en';
+export function getLanguage() {
+  return _settingsCache.language || 'en';
 }
 
-export async function setLanguage(lang) {
-  await setSetting('language', lang);
+export function setLanguage(lang) {
+  return persistSetting('language', lang);
 }
 
-export async function getColorblindMode() {
-  return await getSetting('colorblind') || false;
+export function getColorblindMode() {
+  return Boolean(_settingsCache.colorblind);
 }
 
-export async function setColorblindMode(enabled) {
-  await setSetting('colorblind', enabled);
+export function setColorblindMode(enabled) {
+  return persistSetting('colorblind', Boolean(enabled));
 }
 
-export async function getReducedMotion() {
-  return await getSetting('reducedMotion') || false;
+export function getReducedMotion() {
+  return Boolean(_settingsCache.reducedMotion);
 }
 
-export async function setReducedMotion(enabled) {
-  await setSetting('reducedMotion', enabled);
+export function setReducedMotion(enabled) {
+  return persistSetting('reducedMotion', Boolean(enabled));
 }
 
-export async function getTextScale() {
-  return await getSetting('textScale') || 1.0;
+export function getTextScale() {
+  return Number(_settingsCache.textScale) || 1.0;
 }
 
-export async function setTextScale(scale) {
-  await setSetting('textScale', Math.max(0.5, Math.min(2.0, scale)));
+export function setTextScale(scale) {
+  return persistSetting('textScale', Math.max(0.5, Math.min(2.0, Number(scale) || 1.0)));
 }
 
-export async function getTrack() {
-  return await getSetting('track') || 'city';
+export function getTrack() {
+  return _settingsCache.track || 'city';
 }
 
-export async function setTrack(track) {
-  await setSetting('track', track);
+export function setTrack(track) {
+  return persistSetting('track', track);
 }
 
-export async function getTimeOfDay() {
-  return await getSetting('timeOfDay') || 'day';
+export function getTimeOfDay() {
+  return _settingsCache.timeOfDay || 'day';
 }
 
-export async function setTimeOfDay(timeOfDay) {
-  await setSetting('timeOfDay', timeOfDay);
+export function setTimeOfDay(timeOfDay) {
+  return persistSetting('timeOfDay', timeOfDay);
 }
 
-export async function getFpsCounter() {
-  return await getSetting('fpsCounter') || false;
+export function getFpsCounter() {
+  return Boolean(_settingsCache.fpsCounter);
 }
 
-export async function setFpsCounter(enabled) {
-  await setSetting('fpsCounter', enabled);
+export function setFpsCounter(enabled) {
+  return persistSetting('fpsCounter', Boolean(enabled));
 }
 
-export async function getBloom() {
-  return await getSetting('bloom') || false;
+export function getBloom() {
+  return Boolean(_settingsCache.bloom);
 }
 
-export async function setBloom(enabled) {
-  await setSetting('bloom', enabled);
+export function setBloom(enabled) {
+  return persistSetting('bloom', Boolean(enabled));
 }
 
-export async function getMotionBlur() {
-  return await getSetting('motionBlur') || false;
+export function getMotionBlur() {
+  return Boolean(_settingsCache.motionBlur);
 }
 
-export async function setMotionBlur(enabled) {
-  await setSetting('motionBlur', enabled);
+export function setMotionBlur(enabled) {
+  return persistSetting('motionBlur', Boolean(enabled));
 }
 
-export async function getChromaticAberration() {
-  return await getSetting('chromaticAberration') || false;
+export function getChromaticAberration() {
+  return Boolean(_settingsCache.chromaticAberration);
 }
 
-export async function setChromaticAberration(enabled) {
-  await setSetting('chromaticAberration', enabled);
+export function setChromaticAberration(enabled) {
+  return persistSetting('chromaticAberration', Boolean(enabled));
 }
 
 // ==================== Factory Reset ====================
 
-export async function factoryReset(slotId) {
+export async function factoryReset(slotId = _currentSlot) {
   await deleteSaveSlot(slotId);
   if (slotId === _currentSlot) {
     _saveData = null;
@@ -862,93 +807,91 @@ export async function factoryReset(slotId) {
 
 // ==================== Get Full Save Data ====================
 
-export async function getFullSaveData() {
-  const data = await ensureData();
-  return { ...data }; // Return a copy
+export function getFullSaveData() {
+  return { ...getData() };
 }
 
 // ==================== Build Presets ====================
 
-export async function getBuildPresets() {
-  const data = await ensureData();
-  return data.buildPresets || [];
+export function getBuildPresets() {
+  return getData().buildPresets || [];
 }
 
-export async function setBuildPresets(presets) {
-  const data = await ensureData();
-  data.buildPresets = presets;
-  await saveData(data);
+export function setBuildPresets(presets) {
+  getData().buildPresets = Array.isArray(presets) ? presets : [];
+  return persistSlot();
 }
 
 // ==================== Hidden Achievements ====================
 
-export async function getHiddenAchievements() {
-  const data = await ensureData();
-  return data.hiddenAchievements || {};
+export function getHiddenAchievements() {
+  return getData().hiddenAchievements || [];
 }
 
-export async function unlockHiddenAchievement(id) {
-  const data = await ensureData();
-  if (!data.hiddenAchievements) data.hiddenAchievements = {};
-  if (data.hiddenAchievements[id]) return; // Already unlocked
-  data.hiddenAchievements[id] = Date.now();
-  await saveData(data);
+export function unlockHiddenAchievement(id) {
+  const data = getData();
+  if (!Array.isArray(data.hiddenAchievements)) data.hiddenAchievements = [];
+  if (!data.hiddenAchievements.includes(id)) {
+    data.hiddenAchievements.push(id);
+    persistSlot();
+    return true;
+  }
+  return false;
 }
 
-export async function isHiddenAchievementUnlocked(id) {
-  const data = await ensureData();
-  return !!(data.hiddenAchievements && data.hiddenAchievements[id]);
+export function isHiddenAchievementUnlocked(id) {
+  return getHiddenAchievements().includes(id);
 }
 
-// ==================== Konami Code Unlock ====================
+// ==================== Konami Code ====================
 
-export async function getKonamiUnlocked() {
-  const data = await ensureData();
-  return data.konamiUnlocked || false;
+export function getKonamiUnlocked() {
+  return Boolean(getData().konamiUnlocked);
 }
 
-export async function setKonamiUnlocked(enabled) {
-  const data = await ensureData();
-  data.konamiUnlocked = enabled;
-  await saveData(data);
+export function setKonamiUnlocked(enabled) {
+  getData().konamiUnlocked = Boolean(enabled);
+  return persistSlot();
 }
 
-// ==================== Weather Wins Tracking ====================
+// ==================== Weather & Night Wins / Top Speed ====================
 
-export async function getWeatherWins() {
-  const data = await ensureData();
-  return data.weatherWins || {};
+export function getWeatherWins() {
+  return getData().weatherWins || [];
 }
 
-export async function addWeatherWin(weather) {
-  const data = await ensureData();
-  if (!data.weatherWins) data.weatherWins = {};
-  data.weatherWins[weather] = (data.weatherWins[weather] || 0) + 1;
-  await saveData(data);
+export function addWeatherWin(weather) {
+  const data = getData();
+  if (!Array.isArray(data.weatherWins)) data.weatherWins = [];
+  if (weather && !data.weatherWins.includes(weather)) {
+    data.weatherWins.push(weather);
+    persistSlot();
+  }
+  return data.weatherWins;
 }
 
-// ==================== Night Wins Tracking ====================
-
-export async function getNightWins() {
-  const data = await ensureData();
-  return data.nightWins || 0;
+export function getNightWins() {
+  return Number(getData().nightWins) || 0;
 }
 
-export async function addNightWin() {
-  const data = await ensureData();
-  data.nightWins = (data.nightWins || 0) + 1;
-  await saveData(data);
+export function addNightWin() {
+  const data = getData();
+  data.nightWins = (Number(data.nightWins) || 0) + 1;
+  persistSlot();
+  return data.nightWins;
 }
 
-// ==================== Top Speed Tracking ====================
-
-export async function getAllTimeTopSpeed() {
-  const data = await ensureData();
-  return data.allTimeTopSpeed || 0;
+export function getAllTimeTopSpeed() {
+  return Number(getData().allTimeTopSpeed) || 0;
 }
 
-export async function setAllTimeTopSpeed(speed) {
-  const data = await ensureData();
-  data.allTimeTopSpeed = Math.max(data.allTimeTopSpeed || 0, speed);
-  await saveData(data);
+export function setAllTimeTopSpeed(speed) {
+  const data = getData();
+  const s = Number(speed) || 0;
+  if (s > (Number(data.allTimeTopSpeed) || 0)) {
+    data.allTimeTopSpeed = s;
+    persistSlot();
+    return true;
+  }
+  return false;
 }

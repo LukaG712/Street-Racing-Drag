@@ -1,0 +1,219 @@
+// Automated test suite for Street Racing: Drag
+// Run with: node --test tests/run-tests.mjs
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+import { CarPhysics } from '../physics.js';
+import { buildCar } from '../carBuilder.js';
+import * as save from '../save.js';
+import { RIVALS, getRandomRival, buildAIStats, getAIBehavior } from '../aiRivals.js';
+import { ACHIEVEMENTS, checkAchievementConditions } from '../achievements.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const partsData = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'parts.json'), 'utf8'));
+const racesData = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'races.json'), 'utf8'));
+
+function collectFiles(dir, ext) {
+  const results = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectFiles(full, ext));
+    } else if (entry.name.endsWith(ext)) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+test('All JS files pass Node syntax check and have no UTF-8 BOM or stray $, tokens', () => {
+  const jsFiles = collectFiles(ROOT, '.js');
+  assert.ok(jsFiles.length > 20, 'Expected at least 20 JS files');
+
+  for (const file of jsFiles) {
+    const raw = fs.readFileSync(file);
+    assert.ok(
+      !(raw[0] === 0xef && raw[1] === 0xbb && raw[2] === 0xbf),
+      `UTF-8 BOM found in ${path.relative(ROOT, file)}`
+    );
+    const text = raw.toString('utf8');
+    assert.ok(
+      !/^\s*\$,\s*$/m.test(text),
+      `Stray $, line found in ${path.relative(ROOT, file)}`
+    );
+    // Syntax check via node --check
+    execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });
+  }
+});
+
+test('All JSON files are valid UTF-8 without BOM and translations have full key parity', () => {
+  const jsonFiles = collectFiles(ROOT, '.json');
+  assert.ok(jsonFiles.length >= 5);
+
+  for (const file of jsonFiles) {
+    const raw = fs.readFileSync(file);
+    assert.ok(
+      !(raw[0] === 0xef && raw[1] === 0xbb && raw[2] === 0xbf),
+      `UTF-8 BOM found in ${path.relative(ROOT, file)}`
+    );
+    assert.doesNotThrow(() => JSON.parse(raw.toString('utf8')), `Invalid JSON in ${file}`);
+  }
+
+  const en = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'translations', 'en.json'), 'utf8'));
+  const de = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'translations', 'de.json'), 'utf8'));
+  const enKeys = Object.keys(en).sort();
+  const deKeys = Object.keys(de).sort();
+  assert.deepEqual(enKeys, deKeys, 'en.json and de.json translation keys must match');
+});
+
+test('CarPhysics: shifting up drops RPM and increases achievable top speed', () => {
+  const car1 = { x: 0 };
+  const stats = buildCar(partsData, 1, 1, []);
+  const pNoShift = new CarPhysics(null, car1, stats);
+  pNoShift.setThrottle(1);
+  for (let i = 0; i < 625; i++) pNoShift.update(16);
+
+  const car2 = { x: 0 };
+  const pShift = new CarPhysics(null, car2, stats);
+  pShift.setThrottle(1);
+  let rpmBeforeShift = 0;
+  let rpmAfterShift = 0;
+  for (let i = 0; i < 625; i++) {
+    if (pShift.rpm >= pShift.redline * 0.92 && pShift.gearIndex < pShift.gearRatios.length - 1) {
+      if (rpmBeforeShift === 0) rpmBeforeShift = pShift.rpm;
+      pShift.shiftUp();
+      if (rpmAfterShift === 0) rpmAfterShift = pShift.rpm;
+    }
+    pShift.update(16);
+  }
+
+  assert.ok(rpmBeforeShift > rpmAfterShift, `Expected RPM to drop on upshift (${rpmBeforeShift} -> ${rpmAfterShift})`);
+  assert.ok(
+    pShift.topSpeed > pNoShift.topSpeed * 1.5,
+    `Shifting up should yield much higher top speed (${pShift.topSpeed.toFixed(1)} vs ${pNoShift.topSpeed.toFixed(1)} m/s)`
+  );
+  assert.ok(car2.x > car1.x * 1.4, `Shifting up should cover significantly more distance (${car2.x.toFixed(1)} vs ${car1.x.toFixed(1)} m)`);
+});
+
+test('CarPhysics: temperatures heat up under load and cool back down at idle', () => {
+  const car = { x: 0 };
+  const stats = buildCar(partsData, 1, 1, []);
+  const physics = new CarPhysics(null, car, stats);
+  physics.setThrottle(1);
+
+  for (let i = 0; i < 300; i++) {
+    if (physics.rpm >= physics.redline * 0.92) physics.shiftUp();
+    physics.update(50);
+  }
+  const hotOil = physics.oilTemp;
+  const hotEng = physics.engineTemp;
+  assert.ok(hotOil > 190, `Expected oil temp to rise under load, got ${hotOil}`);
+  assert.ok(hotEng > 195, `Expected engine temp to rise under load, got ${hotEng}`);
+
+  // Coast / idle — temps must cool down, not run away
+  physics.setThrottle(0);
+  for (let i = 0; i < 400; i++) physics.update(50);
+  assert.ok(physics.oilTemp < hotOil, `Expected oil temp to cool at idle (${physics.oilTemp} < ${hotOil})`);
+  assert.ok(physics.engineTemp < hotEng, `Expected engine temp to cool at idle (${physics.engineTemp} < ${hotEng})`);
+});
+
+test('CarPhysics: nitrous & turbo increase acceleration', () => {
+  const baseStats = buildCar(partsData, 1, 1, []);
+  const carBase = { x: 0 };
+  const pBase = new CarPhysics(null, carBase, baseStats);
+  pBase.setThrottle(1);
+
+  const carBoost = { x: 0 };
+  const pBoost = new CarPhysics(null, carBoost, baseStats);
+  pBoost.setTurbo(partsData.turbos[0]);
+  pBoost.setNitrous({ powerMultiplier: 1.35, duration: 4 });
+  pBoost.activateNitrous();
+  pBoost.setThrottle(1);
+
+  for (let i = 0; i < 300; i++) {
+    if (pBase.rpm >= pBase.redline * 0.92) pBase.shiftUp();
+    if (pBoost.rpm >= pBoost.redline * 0.92) pBoost.shiftUp();
+    pBase.update(16);
+    pBoost.update(16);
+  }
+
+  assert.ok(carBoost.x > carBase.x, 'Turbo + Nitrous car should travel farther than stock');
+});
+
+test('carBuilder: builds all 11 cars with stock and upgraded configurations', () => {
+  assert.equal(partsData.cars.length, 11);
+  for (const carDef of partsData.cars) {
+    const stock = buildCar(partsData, carDef.id, carDef.defaultEngine, []);
+    assert.ok(stock.power > 0 && stock.weight >= 400 && stock.gearRatios.length >= 4);
+
+    const upgraded = buildCar(partsData, carDef.id, carDef.defaultEngine, partsData.upgrades, {
+      tirePressure: 24,
+      fuelMixture: 1.05,
+      ignitionTiming: 3,
+      boostPressure: 12,
+    });
+    assert.ok(upgraded.power > stock.power, `Upgraded ${carDef.name} should have more power`);
+    assert.equal(upgraded.tirePressure, 24);
+    assert.equal(upgraded.fuelMixture, 1.05);
+    assert.equal(upgraded.ignitionTiming, 3);
+  }
+});
+
+test('save.js: synchronous getters and setters work consistently', () => {
+  save.setMoney(12345);
+  assert.equal(save.getMoney(), 12345);
+
+  save.addMoney(500);
+  assert.equal(save.getMoney(), 12845);
+
+  save.setCarPaint(1, 0xdc2626);
+  assert.equal(save.getCarPaint(1), 0xdc2626);
+
+  save.unlockAchievement('first_race');
+  assert.equal(save.isAchievementUnlocked('first_race'), true);
+
+  save.setTournamentState({ round: 2, wins: 2, losses: 0, completed: false });
+  assert.equal(save.getTournamentState().round, 2);
+});
+
+test('aiRivals & achievements: rivals load and achievement conditions evaluate cleanly', () => {
+  assert.equal(RIVALS.length, 8);
+  const rival = getRandomRival(200);
+  const behavior = getAIBehavior(rival);
+  assert.ok(behavior.shiftPoint > 0.5 && behavior.shiftPoint <= 1.0);
+
+  const playerStats = buildCar(partsData, 1, 1, []);
+  const aiStats = buildAIStats(rival, playerStats);
+  assert.ok(aiStats.power > 0 && aiStats.weight > 0);
+
+  const state = {
+    totalRaces: 1,
+    totalWins: 1,
+    bestQuarterTime: 11.5,
+    bestReactionTime: 0.12,
+    currentWinStreak: 1,
+    careerCompleted: false,
+    tournamentWins: 1,
+    totalUpgradesInstalled: 1,
+    ownedCarCount: 1,
+    totalCarsAvailable: 11,
+    hasTuned: true,
+    hasCustomPaint: true,
+    money: 15000,
+    reputation: 50,
+  };
+  assert.equal(checkAchievementConditions('first_race', state), true);
+  assert.equal(checkAchievementConditions('first_win', state), true);
+  assert.equal(checkAchievementConditions('tournament_win', state), true);
+  assert.equal(checkAchievementConditions('first_tune', state), true);
+  assert.equal(checkAchievementConditions('custom_paint', state), true);
+  assert.equal(checkAchievementConditions('hundred_races', state), false);
+  assert.ok(ACHIEVEMENTS.length >= 20);
+  assert.ok(racesData.career.series.length >= 4);
+});

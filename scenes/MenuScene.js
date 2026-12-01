@@ -1,8 +1,9 @@
-﻿// MenuScene.js
+// MenuScene.js
 // Main menu with cyber/retro arcade background, mode cards, and styled buttons.
 
 import * as save from '../save.js';
 import SFX from '../sfx.js';
+import { t } from '../i18n.js';
 
 export default class MenuScene extends Phaser.Scene {
   constructor() {
@@ -10,7 +11,6 @@ export default class MenuScene extends Phaser.Scene {
   }
 
   preload() {
-    // Load races data for career mode
     this.load.json('races', 'data/races.json');
   }
 
@@ -18,10 +18,11 @@ export default class MenuScene extends Phaser.Scene {
     // Initialize SFX
     this.sfx = new SFX();
     this.sfx.init();
-    const savedVol = await save.getVolume();
+    const savedVol = save.getVolume();
     this.sfx.setVolume(savedVol / 100);
-    const savedUiVol = await save.getUiVolume();
+    const savedUiVol = save.getUiVolume();
     this.sfx.setUiVolume(savedUiVol / 100);
+
     const { width, height } = this.cameras.main;
     const cx = width / 2;
 
@@ -30,11 +31,9 @@ export default class MenuScene extends Phaser.Scene {
     bg.fillGradientStyle(0x060913, 0x060913, 0x111827, 0x1e1b4b, 1);
     bg.fillRect(0, 0, width, height);
 
-    // Glowing horizon line
     bg.lineStyle(2, 0x06b6d4, 0.7);
     bg.lineBetween(0, height * 0.52, width, height * 0.52);
 
-    // Perspective highway grid lines
     bg.lineStyle(1, 0x0284c7, 0.25);
     for (let y = height * 0.54; y < height; y += 30) {
       bg.lineBetween(0, y, width, y);
@@ -44,15 +43,16 @@ export default class MenuScene extends Phaser.Scene {
     }
 
     // 2. Game Title Banner
-    this.add.text(cx, Math.max(50, height * 0.12), 'STREET RACING: DRAG', {
-      fontSize: '46px',
+    const titleY = Math.max(44, height * 0.09);
+    this.add.text(cx, titleY, 'STREET RACING: DRAG', {
+      fontSize: width < 640 ? '30px' : '44px',
       fontFamily: '"Russo One", sans-serif',
       fontStyle: 'bold',
       color: '#facc15'
     }).setOrigin(0.5);
 
-    this.add.text(cx, Math.max(88, height * 0.12 + 42), 'DRAG RACING', {
-      fontSize: '14px',
+    this.add.text(cx, titleY + 34, `$${save.getMoney().toLocaleString()}  |  REP: ${save.getReputation()}`, {
+      fontSize: '13px',
       fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
@@ -67,23 +67,26 @@ export default class MenuScene extends Phaser.Scene {
       { key: 'zero100', label: '0-100 KM/H Sprint' },
       { key: 'zero200', label: '0-200 KM/H Sprint' },
       { key: 'roll', label: '60-100 KM/H Roll Race' },
-      { key: 'career', label: '🏆 CAREER MODE', special: true },
+      { key: 'career', label: 'CAREER MODE', special: true },
     ];
     this.selectedMode = this.registry.get('raceMode') || 'quartermile';
 
-    const startY = Math.max(140, height * 0.24);
-    const cardW = 340;
+    const twoCol = width >= 760;
+    const modeColX = twoCol ? cx - 185 : cx;
+    const navColX = twoCol ? cx + 185 : cx;
+    const startY = Math.max(118, height * 0.2);
+    const cardW = twoCol ? 320 : Math.min(340, width - 40);
     const cardH = 34;
 
     this.modeButtons = [];
     modes.forEach((mode, idx) => {
-      const my = startY + idx * (cardH + 8);
+      const my = startY + idx * (cardH + 7);
       const isSelected = mode.key === this.selectedMode;
 
       const cardBg = this.add.graphics();
-      this.drawModeCard(cardBg, cx - cardW / 2, my, cardW, cardH, isSelected);
+      this.drawModeCard(cardBg, modeColX - cardW / 2, my, cardW, cardH, isSelected);
 
-      const txt = this.add.text(cx, my + cardH / 2, mode.label, {
+      const txt = this.add.text(modeColX, my + cardH / 2, mode.label, {
         fontSize: '13px',
         fontFamily: '"Orbitron", sans-serif',
         fontStyle: 'bold',
@@ -96,7 +99,7 @@ export default class MenuScene extends Phaser.Scene {
         this.registry.set('raceMode', mode.key);
         this.modeButtons.forEach(b => {
           const sel = b.key === mode.key;
-          this.drawModeCard(b.cardBg, cx - cardW / 2, b.my, cardW, cardH, sel);
+          this.drawModeCard(b.cardBg, modeColX - cardW / 2, b.my, cardW, cardH, sel);
           b.txt.setStyle({ color: sel ? '#ffffff' : '#94a3b8' });
         });
       });
@@ -105,91 +108,86 @@ export default class MenuScene extends Phaser.Scene {
     });
 
     // 4. Primary Navigation Buttons
-    const btnStartY = startY + modes.length * (cardH + 8) + 20;
+    const btnStartY = twoCol ? startY : startY + modes.length * (cardH + 7) + 14;
+    const navW = twoCol ? 280 : Math.min(300, width - 40);
+    const step = 44;
 
-    // PLAY Button (Large glowing blue)
-    this.createNavButton(cx, btnStartY, '🏁 PLAY / RACE', '#ffffff', '#0284c7', () => {
+    const playLabel = t('play') !== 'play' ? t('play').toUpperCase() : 'PLAY / RACE';
+    const garageLabel = t('garage') !== 'garage' ? t('garage').toUpperCase() : 'GARAGE & TUNING';
+    const settingsLabel = t('settings') !== 'settings' ? t('settings').toUpperCase() : 'SETTINGS';
+
+    // PLAY Button
+    this.createNavButton(navColX, btnStartY, playLabel, '#ffffff', '#0284c7', () => {
+      this.registry.set('isGhostRace', false);
+      this.registry.set('isTournamentRace', false);
+      this.registry.set('careerStageId', null);
       if (this.selectedMode === 'career') {
         this.startCareerRace();
       } else {
         this.registry.set('raceMode', this.selectedMode);
         this.scene.start('RaceScene');
       }
-    }, 280, 44, '17px');
+    }, navW, 42, '16px');
 
     // GARAGE Button
-    this.createNavButton(cx, btnStartY + 54, '🔧 GARAGE & TUNING', '#facc15', '#0f172a', () => {
+    this.createNavButton(navColX, btnStartY + step * 1 + 4, garageLabel, '#facc15', '#0f172a', () => {
       this.scene.start('GarageScene');
-    }, 280, 40, '14px');
-
-    // SETTINGS Button
-    this.createNavButton(cx, btnStartY + 104, '⚙️ SETTINGS', '#94a3b8', '#0f172a', () => {
-      this.scene.start('SettingsScene');
-    }, 280, 36, '13px');
+    }, navW, 38, '14px');
 
     // TOURNAMENT Button
-    this.createNavButton(cx, btnStartY + 158, '🏆 TOURNAMENT', '#a855f7', '#0f172a', () => {
+    this.createNavButton(navColX, btnStartY + step * 2 + 4, 'TOURNAMENT', '#a855f7', '#0f172a', () => {
       this.scene.start('TournamentScene');
-    }, 280, 36, '14px');
+    }, navW, 36, '13px');
 
-    // MULTIPLAYER Button
-    this.createNavButton(cx, btnStartY + 212, '🌐 ONLINE MULTIPLAYER', '#38bdf8', '#0f172a', () => {
-      this.scene.start('MultiplayerScene');
-    }, 280, 36, '14px');
-    
-    // STATISTICS Button
-    this.createNavButton(cx, btnStartY + 266, '📊 STATISTICS', '#22c55e', '#0f172a', () => {
-      this.scene.start('StatisticsScene');
-    }, 280, 36, '14px');
-    
     // RACE GHOST Button
-    this.createNavButton(cx, btnStartY + 320, '👻 RACE YOUR GHOST', '#a855f7', '#0f172a', async () => {
-      if (this.sfx) this.sfx.click();
-      
-      // Check if there are any replays to race against
+    this.createNavButton(navColX, btnStartY + step * 3 + 4, 'RACE YOUR GHOST', '#c084fc', '#0f172a', async () => {
       const ReplaySystem = (await import('../replaySystem.js')).default;
       const rs = new ReplaySystem();
       const mode = this.selectedMode === 'career' ? 'quartermile' : this.selectedMode;
       const bestReplay = await rs.getBestReplay(mode);
-      
+
       if (!bestReplay) {
-        // No replays yet - show message
-        const { width, height } = this.cameras.main;
         const msg = this.add.text(width / 2, height / 2, 'No replays yet!\nComplete a race first.', {
           fontSize: '18px',
           fontFamily: '"Russo One", sans-serif',
           color: '#ef4444',
+          backgroundColor: '#0a0f1d',
+          padding: { x: 16, y: 12 },
           align: 'center'
         }).setOrigin(0.5);
-        
-        const okBtn = this.add.text(width / 2, height / 2 + 60, 'OK', {
-          fontSize: '16px',
-          fontFamily: '"Russo One", sans-serif',
-          color: '#ffffff',
-          backgroundColor: '#0284c7',
-          padding: { x: 20, y: 8 }
-        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-        
-        okBtn.on('pointerdown', () => {
-          msg.destroy();
-          okBtn.destroy();
-        });
-        
-        this.time.delayedCall(3000, () => {
-          msg.destroy();
-          okBtn.destroy();
-        });
+
+        this.time.delayedCall(2500, () => { if (msg.active) msg.destroy(); });
         return;
       }
-      
+
       this.registry.set('raceMode', mode);
       this.registry.set('isGhostRace', true);
+      this.registry.set('isTournamentRace', false);
       this.scene.start('RaceScene');
-    }, 280, 36, '14px');
+    }, navW, 36, '13px');
+
+    // STATISTICS Button
+    this.createNavButton(navColX, btnStartY + step * 4 + 4, 'STATISTICS', '#22c55e', '#0f172a', () => {
+      this.scene.start('StatisticsScene');
+    }, navW, 36, '13px');
+
+    // MULTIPLAYER Button
+    this.createNavButton(navColX, btnStartY + step * 5 + 4, 'MULTIPLAYER', '#38bdf8', '#0f172a', () => {
+      this.scene.start('MultiplayerScene');
+    }, navW, 36, '13px');
+
+    // SETTINGS Button
+    this.createNavButton(navColX, btnStartY + step * 6 + 4, settingsLabel, '#94a3b8', '#0f172a', () => {
+      this.scene.start('SettingsScene');
+    }, navW, 36, '13px');
+
+    // SAVE SLOTS Button
+    this.createNavButton(navColX, btnStartY + step * 7 + 4, 'SAVE SLOTS', '#cbd5e1', '#0f172a', () => {
+      this.scene.start('SaveSelectScene');
+    }, navW, 34, '12px');
   }
 
   startCareerRace() {
-    // Load races data to find career series
     const raceModes = this.cache.json.get('races');
     if (!raceModes || !raceModes.career) {
       this.scene.start('RaceScene');
@@ -197,18 +195,22 @@ export default class MenuScene extends Phaser.Scene {
     }
     const careerProgress = save.getCareerProgress();
     const currentRep = save.getReputation();
-    // Find next available career race
     const nextEvent = raceModes.career.series.find((s) =>
-      !careerProgress.includes(s.race) && s.requiredRep <= currentRep
+      !careerProgress.includes(s.id) && s.requiredRep <= currentRep
     );
     if (!nextEvent) {
-      // All career races completed or none available
-      this.add.text(this.cameras.main.width / 2, this.cameras.main.height / 2,
-        'All career races completed!', { fontSize: '24px', fontFamily: '"Russo One", sans-serif', color: '#facc15' }).setOrigin(0.5);
+      const msg = this.add.text(this.cameras.main.width / 2, this.cameras.main.height / 2,
+        'All available career races completed!\nEarn more Reputation to unlock higher tiers.', {
+          fontSize: '18px', fontFamily: '"Russo One", sans-serif', color: '#facc15',
+          backgroundColor: '#0a0f1d', padding: { x: 16, y: 12 }, align: 'center'
+        }).setOrigin(0.5);
+      this.time.delayedCall(2500, () => { if (msg.active) msg.destroy(); });
       return;
     }
     this.registry.set('raceMode', nextEvent.race);
+    this.registry.set('careerStageId', nextEvent.id);
     this.registry.set('careerEvent', nextEvent);
+    this.registry.set('isGhostRace', false);
     this.scene.start('RaceScene');
   }
 

@@ -210,37 +210,40 @@ export async function getTodayProgress() {
 export async function updateTodayProgress(raceResult) {
   const today = getTodayString();
   const progress = await getTodayProgress();
-  
+
   if (raceResult.won) {
     progress.wins = (progress.wins || 0) + 1;
+    progress.winStreak = (progress.winStreak || 0) + 1;
+  } else {
+    progress.winStreak = 0;
   }
-  
+
   if (raceResult.raceMode && !(progress.modes || []).includes(raceResult.raceMode)) {
     if (!progress.modes) progress.modes = [];
     progress.modes.push(raceResult.raceMode);
   }
-  
+
   await dbSetChallenge(`progress_${today}`, progress);
   return progress;
 }
 
 // Check if a race result completes today's challenge
 export async function checkChallengeCompletion(raceResult) {
+  await checkStreak();
   const alreadyCompleted = await isChallengeCompleted();
   if (alreadyCompleted) return false;
-  
+
   const challenge = getTodayChallenge();
-  const progress = await getTodayProgress();
-  
-  // Update progress first
-  await updateTodayProgress(raceResult);
-  
-  // Check if this race completes the challenge
+
+  // Update progress first and evaluate against the fresh progress
+  const progress = await updateTodayProgress(raceResult);
+
   const state = {
-    todayWins: progress.wins,
+    todayWins: progress.winStreak !== undefined ? progress.winStreak : progress.wins,
+    totalTodayWins: progress.wins,
     todayModes: progress.modes,
   };
-  
+
   return challenge.check(raceResult, state);
 }
 

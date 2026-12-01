@@ -28,7 +28,7 @@ export const RIVALS = [
     tier: 'novice',
     requiredRep: 20,
     personality: 'cocky',
-    description: 'Thinks he's fast because he wins parking lot races.',
+    description: "Thinks he's fast because he wins parking lot races.",
     shiftQuality: 0.75,
     throttleControl: 0.85,
     reactionTime: 0.35,

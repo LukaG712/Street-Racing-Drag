@@ -48,9 +48,16 @@ class ReplaySystem {
     
     this.recording = false;
     
+    // Encode in chunks to avoid call-stack overflow on long recordings
+    let binary = '';
+    const chunkSize = 8192;
+    for (let i = 0; i < this.inputs.length; i += chunkSize) {
+      binary += String.fromCharCode(...this.inputs.slice(i, i + chunkSize));
+    }
+
     const replayData = {
       // Store as base64 string for IndexedDB compatibility
-      inputs: btoa(String.fromCharCode(...this.inputs)),
+      inputs: btoa(binary),
       frameCount: this.frameCount,
       // Metadata
       carId: this.metadata.carId,

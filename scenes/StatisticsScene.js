@@ -24,14 +24,14 @@ export default class StatisticsScene extends Phaser.Scene {
     const cx = width / 2;
 
     // Background
-    const bg = this.add.graphics();
+    const bg = this.add.graphics().setScrollFactor(0);
     bg.fillGradientStyle(0x060913, 0x060913, 0x111827, 0x1e1b4b, 1);
     bg.fillRect(0, 0, width, height);
-    this.add.rectangle(0, 0, width, height, 0x000000, 0.5);
+    this.add.rectangle(0, 0, width, height, 0x000000, 0.5).setOrigin(0, 0).setScrollFactor(0);
 
     // Title
-    this.add.text(cx, 40, '📊 STATISTICS', {
-      fontSize: '32px',
+    this.add.text(cx, 36, 'STATISTICS', {
+      fontSize: '30px',
       fontFamily: '"Russo One", sans-serif',
       fontStyle: 'bold',
       color: '#facc15'
@@ -48,34 +48,34 @@ export default class StatisticsScene extends Phaser.Scene {
     ]);
 
     // Overall stats card
-    let yPos = 80;
-    this.createStatsCard(cx, yPos, width - 80, stats);
-    yPos += 180;
+    let yPos = 76;
+    this.createStatsCard(cx, yPos, Math.min(760, width - 60), stats);
+    yPos += 170;
 
     // Win/Loss pie chart
     this.createPieChart(cx, yPos, stats);
-    yPos += 140;
+    yPos += 136;
 
     // Best times bar chart over time
     if (replays.length > 0) {
       this.createBestTimesChart(cx, yPos, replays.slice(0, 10));
-      yPos += 140;
+      yPos += 136;
     }
 
     // Daily challenge card
     const challenge = getTodayChallenge();
     const challengeCompleted = await isChallengeCompleted();
-    this.createChallengeCard(cx, yPos, width - 80, challenge, challengeCompleted, streak);
-    yPos += 120;
+    this.createChallengeCard(cx, yPos, Math.min(760, width - 60), challenge, challengeCompleted, streak);
+    yPos += 118;
 
     // Per-mode stats
     this.add.text(cx, yPos, 'PER-MODE STATS', {
-      fontSize: '16px',
+      fontSize: '15px',
       fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     }).setOrigin(0.5);
-    yPos += 25;
+    yPos += 24;
 
     const modeNames = {
       quartermile: '1/4 Mile',
@@ -90,10 +90,31 @@ export default class StatisticsScene extends Phaser.Scene {
     const modeStats = stats.modeStats || {};
     const modeKeys = Object.keys(modeStats);
     if (modeKeys.length > 0) {
-      this.createModeStatsTable(cx, yPos, width - 80, modeStats, modeNames);
+      this.createModeStatsTable(cx, yPos, Math.min(760, width - 60), modeStats, modeNames);
       yPos += 140;
     } else {
-      const noData = this.add.text(cx, yPos + 30, 'No race data yet. Complete some races to see stats!', {
+      this.add.text(cx, yPos + 24, 'No race data yet. Complete some races to see stats!', {
+        fontSize: '14px',
+        fontFamily: '"Orbitron", sans-serif',
+        color: '#64748b'
+      }).setOrigin(0.5);
+      yPos += 56;
+    }
+
+    // Recent races list
+    this.add.text(cx, yPos, 'RECENT RACES', {
+      fontSize: '15px',
+      fontFamily: '"Orbitron", sans-serif',
+      fontStyle: 'bold',
+      color: '#38bdf8'
+    }).setOrigin(0.5);
+    yPos += 24;
+
+    if (replays.length > 0) {
+      this.createRecentRacesList(cx, yPos, Math.min(760, width - 60), replays.slice(0, 10), modeNames);
+      yPos += 240;
+    } else {
+      this.add.text(cx, yPos + 24, 'No races recorded yet.', {
         fontSize: '14px',
         fontFamily: '"Orbitron", sans-serif',
         color: '#64748b'
@@ -101,37 +122,32 @@ export default class StatisticsScene extends Phaser.Scene {
       yPos += 60;
     }
 
-    // Recent races list
-    this.add.text(cx, yPos, 'RECENT RACES', {
-      fontSize: '16px',
-      fontFamily: '"Orbitron", sans-serif',
-      fontStyle: 'bold',
-      color: '#38bdf8'
-    }).setOrigin(0.5);
-    yPos += 25;
-
-    if (replays.length > 0) {
-      this.createRecentRacesList(cx, yPos, width - 80, replays.slice(0, 10), modeNames);
-    } else {
-      this.add.text(cx, yPos + 30, 'No races recorded yet.', {
-        fontSize: '14px',
-        fontFamily: '"Orbitron", sans-serif',
-        color: '#64748b'
-      }).setOrigin(0.5);
+    // Enable vertical scrolling if content exceeds viewport
+    const maxScrollY = Math.max(0, yPos + 80 - height);
+    if (maxScrollY > 0) {
+      this.cameras.main.setBounds(0, 0, width, yPos + 80);
+      this.input.on('wheel', (_pointer, _gameObjects, _dx, dy) => {
+        this.cameras.main.scrollY = Phaser.Math.Clamp(this.cameras.main.scrollY + dy * 0.5, 0, maxScrollY);
+      });
     }
 
+    // Pinned footer bar
+    const footerBg = this.add.rectangle(0, height - 74, width, 74, 0x060913, 0.92).setOrigin(0, 0).setScrollFactor(0).setDepth(50);
+    footerBg.setStrokeStyle(1, 0x1e293b);
+
     // Export CSV button
-    const exportBtn = this.createButton(cx - 80, height - 50, '📥 EXPORT CSV', '#22c55e', '#0f172a', () => {
+    const exportBtn = this.createButton(cx - 100, height - 38, 'EXPORT CSV', '#22c55e', '#0f172a', () => {
       if (this.sfx) this.sfx.click();
       this.exportCSV(replays, stats);
     });
+    if (exportBtn?.setScrollFactor) exportBtn.setScrollFactor(0).setDepth(51);
 
     // Back button
-    const backBtn = this.createButton(cx + 80, height - 50, '← BACK TO MENU', '#38bdf8', '#0f172a', () => {
+    const backBtn = this.createButton(cx + 100, height - 38, '< BACK TO MENU', '#38bdf8', '#0f172a', () => {
       if (this.sfx) this.sfx.click();
       this.scene.start('MenuScene');
-      this.scene.stop();
     });
+    if (backBtn?.setScrollFactor) backBtn.setScrollFactor(0).setDepth(51);
   }
 
   // Create a pie chart showing win/loss ratio
@@ -162,7 +178,7 @@ export default class StatisticsScene extends Phaser.Scene {
       return;
     }
 
-    // Draw pie chart
+    // Draw pie chart using valid Phaser Graphics slice + fillPath API
     const pieX = x - 80;
     const pieY = y + 65;
     const radius = 35;
@@ -170,16 +186,22 @@ export default class StatisticsScene extends Phaser.Scene {
 
     const winAngle = (totalWins / totalRaces) * Math.PI * 2;
 
-    // Loss slice (red)
+    // Loss base circle (red)
     if (totalLosses > 0) {
       pie.fillStyle(0xef4444, 1);
-      pie.fillSlice(pieX, pieY, radius, 0, Math.PI * 2);
+      pie.fillCircle(pieX, pieY, radius);
     }
 
     // Win slice (green)
     if (totalWins > 0) {
       pie.fillStyle(0x22c55e, 1);
-      pie.fillSlice(pieX, pieY, radius, 0, winAngle);
+      if (totalLosses === 0) {
+        pie.fillCircle(pieX, pieY, radius);
+      } else {
+        pie.beginPath();
+        pie.slice(pieX, pieY, radius, -Math.PI / 2, -Math.PI / 2 + winAngle, false);
+        pie.fillPath();
+      }
     }
 
     // Center hole (donut style)

@@ -25,7 +25,6 @@ export default class SettingsScene extends Phaser.Scene {
     bg.lineBetween(0, 48, width, 48);
 
     const backBtn = this.add.text(70, 24, '◀ MENU', {
-      $,
       fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8',
@@ -35,7 +34,6 @@ export default class SettingsScene extends Phaser.Scene {
     backBtn.on('pointerdown', () => this.scene.start('MenuScene'));
 
     this.add.text(cx, 24, 'SETTINGS & CONTROLS', {
-      $,
       fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#facc15'
@@ -54,7 +52,6 @@ export default class SettingsScene extends Phaser.Scene {
     cardBg.strokeRoundedRect(cardX, cardY, cardW, cardH, 8);
 
     this.add.text(cx, cardY + 22, 'RACING CONTROLS', {
-      $,
       fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
@@ -72,13 +69,11 @@ export default class SettingsScene extends Phaser.Scene {
     controls.forEach((c, idx) => {
       const cy = cardY + 60 + idx * 36;
       this.add.text(cardX + 30, cy, c.key, {
-        $,
       fontFamily: '"Orbitron", sans-serif',
         fontStyle: 'bold',
         color: '#facc15'
       });
       this.add.text(cardX + 160, cy, c.desc, {
-        $,
       fontFamily: '"Orbitron", sans-serif',
         color: '#cbd5e1'
       });
@@ -93,7 +88,6 @@ export default class SettingsScene extends Phaser.Scene {
     volCardBg.strokeRoundedRect(cardX, volCardY, cardW, 80, 8);
 
     this.add.text(cx, volCardY + 22, 'MASTER VOLUME', {
-      $,
       fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
@@ -116,13 +110,13 @@ export default class SettingsScene extends Phaser.Scene {
 
     // Volume text
     this.volText = this.add.text(cx, volCardY + 68, `${this.currentVolume}%`, {
-      $,
       fontFamily: '"Orbitron", sans-serif',
       color: '#94a3b8'
     }).setOrigin(0.5);
 
     // Make the volume bar interactive
     const volSlider = this.add.rectangle(volBarX, volBarY, volBarW, volBarH, 0x000000, 0)
+      .setOrigin(0, 0)
       .setInteractive({ useHandCursor: true });
 
     volSlider.on('pointerdown', (pointer) => {
@@ -164,7 +158,6 @@ export default class SettingsScene extends Phaser.Scene {
     diffCardBg.strokeRoundedRect(cardX, diffCardY, cardW, 80, 8);
     
     this.add.text(cx, diffCardY + 22, 'DIFFICULTY', {
-      $,
       fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
     
@@ -189,7 +182,6 @@ export default class SettingsScene extends Phaser.Scene {
       diffBg.strokeRoundedRect(dx, dy, 100, 24, 4);
       
       const diffText = this.add.text(dx + 50, dy + 12, diff.label, {
-        $,
       fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: isSelected ? '#ffffff' : '#94a3b8'
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       
@@ -208,7 +200,6 @@ export default class SettingsScene extends Phaser.Scene {
     weatherCardBg.strokeRoundedRect(cardX, weatherCardY, cardW, 80, 8);
     
     this.add.text(cx, weatherCardY + 22, 'WEATHER', {
-      $,
       fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
     
@@ -233,7 +224,6 @@ export default class SettingsScene extends Phaser.Scene {
       weatherBg.strokeRoundedRect(wx, wy, 100, 24, 4);
       
       const weatherText = this.add.text(wx + 50, wy + 12, weather.label, {
-        $,
       fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: isSelected ? '#ffffff' : '#94a3b8'
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       
@@ -534,7 +524,6 @@ export default class SettingsScene extends Phaser.Scene {
     perfCardBg.strokeRoundedRect(cardX, perfCardY, cardW, 100, 8);
 
     this.add.text(cx, perfCardY + 15, 'PERFORMANCE', {
-      $,
       fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
 
@@ -545,38 +534,48 @@ export default class SettingsScene extends Phaser.Scene {
     });
 
     this.add.text(cardX + 30, perfCardY + 75, 'Shows real-time FPS during races', {
-      $,
       fontFamily: '"Orbitron", sans-serif', fontSize: '10px', color: '#475569'
     });
+
+    // Enable vertical scrolling so all settings cards are reachable on any screen height
+    const contentHeight = perfCardY + 140;
+    const maxScrollY = Math.max(0, contentHeight - height);
+    if (maxScrollY > 0) {
+      this.cameras.main.setBounds(0, 0, width, contentHeight);
+      this.input.on('wheel', (_pointer, _gameObjects, _dx, dy) => {
+        this.cameras.main.scrollY = Phaser.Math.Clamp(this.cameras.main.scrollY + dy * 0.6, 0, maxScrollY);
+      });
+    }
   }
 
   createVolumeSlider(cardX, y, cardW, label, initialVolume, onChange) {
     const labelTxt = this.add.text(cardX + 30, y, label, {
       fontFamily: '"Orbitron", sans-serif', fontSize: '11px', color: '#94a3b8'
     });
-    
+
     const volBarX = cardX + 180;
     const volBarW = cardW - 240;
     const volBarH = 12;
     const volBarY = y - 6;
-    
+
     const volBarBg = this.add.graphics();
     volBarBg.fillStyle(0x1e293b, 1);
     volBarBg.fillRoundedRect(volBarX, volBarY, volBarW, volBarH, 3);
-    
+
     const fillVol = this.add.graphics();
     const fillW = (initialVolume / 100) * volBarW;
     fillVol.fillStyle(0x38bdf8, 1);
     fillVol.fillRoundedRect(volBarX, volBarY, Math.max(3, fillW), volBarH, 3);
-    
+
     const volTxt = this.add.text(cardX + cardW - 30, y, `${initialVolume}%`, {
       fontFamily: '"Orbitron", sans-serif', fontSize: '10px', color: '#64748b'
     }).setOrigin(1, 0.5);
-    
+
     let currentVol = initialVolume;
     const slider = this.add.rectangle(volBarX, volBarY, volBarW, volBarH, 0x000000, 0)
+      .setOrigin(0, 0)
       .setInteractive({ useHandCursor: true });
-    
+
     slider.on('pointerdown', (pointer) => {
       currentVol = this.updateVolumeFromPointerX(pointer.x, volBarX, volBarW);
       fillVol.clear();
@@ -596,17 +595,17 @@ export default class SettingsScene extends Phaser.Scene {
       }
     });
   }
-  
+
   createToggle(x, y, label, initialState, onChange) {
     const labelTxt = this.add.text(x, y, label, {
       fontFamily: '"Orbitron", sans-serif', fontSize: '11px', color: '#94a3b8'
     });
-    
+
     let state = initialState;
     const toggleBg = this.add.graphics();
     const toggleW = 40, toggleH = 20;
     const tx = x + 260, ty = y - 10;
-    
+
     const drawToggle = () => {
       toggleBg.clear();
       toggleBg.fillStyle(state ? 0x22c55e : 0x334155, 1);
@@ -615,42 +614,43 @@ export default class SettingsScene extends Phaser.Scene {
       toggleBg.fillCircle(state ? tx + toggleW - 12 : tx + 12, ty + toggleH / 2, 7);
     };
     drawToggle();
-    
+
     const toggle = this.add.rectangle(tx + toggleW / 2, ty + toggleH / 2, toggleW, toggleH, 0x000000, 0)
       .setInteractive({ useHandCursor: true });
-    
+
     toggle.on('pointerdown', async () => {
       state = !state;
       drawToggle();
       await onChange(state);
     });
   }
-  
+
   createTextScaleSlider(cardX, y, cardW, initialScale, onChange) {
     const labelTxt = this.add.text(cardX + 30, y, 'TEXT SCALE', {
       fontFamily: '"Orbitron", sans-serif', fontSize: '11px', color: '#94a3b8'
     });
-    
+
     const scaleBarX = cardX + 180;
     const scaleBarW = cardW - 240;
     const scaleBarH = 12;
     const scaleBarY = y - 6;
-    
+
     const scaleBarBg = this.add.graphics();
     scaleBarBg.fillStyle(0x1e293b, 1);
     scaleBarBg.fillRoundedRect(scaleBarX, scaleBarY, scaleBarW, scaleBarH, 3);
-    
+
     let currentScale = initialScale;
     const fillScale = this.add.graphics();
     const fillW = ((currentScale - 0.5) / 1.5) * scaleBarW;
     fillScale.fillStyle(0xa855f7, 1);
     fillScale.fillRoundedRect(scaleBarX, scaleBarY, Math.max(3, fillW), scaleBarH, 3);
-    
+
     const scaleTxt = this.add.text(cardX + cardW - 30, y, `${Math.round(currentScale * 100)}%`, {
       fontFamily: '"Orbitron", sans-serif', fontSize: '10px', color: '#64748b'
     }).setOrigin(1, 0.5);
-    
+
     const slider = this.add.rectangle(scaleBarX, scaleBarY, scaleBarW, scaleBarH, 0x000000, 0)
+      .setOrigin(0, 0)
       .setInteractive({ useHandCursor: true });
     
     slider.on('pointerdown', (pointer) => {

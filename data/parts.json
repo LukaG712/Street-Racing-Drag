@@ -1,4 +1,4 @@
-﻿{
+{
   "cars": [
     {"id": 1, "name": "Speedster", "weight": 1200, "defaultEngine": 1, "price": 5000},
     {"id": 2, "name": "Roadster", "weight": 1400, "defaultEngine": 1, "price": 7000},

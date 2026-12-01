@@ -33,7 +33,10 @@ function simulate(carId, engineId, upgrades = []) {
   const distance = 402.3; // meters
   let time = 0;
   const dt = 16; // ms per tick (~60Hz)
-  while (car.x < distance && time < 20000) { // safety 20s cap
+  while (car.x < distance && time < 30000) { // safety 30s cap
+    if (physics.rpm >= physics.redline * 0.92 && physics.gearIndex < physics.gearRatios.length - 1) {
+      physics.shiftUp();
+    }
     physics.update(dt);
     time += dt;
   }

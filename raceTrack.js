@@ -7,7 +7,6 @@
 // and post-processing effects (bloom, motion blur, chromatic aberration).
 
 import { getTrack, getSkyColors, getParallaxPositions, drawParallaxLayer, getWeatherEffect } from './tracks.js';
-import { getGlobalSettings } from './save.js';
 
 export class RaceTrack {
   constructor(scene) {
@@ -674,7 +673,7 @@ export class RaceTrack {
     this.lastThrottle = throttle;
     
     if (this.carVisual) {
-      this.carVisual.setY(this.suspensionOffset);
+      this.carVisual.setY(this.roadY + 20 + this.suspensionOffset);
     }
 
     // Render exhaust flames on nitrous, rev limiter cut, or high boost
@@ -755,6 +754,14 @@ export class RaceTrack {
     this.updateMotionBlur(speedRatio);
   }
 
+  setCustomCarColor(color) {
+    if (typeof color === 'string' && color.startsWith('#')) {
+      this.customCarColor = parseInt(color.slice(1), 16);
+    } else if (typeof color === 'number') {
+      this.customCarColor = color;
+    }
+  }
+
   // Trigger screen shake on shift or rev limiter (disabled in reduced motion)
   shakeScreen(intensity = 3, duration = 150) {
     if (!this.reducedMotion) {
@@ -764,9 +771,18 @@ export class RaceTrack {
 
   destroy() {
     if (this.container) {
-      this.container.destroy();
+      this.container.destroy(true);
       this.container = null;
     }
+    if (this.carVisual) {
+      this.carVisual.destroy(true);
+      this.carVisual = null;
+    }
+    if (this.opponentCarVisual) {
+      this.opponentCarVisual.destroy(true);
+      this.opponentCarVisual = null;
+    }
+    this.destroyGhostCar();
     this.particles = [];
     this.parallaxGraphics = [];
     this.particlePool = [];

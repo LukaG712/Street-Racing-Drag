@@ -1,4 +1,4 @@
-﻿// IndexedDB wrapper for Street Racing: Drag
+// IndexedDB wrapper for Street Racing: Drag
 // Provides async open, get, set, delete, and bulk operations
 // No external libraries - uses native IndexedDB API
 
