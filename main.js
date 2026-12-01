@@ -1,22 +1,20 @@
 // === Service Worker Registration (PWA Offline Support) ===
-// Register after game loads to avoid blocking startup
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    setTimeout(() => {
-      navigator.serviceWorker.register('./sw.js').then((registration) => {
-        console.log('Service Worker registered:', registration.scope);
-        registration.addEventListener('updatefound', () => {
-          const newWorker = registration.installing;
-          newWorker.addEventListener('statechange', () => {
-            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-              console.log('New version available! Refresh to update.');
-            }
-          });
+    navigator.serviceWorker.register('./sw.js').then((registration) => {
+      registration.update().catch(() => {});
+      registration.addEventListener('updatefound', () => {
+        const newWorker = registration.installing;
+        if (!newWorker) return;
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            newWorker.postMessage({ type: 'SKIP_WAITING' });
+          }
         });
-      }).catch((err) => {
-        console.warn('Service Worker registration failed:', err);
       });
-    }, 2000);
+    }).catch((err) => {
+      console.warn('Service Worker registration failed:', err);
+    });
   });
 }
 
@@ -89,7 +87,17 @@ window.showError = (message) => {
 };
 
 if (errorRestart) {
-  errorRestart.addEventListener('click', () => {
+  errorRestart.addEventListener('click', async () => {
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+    } catch (_) {}
     window.location.reload();
   });
 }
