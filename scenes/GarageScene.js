@@ -92,7 +92,7 @@ export default class GarageScene extends Phaser.Scene {
 
     // Menu button
     const menuBtn = this.add.text(70, 24, '◀ MENU', {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8',
       backgroundColor: '#0f172a',
@@ -104,7 +104,7 @@ export default class GarageScene extends Phaser.Scene {
 
     // Bank Account Text Badge
     this.moneyText = this.add.text(width - 25, 24, '', {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#facc15'
     }).setOrigin(1, 0.5);
@@ -118,25 +118,25 @@ export default class GarageScene extends Phaser.Scene {
     card.strokeRoundedRect(20, 60, 310, 235, 8);
 
     this.add.text(175, 75, 'ACTIVE VEHICLE SPECS', {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     }).setOrigin(0.5);
 
     this.carsText = this.add.text(35, 96, '', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0', wordWrap: { width: 280 } });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0', wordWrap: { width: 280 } });
     this.engineText = this.add.text(35, 126, '', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#facc15', wordWrap: { width: 280 } });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#facc15', wordWrap: { width: 280 } });
     this.turboText = this.add.text(35, 168, '', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#c084fc', wordWrap: { width: 280 } });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#c084fc', wordWrap: { width: 280 } });
     this.upgradesText = this.add.text(35, 196, '', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#94a3b8', wordWrap: { width: 280 } });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8', wordWrap: { width: 280 } });
     this.healthText = this.add.text(35, 260, '', { 
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#22c55e' });
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#22c55e' });
     this.repText = this.add.text(35, 285, '', { 
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#facc15' });
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15' });
     this.classText = this.add.text(35, 310, '', { 
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#a855f7' });
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#a855f7' });
   }
   createCarShop() {
     const { width } = this.cameras.main;
@@ -151,7 +151,7 @@ export default class GarageScene extends Phaser.Scene {
     bg.strokeRoundedRect(shopX - 10, shopY, 320, panelH, 8);
 
     this.add.text(shopX + 150, shopY + 15, 'CAR SHOWROOM', {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     }).setOrigin(0.5);
@@ -161,7 +161,7 @@ export default class GarageScene extends Phaser.Scene {
       const y = shopY + 34 + index * 20;
       const btn = this.add.text(shopX + 6, y, '', {
         fontSize: '12px',
-        fontFamily: '"Orbitron", sans-serif',
+        fontFamily: '"Chakra Petch", sans-serif',
         color: '#22c55e'
       }).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.buyCar(car));
       this.carShopItems.set(car.id, { car, x: shopX + 6, y, button: btn });
@@ -179,12 +179,12 @@ export default class GarageScene extends Phaser.Scene {
 
       if (owned && !item.tuneButton) {
         item.tuneButton = this.add.text(item.x + 195, item.y, 'Tune', {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
           color: '#facc15'
         }).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.startTuningScene(item.car.id));
 
         item.sellButton = this.add.text(item.x + 245, item.y, 'Sell', {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
           color: '#ef4444'
         }).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.sellCar(item.car));
       } else if (!owned && item.tuneButton) {
@@ -267,7 +267,7 @@ export default class GarageScene extends Phaser.Scene {
     modal.add(panel);
 
     modal.add(this.add.text(cx, cy - panelH / 2 + 22, 'PIXEL CHASSIS & BODY SHOP', {
-      fontSize: '18px', fontFamily: '"Russo One", sans-serif', color: '#38bdf8'
+      fontSize: '18px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#38bdf8'
     }).setOrigin(0.5));
 
     // Tabs: Chassis | Bodies | Wheels | Aero & Neon
@@ -280,7 +280,7 @@ export default class GarageScene extends Phaser.Scene {
     ];
     tabs.forEach((tb) => {
       const tBtn = this.add.text(tb.x, tabY, tb.label, {
-        fontSize: '10px', fontFamily: '"Russo One", sans-serif',
+        fontSize: '10px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
         color: activeTab === tb.id ? '#0a0f1d' : '#94a3b8',
         backgroundColor: activeTab === tb.id ? tb.color : '#1e293b',
         padding: { x: 9, y: 6 }
@@ -302,20 +302,20 @@ export default class GarageScene extends Phaser.Scene {
         const installed = installedId === ch.id;
 
         modal.add(this.add.text(cx - panelW / 2 + 24, ry - 8, ch.name, {
-          fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: ch.accentColor
+          fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: ch.accentColor
         }).setOrigin(0, 0.5));
 
         const statStr = ch.weightDelta === 0
           ? ch.description
           : `${ch.weightDelta} kg  |  +${Math.round(ch.tractionDelta * 100)}% Launch Grip  —  ${ch.description}`;
         modal.add(this.add.text(cx - panelW / 2 + 24, ry + 10, statStr.slice(0, 62), {
-          fontSize: '9px', fontFamily: '"Orbitron", sans-serif', color: '#94a3b8'
+          fontSize: '9px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8'
         }).setOrigin(0, 0.5));
 
         const actionLabel = installed ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY $${ch.price.toLocaleString()}`;
         const actionBg = installed ? '#1e293b' : owned ? '#0284c7' : '#047857';
         const btn = this.add.text(cx + panelW / 2 - 22, ry, actionLabel, {
-          fontSize: '11px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+          fontSize: '11px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
           backgroundColor: actionBg, padding: { x: 10, y: 5 }
         }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
 
@@ -365,7 +365,7 @@ export default class GarageScene extends Phaser.Scene {
         }
 
         modal.add(this.add.text(bx + 18, by, style.name, {
-          fontSize: '11px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+          fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
           color: selected ? '#facc15' : '#e2e8f0'
         }).setOrigin(0, 0.5));
 
@@ -397,14 +397,14 @@ export default class GarageScene extends Phaser.Scene {
         modal.add(this.add.circle(cx - panelW / 2 + 132, ry, 8, swatchHex).setStrokeStyle(2, 0xffffff));
 
         modal.add(this.add.text(cx - panelW / 2 + 150, ry, wheel.name, {
-          fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+          fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
           color: equipped ? '#22c55e' : '#e2e8f0'
         }).setOrigin(0, 0.5));
 
         const actionLabel = equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY $${wheel.price.toLocaleString()}`;
         const actionBg = equipped ? '#1e293b' : owned ? '#0284c7' : '#047857';
         const btn = this.add.text(cx + panelW / 2 - 22, ry, actionLabel, {
-          fontSize: '11px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+          fontSize: '11px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
           backgroundColor: actionBg, padding: { x: 10, y: 5 }
         }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
 
@@ -434,7 +434,7 @@ export default class GarageScene extends Phaser.Scene {
       const paint = save.getCarPaint(carId) || 0x38bdf8;
 
       modal.add(this.add.text(cx - panelW / 2 + 24, cy - 134, 'REAR SPOILERS & WINGS', {
-        fontSize: '10px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#facc15'
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15'
       }).setOrigin(0, 0.5));
 
       SPOILER_STYLES.forEach((sp, idx) => {
@@ -447,14 +447,14 @@ export default class GarageScene extends Phaser.Scene {
           modal.add(this.add.image(cx - panelW / 2 + 64, ry, texKey).setScale(0.75));
         }
         modal.add(this.add.text(cx - panelW / 2 + 124, ry, sp.name, {
-          fontSize: '11px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+          fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
           color: equipped ? '#22c55e' : sp.accentColor
         }).setOrigin(0, 0.5));
 
         const label = equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY $${sp.price.toLocaleString()}`;
         const bg = equipped ? '#1e293b' : owned ? '#0284c7' : '#047857';
         const btn = this.add.text(cx + panelW / 2 - 22, ry, label, {
-          fontSize: '10px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+          fontSize: '10px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
           backgroundColor: bg, padding: { x: 9, y: 4 }
         }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
 
@@ -483,7 +483,7 @@ export default class GarageScene extends Phaser.Scene {
       const curGlowId = save.getCarUnderglow(carId);
       const ownedGlows = save.getOwnedUnderglowIds();
       modal.add(this.add.text(cx - panelW / 2 + 24, glowY - 22, 'NEON UNDERGLOW KITS', {
-        fontSize: '10px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#ec4899'
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ec4899'
       }).setOrigin(0, 0.5));
 
       const spacing = Math.floor((panelW - 48) / UNDERGLOW_COLORS.length);
@@ -500,7 +500,7 @@ export default class GarageScene extends Phaser.Scene {
 
         modal.add(this.add.rectangle(gx, glowY - 2, spacing - 22, 6, fillHex));
         modal.add(this.add.text(gx, glowY + 14, equipped ? 'ON' : owned ? gl.id.toUpperCase() : `$${gl.price}`, {
-          fontSize: '9px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+          fontSize: '9px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
           color: equipped ? '#facc15' : '#e2e8f0'
         }).setOrigin(0.5));
 
@@ -525,7 +525,7 @@ export default class GarageScene extends Phaser.Scene {
     }
 
     const closeBtn = this.add.text(cx, cy + panelH / 2 - 22, 'CLOSE', {
-      fontSize: '12px', fontFamily: '"Russo One", sans-serif', color: '#94a3b8',
+      fontSize: '12px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#94a3b8',
       backgroundColor: '#1e293b', padding: { x: 18, y: 6 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     closeBtn.on('pointerdown', () => {
@@ -538,7 +538,7 @@ export default class GarageScene extends Phaser.Scene {
   createDockButton(x, y, text, textColor, bgColor, onClick) {
     const btn = this.add.text(x, y, text, {
       fontSize: '12px',
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: textColor,
       backgroundColor: bgColor,
@@ -554,7 +554,7 @@ export default class GarageScene extends Phaser.Scene {
     if (this.notifText) this.notifText.destroy();
     const { width } = this.cameras.main;
     this.notifText = this.add.text(width / 2, 88, text, {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: color,
       backgroundColor: '#030712',
@@ -683,7 +683,7 @@ export default class GarageScene extends Phaser.Scene {
     bg.lineStyle(1, 0x1e293b, 1);
     bg.strokeRoundedRect(shopX, shopY, shopW, shopH, 8);
     this.add.text(shopX + shopW / 2, shopY + 14, 'UPGRADE SHOP', {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     }).setOrigin(0.5);
@@ -691,7 +691,7 @@ export default class GarageScene extends Phaser.Scene {
     const current = getCurrentCarId();
     if (!current) {
       this.add.text(shopX + 15, shopY + 34, 'No car selected', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#94a3b8' });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8' });
       return;
     }
 
@@ -732,7 +732,7 @@ export default class GarageScene extends Phaser.Scene {
       const label = slotLabels[slot] || slot;
       const btnText = `${label}: ${nextUpgrade.name} - $${cost}`;
       const btn = this.add.text(shopX + 10, btnY, btnText, {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
         color: canAfford ? '#22c55e' : '#ef4444',
         backgroundColor: '#0f172a',
         padding: { x: 4, y: 2 }
@@ -823,7 +823,7 @@ export default class GarageScene extends Phaser.Scene {
     modal.add(panel);
 
     modal.add(this.add.text(cx, cy - panelH / 2 + 24, 'PIXEL ENGINE SWAP & SHOP', {
-      fontSize: '18px', fontFamily: '"Russo One", sans-serif', color: '#facc15'
+      fontSize: '18px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15'
     }).setOrigin(0.5));
 
     const ownedEngines = save.getOwnedEngineIds();
@@ -854,17 +854,17 @@ export default class GarageScene extends Phaser.Scene {
       }
 
       modal.add(this.add.text(cx - panelW / 2 + 80, ry - 10, eng.name, {
-        fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#ffffff'
+        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ffffff'
       }).setOrigin(0, 0.5));
 
       modal.add(this.add.text(cx - panelW / 2 + 80, ry + 10, `${eng.power} HP  |  ${eng.torque} Nm  |  ${eng.redline} RPM`, {
-        fontSize: '10px', fontFamily: '"Orbitron", sans-serif', color: '#94a3b8'
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8'
       }).setOrigin(0, 0.5));
 
       const actionLabel = installed ? 'EQUIPPED' : owned ? 'EQUIP ($200)' : `BUY $${eng.price.toLocaleString()}`;
       const actionBg = installed ? '#1e293b' : owned ? '#0284c7' : '#047857';
       const btn = this.add.text(cx + panelW / 2 - 20, ry, actionLabel, {
-        fontSize: '11px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+        fontSize: '11px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
         backgroundColor: actionBg, padding: { x: 10, y: 6 }
       }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
 
@@ -891,7 +891,7 @@ export default class GarageScene extends Phaser.Scene {
     // Pagination + Close
     if (safePage > 0) {
       const prevBtn = this.add.text(cx - 120, cy + panelH / 2 - 26, '< PREV', {
-        fontSize: '12px', fontFamily: '"Orbitron", sans-serif', color: '#38bdf8',
+        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', color: '#38bdf8',
         backgroundColor: '#1e293b', padding: { x: 10, y: 5 }
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       prevBtn.on('pointerdown', () => this.showEngineShopModal(carId, safePage - 1));
@@ -899,7 +899,7 @@ export default class GarageScene extends Phaser.Scene {
     }
 
     const closeBtn = this.add.text(cx, cy + panelH / 2 - 26, `CLOSE (${safePage + 1}/${totalPages})`, {
-      fontSize: '12px', fontFamily: '"Russo One", sans-serif', color: '#94a3b8',
+      fontSize: '12px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#94a3b8',
       backgroundColor: '#1e293b', padding: { x: 14, y: 5 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     closeBtn.on('pointerdown', () => {
@@ -910,7 +910,7 @@ export default class GarageScene extends Phaser.Scene {
 
     if (safePage < totalPages - 1) {
       const nextBtn = this.add.text(cx + 120, cy + panelH / 2 - 26, 'NEXT >', {
-        fontSize: '12px', fontFamily: '"Orbitron", sans-serif', color: '#38bdf8',
+        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', color: '#38bdf8',
         backgroundColor: '#1e293b', padding: { x: 10, y: 5 }
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       nextBtn.on('pointerdown', () => this.showEngineShopModal(carId, safePage + 1));
@@ -953,7 +953,7 @@ export default class GarageScene extends Phaser.Scene {
     modal.add(panel);
 
     modal.add(this.add.text(cx, cy - panelH / 2 + 24, 'PIXEL TURBO SHOP & INSTALL', {
-      fontSize: '18px', fontFamily: '"Russo One", sans-serif', color: '#c084fc'
+      fontSize: '18px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#c084fc'
     }).setOrigin(0.5));
 
     const ownedTurbos = save.getOwnedTurboIds();
@@ -973,13 +973,13 @@ export default class GarageScene extends Phaser.Scene {
 
       const label = `${turbo.name} (x${turbo.powerMultiplier} boost, ${turbo.lag}s lag)`;
       modal.add(this.add.text(cx - panelW / 2 + 70, ry, label, {
-        fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0'
+        fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0'
       }).setOrigin(0, 0.5));
 
       const actionLabel = installed ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY $${turbo.price.toLocaleString()}`;
       const actionBg = installed ? '#1e293b' : owned ? '#0284c7' : '#047857';
       const btn = this.add.text(cx + panelW / 2 - 20, ry, actionLabel, {
-        fontSize: '11px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+        fontSize: '11px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
         backgroundColor: actionBg, padding: { x: 10, y: 5 }
       }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
 
@@ -1004,7 +1004,7 @@ export default class GarageScene extends Phaser.Scene {
     });
 
     const closeBtn = this.add.text(cx, cy + panelH / 2 - 24, 'CLOSE', {
-      fontSize: '13px', fontFamily: '"Russo One", sans-serif', color: '#94a3b8',
+      fontSize: '13px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#94a3b8',
       backgroundColor: '#1e293b', padding: { x: 18, y: 6 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     closeBtn.on('pointerdown', () => {
@@ -1143,12 +1143,12 @@ export default class GarageScene extends Phaser.Scene {
     bg.lineStyle(1, 0x1e293b, 1);
     bg.strokeRoundedRect(x, y, w, h, 8);
     this.add.text(x + w / 2, y + 12, 'PAINT & LIVERY', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
     const current = getCurrentCarId();
     if (!current) {
       this.add.text(x + 15, y + 34, 'No car selected', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#94a3b8' });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8' });
       return;
     }
     const paints = [
@@ -1163,7 +1163,7 @@ export default class GarageScene extends Phaser.Scene {
     const liveries = ['stock', 'racing', 'sponsor', 'matte', 'chrome'];
     let yy = y + 34;
     this.add.text(x + 15, yy, 'Paint Color:', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0' });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0' });
     paints.forEach((p, i) => {
       const btn = this.add.rectangle(x + 15 + i * 32, yy + 16, 24, 14, p.color).setInteractive({ useHandCursor: true });
       btn.on('pointerdown', () => {
@@ -1178,10 +1178,10 @@ export default class GarageScene extends Phaser.Scene {
     });
     yy += 40;
     this.add.text(x + 15, yy, 'Livery:', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0' });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0' });
     liveries.forEach((l, i) => {
       const btn = this.add.text(x + 15 + i * 42, yy + 16, l, {
-      fontFamily: '"Orbitron", sans-serif', color: '#94a3b8', backgroundColor: '#0f172a', padding: { x: 3, y: 1 }
+      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8', backgroundColor: '#0f172a', padding: { x: 3, y: 1 }
       }).setInteractive({ useHandCursor: true });
       btn.on('pointerdown', () => {
         save.setCarLivery(current, l);
@@ -1203,15 +1203,15 @@ export default class GarageScene extends Phaser.Scene {
     bg.lineStyle(1, 0x1e293b, 1);
     bg.strokeRoundedRect(x, y, w, h, 8);
     this.add.text(x + w / 2, y + 12, 'USED PARTS MARKET', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#f59e0b'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#f59e0b'
     }).setOrigin(0.5);
     this.add.text(x + 15, y + 34, 'Cheaper, worn parts (wear applied)', {
-      fontFamily: '"Orbitron", sans-serif', color: '#94a3b8'
+      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8'
     });
     const current = getCurrentCarId();
     if (!current) {
       this.add.text(x + 15, y + 50, 'No car selected', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#94a3b8' });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8' });
       return;
     }
     const slots = ['intake', 'exhaust', 'ECU', 'tires', 'weight', 'finalDrive', 'nitrous'];
@@ -1224,7 +1224,7 @@ export default class GarageScene extends Phaser.Scene {
       const usedPrice = Math.floor(up.price * 0.6);
       const usedWear = 40 + Math.floor(Math.random() * 40);
       const btn = this.add.text(x + 15, yy, `${slot}: ${up.name} - $${usedPrice} (${usedWear}% wear)`, {
-      fontFamily: '"Orbitron", sans-serif', color: '#f59e0b', backgroundColor: '#0f172a', padding: { x: 3, y: 1 }
+      fontFamily: '"Chakra Petch", sans-serif', color: '#f59e0b', backgroundColor: '#0f172a', padding: { x: 3, y: 1 }
       }).setInteractive({ useHandCursor: true });
       btn.on('pointerdown', () => {
         const money = save.getMoney();
@@ -1264,12 +1264,12 @@ export default class GarageScene extends Phaser.Scene {
     bg.lineStyle(1, 0x1e293b, 1);
     bg.strokeRoundedRect(x, y, w, h, 8);
     this.add.text(x + w / 2, y + 12, 'AUCTION HOUSE (AI)', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#a855f7'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#a855f7'
     }).setOrigin(0.5);
     const listings = save.getAuctionListings();
     if (listings.length === 0) {
       this.add.text(x + 15, y + 34, 'No listings available', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#94a3b8' });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8' });
       this.seedAuctionListings();
       return;
     }
@@ -1281,7 +1281,7 @@ export default class GarageScene extends Phaser.Scene {
       const btnText = `Buy ${car.name} - ₿${listing.price} (Rep ${listing.requiredRep || 0})`;
       const canAfford = save.getMoney() >= listing.price && save.getReputation() >= (listing.requiredRep || 0);
       const btn = this.add.text(x + 15, yy, btnText, {
-      fontFamily: '"Orbitron", sans-serif', color: canAfford ? '#22c55e' : '#ef4444',
+      fontFamily: '"Chakra Petch", sans-serif', color: canAfford ? '#22c55e' : '#ef4444',
         backgroundColor: '#0f172a', padding: { x: 3, y: 1 }
       }).setInteractive({ useHandCursor: true });
       if (canAfford) {
@@ -1339,13 +1339,13 @@ export default class GarageScene extends Phaser.Scene {
     bg.lineStyle(1, 0x1e293b, 1);
     bg.strokeRoundedRect(x, y, w, h, 8);
     this.add.text(x + w / 2, y + 12, 'COMPARE CARS', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#facc15'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15'
     }).setOrigin(0.5);
 
     const ownedCars = save.getOwnedCarIds();
     if (ownedCars.length < 2) {
       this.add.text(x + 15, y + 34, 'Own 2+ cars to compare', { 
-        fontFamily: '"Orbitron", sans-serif', color: '#94a3b8' });
+        fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8' });
       return;
     }
 
@@ -1354,20 +1354,20 @@ export default class GarageScene extends Phaser.Scene {
     this.compareCar2 = ownedCars[1];
 
     const sel1 = this.add.text(x + 15, y + 30, `Car 1: ${this.parts.cars.find(c => c.id === this.compareCar1)?.name || ''}`, {
-      fontFamily: '"Orbitron", sans-serif', color: '#38bdf8',
+      fontFamily: '"Chakra Petch", sans-serif', color: '#38bdf8',
       backgroundColor: '#0f172a', padding: { x: 6, y: 3 }
     }).setInteractive({ useHandCursor: true });
     sel1.on('pointerdown', () => this.cycleCompareCar(1));
 
     const sel2 = this.add.text(x + 15, y + 52, `Car 2: ${this.parts.cars.find(c => c.id === this.compareCar2)?.name || ''}`, {
-      fontFamily: '"Orbitron", sans-serif', color: '#38bdf8',
+      fontFamily: '"Chakra Petch", sans-serif', color: '#38bdf8',
       backgroundColor: '#0f172a', padding: { x: 6, y: 3 }
     }).setInteractive({ useHandCursor: true });
     sel2.on('pointerdown', () => this.cycleCompareCar(2));
 
     // Compare button
     const cmpBtn = this.add.text(x + w / 2, y + 78, 'COMPARE', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#22c55e',
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#22c55e',
       backgroundColor: '#0f172a', padding: { x: 12, y: 6 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     cmpBtn.on('pointerdown', () => {
@@ -1377,7 +1377,7 @@ export default class GarageScene extends Phaser.Scene {
 
     // Stats display area
     this.compareStatsText = this.add.text(x + 15, y + 100, '', {
-      fontSize: '10px', fontFamily: '"Orbitron", sans-serif', color: '#94a3b8',
+      fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8',
       wordWrap: { width: w - 30 }
     });
   }
@@ -1445,7 +1445,7 @@ export default class GarageScene extends Phaser.Scene {
     modal.add(panel);
 
     modal.add(this.add.text(cx, cy - 158, 'CAR COMPARISON', {
-      fontSize: '18px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold',
+      fontSize: '18px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold',
       color: '#facc15'
     }).setOrigin(0.5));
 
@@ -1455,13 +1455,13 @@ export default class GarageScene extends Phaser.Scene {
     let rowY = cy - 125;
 
     modal.add(this.add.text(col1, rowY, car1.name, {
-      fontSize: '14px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontSize: '14px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0, 0.5));
     modal.add(this.add.text(col2, rowY, car2.name, {
-      fontSize: '14px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontSize: '14px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0, 0.5));
     modal.add(this.add.text(col3, rowY, 'STAT', {
-      fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#94a3b8'
+      fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#94a3b8'
     }).setOrigin(0, 0.5));
     rowY += 26;
 
@@ -1483,15 +1483,15 @@ export default class GarageScene extends Phaser.Scene {
       const better2 = isNum && (s.higherBetter ? s.v2 > s.v1 : s.v2 < s.v1);
 
       modal.add(this.add.text(col1, rowY, c1, {
-        fontSize: '12px', fontFamily: '"Orbitron", sans-serif',
+        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif',
         color: better1 ? '#22c55e' : better2 ? '#ef4444' : '#e2e8f0'
       }));
       modal.add(this.add.text(col2, rowY, c2, {
-        fontSize: '12px', fontFamily: '"Orbitron", sans-serif',
+        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif',
         color: better2 ? '#22c55e' : better1 ? '#ef4444' : '#e2e8f0'
       }));
       modal.add(this.add.text(col3, rowY, s.label, {
-        fontSize: '12px', fontFamily: '"Orbitron", sans-serif', color: '#64748b'
+        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', color: '#64748b'
       }));
       rowY += 24;
     });
@@ -1502,13 +1502,13 @@ export default class GarageScene extends Phaser.Scene {
     const e1 = this.parts.engines.find(e => e.id === eng1);
     const e2 = this.parts.engines.find(e => e.id === eng2);
     modal.add(this.add.text(col1, rowY, e1 ? e1.name.slice(0, 18) : 'N/A', {
-      fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#facc15'
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#facc15'
     }));
     modal.add(this.add.text(col2, rowY, e2 ? e2.name.slice(0, 18) : 'N/A', {
-      fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#facc15'
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#facc15'
     }));
     modal.add(this.add.text(col3, rowY, 'Engine', {
-      fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#64748b'
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#64748b'
     }));
     rowY += 22;
 
@@ -1517,17 +1517,17 @@ export default class GarageScene extends Phaser.Scene {
     const t1 = this.parts.turbos.find(t => t.id === turb1);
     const t2 = this.parts.turbos.find(t => t.id === turb2);
     modal.add(this.add.text(col1, rowY, t1 ? t1.name : 'None', {
-      fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#c084fc'
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#c084fc'
     }));
     modal.add(this.add.text(col2, rowY, t2 ? t2.name : 'None', {
-      fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#c084fc'
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#c084fc'
     }));
     modal.add(this.add.text(col3, rowY, 'Turbo', {
-      fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#64748b'
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#64748b'
     }));
 
     modal.add(this.add.text(cx, cy + 150, 'CLICK ANYWHERE TO CLOSE', {
-      fontSize: '11px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#94a3b8'
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#94a3b8'
     }).setOrigin(0.5));
   }
 
@@ -1544,18 +1544,18 @@ export default class GarageScene extends Phaser.Scene {
     bg.lineStyle(1, 0x1e293b, 1);
     bg.strokeRoundedRect(x, y, w, h, 8);
     this.add.text(x + w / 2, y + 12, 'ENGINE BUILD PRESETS', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#a855f7'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#a855f7'
     }).setOrigin(0.5);
 
     const presets = save.getBuildPresets();
     if (presets.length === 0) {
       this.add.text(x + 15, y + 34, 'No saved presets', { 
-        fontFamily: '"Orbitron", sans-serif', color: '#94a3b8' });
+        fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8' });
     } else {
       let yy = y + 30;
       presets.slice(0, 3).forEach((preset, idx) => {
         const btn = this.add.text(x + 15, yy, `📋 ${preset.name}`, {
-          fontFamily: '"Orbitron", sans-serif', color: '#a855f7',
+          fontFamily: '"Chakra Petch", sans-serif', color: '#a855f7',
           backgroundColor: '#0f172a', padding: { x: 6, y: 3 }
         }).setInteractive({ useHandCursor: true });
         btn.on('pointerdown', () => {
@@ -1568,7 +1568,7 @@ export default class GarageScene extends Phaser.Scene {
 
     // Save preset button
     const saveBtn = this.add.text(x + 15, y + 80, '💾 SAVE CURRENT BUILD', {
-      fontFamily: '"Orbitron", sans-serif', color: '#22c55e',
+      fontFamily: '"Chakra Petch", sans-serif', color: '#22c55e',
       backgroundColor: '#0f172a', padding: { x: 6, y: 3 }
     }).setInteractive({ useHandCursor: true });
     saveBtn.on('pointerdown', () => {
@@ -1578,7 +1578,7 @@ export default class GarageScene extends Phaser.Scene {
 
     // Share preset button
     const shareBtn = this.add.text(x + 15, y + 100, '🔗 SHARE PRESET', {
-      fontFamily: '"Orbitron", sans-serif', color: '#38bdf8',
+      fontFamily: '"Chakra Petch", sans-serif', color: '#38bdf8',
       backgroundColor: '#0f172a', padding: { x: 6, y: 3 }
     }).setInteractive({ useHandCursor: true });
     shareBtn.on('pointerdown', () => {
@@ -1693,14 +1693,14 @@ export default class GarageScene extends Phaser.Scene {
     bg.lineStyle(1, 0x1e293b, 1);
     bg.strokeRoundedRect(x, y, w, h, 8);
     this.add.text(x + w / 2, y + 12, 'QUICK GARAGE SWITCH', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
     const ownedCars = save.getOwnedCarIds();
     const current = getCurrentCarId();
     const tradeables = ownedCars.filter(id => id !== current && ownedCars.length > 1);
     if (tradeables.length === 0) {
       this.add.text(x + 15, y + 34, 'Buy more cars to switch here', {
-        fontFamily: '"Orbitron", sans-serif', fontSize: '11px', color: '#94a3b8'
+        fontFamily: '"Chakra Petch", sans-serif', fontSize: '11px', color: '#94a3b8'
       });
       return;
     }
@@ -1710,7 +1710,7 @@ export default class GarageScene extends Phaser.Scene {
       const car = this.parts.cars.find(c => c.id === id);
       if (!car) return;
       const btn = this.add.text(x + 15, yy, 'Switch to ' + car.name, {
-        fontFamily: '"Orbitron", sans-serif', fontSize: '11px', color: '#38bdf8', backgroundColor: '#0f172a', padding: { x: 4, y: 2 }
+        fontFamily: '"Chakra Petch", sans-serif', fontSize: '11px', color: '#38bdf8', backgroundColor: '#0f172a', padding: { x: 4, y: 2 }
       }).setInteractive({ useHandCursor: true });
       btn.on('pointerdown', () => {
         setCurrentCarId(id);

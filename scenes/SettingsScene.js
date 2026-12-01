@@ -25,7 +25,7 @@ export default class SettingsScene extends Phaser.Scene {
     bg.lineBetween(0, 48, width, 48);
 
     const backBtn = this.add.text(70, 24, '◀ MENU', {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8',
       backgroundColor: '#0f172a',
@@ -34,7 +34,7 @@ export default class SettingsScene extends Phaser.Scene {
     backBtn.on('pointerdown', () => this.scene.start('MenuScene'));
 
     this.add.text(cx, 24, 'SETTINGS & CONTROLS', {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#facc15'
     }).setOrigin(0.5);
@@ -52,7 +52,7 @@ export default class SettingsScene extends Phaser.Scene {
     cardBg.strokeRoundedRect(cardX, cardY, cardW, cardH, 8);
 
     this.add.text(cx, cardY + 22, 'RACING CONTROLS', {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     }).setOrigin(0.5);
@@ -69,12 +69,12 @@ export default class SettingsScene extends Phaser.Scene {
     controls.forEach((c, idx) => {
       const cy = cardY + 60 + idx * 36;
       this.add.text(cardX + 30, cy, c.key, {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
         fontStyle: 'bold',
         color: '#facc15'
       });
       this.add.text(cardX + 160, cy, c.desc, {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
         color: '#cbd5e1'
       });
     });
@@ -88,7 +88,7 @@ export default class SettingsScene extends Phaser.Scene {
     volCardBg.strokeRoundedRect(cardX, volCardY, cardW, 80, 8);
 
     this.add.text(cx, volCardY + 22, 'MASTER VOLUME', {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     }).setOrigin(0.5);
@@ -110,7 +110,7 @@ export default class SettingsScene extends Phaser.Scene {
 
     // Volume text
     this.volText = this.add.text(cx, volCardY + 68, `${this.currentVolume}%`, {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       color: '#94a3b8'
     }).setOrigin(0.5);
 
@@ -158,7 +158,7 @@ export default class SettingsScene extends Phaser.Scene {
     diffCardBg.strokeRoundedRect(cardX, diffCardY, cardW, 80, 8);
     
     this.add.text(cx, diffCardY + 22, 'DIFFICULTY', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
     
     const difficulties = [
@@ -182,7 +182,7 @@ export default class SettingsScene extends Phaser.Scene {
       diffBg.strokeRoundedRect(dx, dy, 100, 24, 4);
       
       const diffText = this.add.text(dx + 50, dy + 12, diff.label, {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: isSelected ? '#ffffff' : '#94a3b8'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: isSelected ? '#ffffff' : '#94a3b8'
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       
       diffText.on('pointerdown', async () => {
@@ -200,7 +200,7 @@ export default class SettingsScene extends Phaser.Scene {
     weatherCardBg.strokeRoundedRect(cardX, weatherCardY, cardW, 80, 8);
     
     this.add.text(cx, weatherCardY + 22, 'WEATHER', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
     
     const weathers = [
@@ -224,7 +224,7 @@ export default class SettingsScene extends Phaser.Scene {
       weatherBg.strokeRoundedRect(wx, wy, 100, 24, 4);
       
       const weatherText = this.add.text(wx + 50, wy + 12, weather.label, {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: isSelected ? '#ffffff' : '#94a3b8'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: isSelected ? '#ffffff' : '#94a3b8'
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       
       weatherText.on('pointerdown', async () => {
@@ -245,7 +245,7 @@ export default class SettingsScene extends Phaser.Scene {
     langCardBg.strokeRoundedRect(cardX, langCardY, cardW, 80, 8);
 
     this.add.text(cx, langCardY + 22, 'LANGUAGE', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
 
     const languages = getAvailableLanguages();
@@ -263,7 +263,7 @@ export default class SettingsScene extends Phaser.Scene {
       langBg.strokeRoundedRect(lx, ly, 100, 24, 4);
 
       const langText = this.add.text(lx + 50, ly + 12, getLanguageName(lang), {
-        fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: isSelected ? '#ffffff' : '#94a3b8'
+        fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: isSelected ? '#ffffff' : '#94a3b8'
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
       langText.on('pointerdown', async () => {
@@ -282,12 +282,12 @@ export default class SettingsScene extends Phaser.Scene {
     saveCardBg.strokeRoundedRect(cardX, saveCardY, cardW, 100, 8);
 
     this.add.text(cx, saveCardY + 22, 'SAVE DATA', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
 
     // Export button
     const exportBtn = this.add.text(cx - 60, saveCardY + 55, '📤 EXPORT SAVE', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#ffffff',
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ffffff',
       backgroundColor: '#047857', padding: { x: 16, y: 8 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
@@ -308,7 +308,7 @@ export default class SettingsScene extends Phaser.Scene {
 
     // Import button
     const importBtn = this.add.text(cx + 60, saveCardY + 55, '📥 IMPORT SAVE', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#ffffff',
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ffffff',
       backgroundColor: '#0284c7', padding: { x: 16, y: 8 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
@@ -337,7 +337,7 @@ export default class SettingsScene extends Phaser.Scene {
 
     // Save slots button
     const slotsBtn = this.add.text(cx, saveCardY + 82, '💾 CHANGE SAVE SLOT', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#94a3b8',
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#94a3b8',
       padding: { x: 16, y: 4 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
@@ -356,7 +356,7 @@ export default class SettingsScene extends Phaser.Scene {
     mixerCardBg.strokeRoundedRect(cardX, mixerCardY, cardW, 120, 8);
     
     this.add.text(cx, mixerCardY + 22, 'AUDIO MIXER', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
     
     // SFX Volume slider
@@ -380,7 +380,7 @@ export default class SettingsScene extends Phaser.Scene {
     accCardBg.strokeRoundedRect(cardX, accCardY, cardW, 140, 8);
     
     this.add.text(cx, accCardY + 22, 'ACCESSIBILITY', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
     
     // Colorblind mode toggle
@@ -410,7 +410,7 @@ export default class SettingsScene extends Phaser.Scene {
     trackCardBg.strokeRoundedRect(cardX, trackCardY, cardW, 100, 8);
     
     this.add.text(cx, trackCardY + 22, 'TRACK ENVIRONMENT', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
     
     const tracks = [
@@ -434,7 +434,7 @@ export default class SettingsScene extends Phaser.Scene {
       trackBg.strokeRoundedRect(tx, ty, 100, 24, 4);
       
       const trackText = this.add.text(tx + 50, ty + 12, track.label, {
-        fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: isSelected ? '#ffffff' : '#94a3b8'
+        fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: isSelected ? '#ffffff' : '#94a3b8'
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       
       trackText.on('pointerdown', async () => {
@@ -452,7 +452,7 @@ export default class SettingsScene extends Phaser.Scene {
     timeCardBg.strokeRoundedRect(cardX, timeCardY, cardW, 80, 8);
     
     this.add.text(cx, timeCardY + 22, 'TIME OF DAY', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
     
     const timesOfDay = [
@@ -476,7 +476,7 @@ export default class SettingsScene extends Phaser.Scene {
       timeBg.strokeRoundedRect(tx, ty, 100, 24, 4);
       
       const timeText = this.add.text(tx + 50, ty + 12, time.label, {
-        fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: isSelected ? '#ffffff' : '#94a3b8'
+        fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: isSelected ? '#ffffff' : '#94a3b8'
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       
       timeText.on('pointerdown', async () => {
@@ -494,7 +494,7 @@ export default class SettingsScene extends Phaser.Scene {
     gfxCardBg.strokeRoundedRect(cardX, gfxCardY, cardW, 110, 8);
     
     this.add.text(cx, gfxCardY + 22, 'GRAPHICS EFFECTS', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
     
     // Bloom toggle
@@ -524,7 +524,7 @@ export default class SettingsScene extends Phaser.Scene {
     perfCardBg.strokeRoundedRect(cardX, perfCardY, cardW, 100, 8);
 
     this.add.text(cx, perfCardY + 15, 'PERFORMANCE', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
 
     // FPS counter toggle
@@ -534,7 +534,7 @@ export default class SettingsScene extends Phaser.Scene {
     });
 
     this.add.text(cardX + 30, perfCardY + 75, 'Shows real-time FPS during races', {
-      fontFamily: '"Orbitron", sans-serif', fontSize: '10px', color: '#475569'
+      fontFamily: '"Chakra Petch", sans-serif', fontSize: '10px', color: '#475569'
     });
 
     // Enable vertical scrolling so all settings cards are reachable on any screen height
@@ -550,7 +550,7 @@ export default class SettingsScene extends Phaser.Scene {
 
   createVolumeSlider(cardX, y, cardW, label, initialVolume, onChange) {
     const labelTxt = this.add.text(cardX + 30, y, label, {
-      fontFamily: '"Orbitron", sans-serif', fontSize: '11px', color: '#94a3b8'
+      fontFamily: '"Chakra Petch", sans-serif', fontSize: '11px', color: '#94a3b8'
     });
 
     const volBarX = cardX + 180;
@@ -568,7 +568,7 @@ export default class SettingsScene extends Phaser.Scene {
     fillVol.fillRoundedRect(volBarX, volBarY, Math.max(3, fillW), volBarH, 3);
 
     const volTxt = this.add.text(cardX + cardW - 30, y, `${initialVolume}%`, {
-      fontFamily: '"Orbitron", sans-serif', fontSize: '10px', color: '#64748b'
+      fontFamily: '"Chakra Petch", sans-serif', fontSize: '10px', color: '#64748b'
     }).setOrigin(1, 0.5);
 
     let currentVol = initialVolume;
@@ -598,7 +598,7 @@ export default class SettingsScene extends Phaser.Scene {
 
   createToggle(x, y, label, initialState, onChange) {
     const labelTxt = this.add.text(x, y, label, {
-      fontFamily: '"Orbitron", sans-serif', fontSize: '11px', color: '#94a3b8'
+      fontFamily: '"Chakra Petch", sans-serif', fontSize: '11px', color: '#94a3b8'
     });
 
     let state = initialState;
@@ -627,7 +627,7 @@ export default class SettingsScene extends Phaser.Scene {
 
   createTextScaleSlider(cardX, y, cardW, initialScale, onChange) {
     const labelTxt = this.add.text(cardX + 30, y, 'TEXT SCALE', {
-      fontFamily: '"Orbitron", sans-serif', fontSize: '11px', color: '#94a3b8'
+      fontFamily: '"Chakra Petch", sans-serif', fontSize: '11px', color: '#94a3b8'
     });
 
     const scaleBarX = cardX + 180;
@@ -646,7 +646,7 @@ export default class SettingsScene extends Phaser.Scene {
     fillScale.fillRoundedRect(scaleBarX, scaleBarY, Math.max(3, fillW), scaleBarH, 3);
 
     const scaleTxt = this.add.text(cardX + cardW - 30, y, `${Math.round(currentScale * 100)}%`, {
-      fontFamily: '"Orbitron", sans-serif', fontSize: '10px', color: '#64748b'
+      fontFamily: '"Chakra Petch", sans-serif', fontSize: '10px', color: '#64748b'
     }).setOrigin(1, 0.5);
 
     const slider = this.add.rectangle(scaleBarX, scaleBarY, scaleBarW, scaleBarH, 0x000000, 0)

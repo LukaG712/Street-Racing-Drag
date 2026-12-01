@@ -191,7 +191,7 @@ export default class RaceScene extends Phaser.Scene {
     if (this.fpsEnabled) {
       this.fpsText = this.add.text(this.cameras.main.width - 10, 50, 'FPS: 60', {
         fontSize: '12px',
-        fontFamily: '"Orbitron", sans-serif',
+        fontFamily: '"Chakra Petch", sans-serif',
         color: '#22c55e'
       }).setOrigin(1, 0.5);
       this.fpsFrames = 0;
@@ -354,7 +354,7 @@ export default class RaceScene extends Phaser.Scene {
       this.activeWager = requestedWager;
       save.setMoney(save.getMoney() - this.activeWager);
       this.add.text(this.cameras.main.width - 16, 26, `WAGER: $${this.activeWager.toLocaleString()}`, {
-        fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
         color: '#facc15', backgroundColor: '#0f172a', padding: { x: 8, y: 4 }
       }).setOrigin(1, 0.5);
     }
@@ -363,7 +363,7 @@ export default class RaceScene extends Phaser.Scene {
     this.baseTraction = this.physicsScene.traction;
     this.tireTemp = 0; // 0 to 100
     this.burnoutHintText = this.add.text(this.cameras.main.width / 2, 148, 'HOLD [SHIFT] FOR BURNOUT (TIRE GRIP: 0%)', {
-      fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+      fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
       color: '#f59e0b', backgroundColor: '#090d16', padding: { x: 10, y: 4 }
     }).setOrigin(0.5);
 
@@ -372,7 +372,7 @@ export default class RaceScene extends Phaser.Scene {
 
     // Countdown
     this.countdownText = this.add.text(this.cameras.main.width / 2, 220, '', {
-      fontSize: '64px', fontFamily: '"Orbitron", sans-serif', color: '#fff'
+      fontSize: '64px', fontFamily: '"Chakra Petch", sans-serif', color: '#fff'
     }).setOrigin(0.5);
     this.timerText = this.add.text(10, 10, '', { color: '#fff' });
     this.countdown = 3;
@@ -401,7 +401,7 @@ export default class RaceScene extends Phaser.Scene {
     this.progressBarBounds = { x: barX, y: barY, w: barW };
     this.progressBarGfx = this.add.graphics();
     this.gapText = this.add.text(barX + barW + 12, barY + 5, '', {
-      fontSize: '11px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#22c55e'
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#22c55e'
     }).setOrigin(0, 0.5);
     this.updateProgressBar(0, 0);
   }
@@ -437,7 +437,7 @@ export default class RaceScene extends Phaser.Scene {
   showFloatingCallout(message, color = '#22c55e') {
     const { width } = this.cameras.main;
     const txt = this.add.text(width / 2, 185, message, {
-      fontSize: '20px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold',
+      fontSize: '20px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold',
       color, stroke: '#060913', strokeThickness: 4
     }).setOrigin(0.5).setDepth(120);
 
@@ -480,14 +480,14 @@ export default class RaceScene extends Phaser.Scene {
   showEngineBrokenMessage() {
     const { width, height } = this.cameras.main;
     this.add.text(width / 2, height / 2 - 40, 'Engine needs repair!', {
-      fontSize: '28px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold', color: '#ef4444'
+      fontSize: '28px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ef4444'
     }).setOrigin(0.5);
     this.add.text(width / 2, height / 2 + 20, 'Visit the garage to fix your engine.', {
-      fontSize: '16px', fontFamily: '"Orbitron", sans-serif', color: '#94a3b8'
+      fontSize: '16px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8'
     }).setOrigin(0.5);
 
     const btn = this.add.text(width / 2, height / 2 + 70, 'GARAGE', {
-      fontSize: '16px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold', color: '#ffffff',
+      fontSize: '16px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ffffff',
       backgroundColor: '#0284c7', padding: { x: 20, y: 8 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     btn.on('pointerdown', () => { this.scene.start('GarageScene'); });
@@ -511,18 +511,18 @@ export default class RaceScene extends Phaser.Scene {
     rivalBg.strokeRoundedRect(width / 2 - 200, 70, 400, 50, 8);
     
     this.add.text(width / 2, 82, `🏎️ ${this.rival.name}`, {
-      fontSize: '16px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold', color: '#ef4444'
+      fontSize: '16px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ef4444'
     }).setOrigin(0.5);
     
     this.add.text(width / 2, 102, `"${taunt}"`, {
-      fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'italic', color: '#94a3b8'
+      fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'italic', color: '#94a3b8'
     }).setOrigin(0.5);
     
     // Weather indicator
     const weather = this.raceConfig.weather || save.getWeather() || 'clear';
     const weatherIcons = { clear: '☀️', rain: '🌧️', fog: '🌫️', night: '🌙' };
     this.add.text(width - 80, 80, `${weatherIcons[weather] || '☀️'} ${weather.toUpperCase()}`, {
-      fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#64748b'
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#64748b'
     }).setOrigin(1, 0.5);
   }
   
@@ -537,12 +537,12 @@ export default class RaceScene extends Phaser.Scene {
     ghostBg.strokeRoundedRect(width / 2 - 200, 70, 400, 50, 8);
     
     this.add.text(width / 2, 82, `👻 RACE YOUR GHOST`, {
-      fontSize: '16px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontSize: '16px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
     
     const bestTime = this.ghostReplay ? this.ghostReplay.totalTime.toFixed(3) + 's' : 'N/A';
     this.add.text(width / 2, 102, `Best time: ${bestTime} - Beat it!`, {
-      fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'italic', color: '#94a3b8'
+      fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'italic', color: '#94a3b8'
     }).setOrigin(0.5);
   }
   
@@ -647,7 +647,7 @@ export default class RaceScene extends Phaser.Scene {
 
       if (!this.retryButton) {
         this.retryButton = this.add.text(this.cameras.main.width / 2, 340, 'Retry', {
-          fontSize: '28px', fontFamily: '"Russo One", sans-serif', color: '#ffcc00', backgroundColor: '#0f172a',
+          fontSize: '28px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffcc00', backgroundColor: '#0f172a',
           padding: { x: 16, y: 8 }
         }).setOrigin(0.5).setInteractive({ useHandCursor: true });
         this.retryButton.on('pointerdown', () => this.restartRace());
@@ -1332,7 +1332,7 @@ export default class RaceScene extends Phaser.Scene {
     texts.forEach((item) => {
       const txt = this.add.text(width / 2, yPos, item.text, {
         fontSize: item.size,
-        fontFamily: parseInt(item.size, 10) >= 20 ? '"Russo One", sans-serif' : '"Orbitron", sans-serif',
+        fontFamily: parseInt(item.size, 10) >= 20 ? '"Racing Sans One", "Chakra Petch", sans-serif' : '"Chakra Petch", sans-serif',
         fontStyle: item.bold ? 'bold' : (item.italic ? 'italic' : 'normal'),
         color: item.color
       }).setOrigin(0.5);
@@ -1349,7 +1349,7 @@ export default class RaceScene extends Phaser.Scene {
         this.resultsContainer.add(achBg);
 
         const achText = this.add.text(width / 2, yPos + 15, `${ach.icon} ${ach.name} - ${ach.description}`, {
-          fontSize: '11px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#ffffff'
+          fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ffffff'
         }).setOrigin(0.5);
         this.resultsContainer.add(achText);
         yPos += 36;
@@ -1358,7 +1358,7 @@ export default class RaceScene extends Phaser.Scene {
 
     // Official Thermal-Paper Drag Time Slip button
     const slipBtn = this.add.text(width / 2, yPos + 8, 'VIEW OFFICIAL TIME SLIP', {
-      fontSize: '12px', fontFamily: '"Russo One", sans-serif', color: '#0a0f1d',
+      fontSize: '12px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#0a0f1d',
       backgroundColor: '#f8fafc', padding: { x: 14, y: 6 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     slipBtn.on('pointerdown', () => this.showTimeSlipModal({
@@ -1380,7 +1380,7 @@ export default class RaceScene extends Phaser.Scene {
     retryBg.fillRoundedRect(btnStartX, btnY, btnW, 40, 8);
     this.resultsContainer.add(retryBg);
     const retryBtn = this.add.text(btnStartX + btnW / 2, btnY + 20, 'Retry', {
-      fontSize: '16px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold', color: '#ffffff'
+      fontSize: '16px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ffffff'
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     retryBtn.on('pointerdown', () => this.restartRace());
     retryBtn.on('pointerover', () => retryBg.setAlpha(0.8));
@@ -1396,7 +1396,7 @@ export default class RaceScene extends Phaser.Scene {
     garageBg.strokeRoundedRect(garageX, btnY, btnW, 40, 8);
     this.resultsContainer.add(garageBg);
     const garageBtn = this.add.text(garageX + btnW / 2, btnY + 20, 'Garage', {
-      fontSize: '16px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold', color: '#facc15'
+      fontSize: '16px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15'
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     garageBtn.on('pointerdown', () => { if (this.engineAudio) this.engineAudio.stop(); this.scene.start('GarageScene'); this.scene.stop(); });
     garageBtn.on('pointerover', () => garageBg.setAlpha(0.8));
@@ -1412,7 +1412,7 @@ export default class RaceScene extends Phaser.Scene {
     menuBg.strokeRoundedRect(menuX, btnY, btnW, 40, 8);
     this.resultsContainer.add(menuBg);
     const menuBtn = this.add.text(menuX + btnW / 2, btnY + 20, 'Menu', {
-      fontSize: '16px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontSize: '16px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     menuBtn.on('pointerdown', () => { if (this.engineAudio) this.engineAudio.stop(); this.scene.start('MenuScene'); this.scene.stop(); });
     menuBtn.on('pointerover', () => menuBg.setAlpha(0.8));
@@ -1428,7 +1428,7 @@ export default class RaceScene extends Phaser.Scene {
     shareBg.strokeRoundedRect(shareX, btnY, btnW, 40, 8);
     this.resultsContainer.add(shareBg);
     const shareBtn = this.add.text(shareX + btnW / 2, btnY + 20, '📤 Share', {
-      fontSize: '14px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold', color: '#a855f7'
+      fontSize: '14px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#a855f7'
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     shareBtn.on('pointerdown', () => this.shareRaceResult(totalTime, won, topSpeed));
     shareBtn.on('pointerover', () => shareBg.setAlpha(0.8));
@@ -1604,7 +1604,7 @@ export default class RaceScene extends Phaser.Scene {
     const { width } = this.cameras.main;
     const notif = this.add.text(width / 2, 80, message, {
       fontSize: '16px',
-      fontFamily: '"Russo One", sans-serif',
+      fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: color || '#facc15',
       backgroundColor: '#0f172a',
@@ -1681,7 +1681,7 @@ export default class RaceScene extends Phaser.Scene {
     }).setOrigin(0.5));
 
     const closeBtn = this.add.text(cx, cy + h / 2 - 22, 'CLOSE TIME SLIP', {
-      fontSize: '11px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+      fontSize: '11px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
       backgroundColor: '#0f172a', padding: { x: 14, y: 6 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     closeBtn.on('pointerdown', () => {

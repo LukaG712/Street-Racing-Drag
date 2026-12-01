@@ -44,7 +44,7 @@ class TouchControls {
 
     // Compact toggle button to hide/show on-screen pedals on desktop
     this.toggleBtn = this.scene.add.text(width - 14, height - 16, 'HIDE PEDALS', {
-      fontFamily: "'Orbitron', sans-serif",
+      fontFamily: ""Chakra Petch", sans-serif",
       fontSize: '10px',
       color: '#64748b',
       backgroundColor: '#090d16',
@@ -66,7 +66,7 @@ class TouchControls {
     bg.setInteractive({ useHandCursor: true });
 
     const text = scene.add.text(x, y, label, {
-      fontFamily: "'Russo One', sans-serif",
+      fontFamily: ""Racing Sans One", "Chakra Petch", sans-serif",
       fontSize,
       color: '#ffffff',
       align: 'center'

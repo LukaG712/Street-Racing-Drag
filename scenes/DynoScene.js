@@ -37,7 +37,7 @@ export default class DynoScene extends Phaser.Scene {
     bg.lineBetween(0, 52, width, 52);
 
     const backBtn = this.add.text(85, 26, '< GARAGE', {
-      fontSize: '13px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+      fontSize: '13px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
       color: '#38bdf8', backgroundColor: '#0f172a', padding: { x: 12, y: 6 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     backBtn.on('pointerdown', () => {
@@ -46,11 +46,11 @@ export default class DynoScene extends Phaser.Scene {
     });
 
     this.add.text(cx, 26, 'DYNO & TELEMETRY LAB', {
-      fontSize: '20px', fontFamily: '"Russo One", sans-serif', color: '#facc15'
+      fontSize: '20px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15'
     }).setOrigin(0.5);
 
     const tuneBtn = this.add.text(width - 85, 26, 'TUNING >', {
-      fontSize: '13px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+      fontSize: '13px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
       color: '#facc15', backgroundColor: '#0f172a', padding: { x: 12, y: 6 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     tuneBtn.on('pointerdown', () => {
@@ -81,7 +81,7 @@ export default class DynoScene extends Phaser.Scene {
     // Car subtitle
     const turboLabel = stats.turbo ? ` + ${stats.turbo.name}` : '';
     this.add.text(cx, 72, `${carDef.name}  |  ${engineDef.name}${turboLabel}  |  ${Math.round(stats.weight)} kg`, {
-      fontSize: '13px', fontFamily: '"Orbitron", sans-serif', color: '#94a3b8'
+      fontSize: '13px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8'
     }).setOrigin(0.5);
 
     // Run dyno & simulated 1/4 mile
@@ -121,13 +121,13 @@ export default class DynoScene extends Phaser.Scene {
       card.strokeRoundedRect(mx, cardsY, cardW, 82, 8);
 
       this.add.text(mx + cardW / 2, cardsY + 16, m.title, {
-        fontSize: '10px', fontFamily: '"Orbitron", sans-serif', color: '#64748b'
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', color: '#64748b'
       }).setOrigin(0.5);
       this.add.text(mx + cardW / 2, cardsY + 42, m.value, {
-        fontSize: '20px', fontFamily: '"Russo One", sans-serif', color: m.color
+        fontSize: '20px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: m.color
       }).setOrigin(0.5);
       this.add.text(mx + cardW / 2, cardsY + 66, m.sub, {
-        fontSize: '10px', fontFamily: '"Orbitron", sans-serif', color: '#94a3b8'
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8'
       }).setOrigin(0.5);
     });
 
@@ -137,22 +137,22 @@ export default class DynoScene extends Phaser.Scene {
       .map((spd, idx) => `G${idx + 1}: ${spd} km/h`)
       .join('   |   ');
     this.add.text(cx, gearY, `GEAR TOP SPEEDS:   ${gearStr}`, {
-      fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#cbd5e1'
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#cbd5e1'
     }).setOrigin(0.5);
 
     if (this.simNosData) {
       this.add.text(cx, gearY + 20, `WITH NITROUS: ${this.simNosData.quarterTimeSec.toFixed(2)}s @ ${this.simNosData.trapSpeedKmh} km/h  |  Power-to-Weight: ${this.dynoData.powerToWeight} HP/ton`, {
-        fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#38bdf8'
+        fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#38bdf8'
       }).setOrigin(0.5);
     } else {
       this.add.text(cx, gearY + 20, `Power-to-Weight: ${this.dynoData.powerToWeight} HP/ton  |  60ft Est: ${this.simData.split60ftSec ?? '--'}s`, {
-        fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#64748b'
+        fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#64748b'
       }).setOrigin(0.5);
     }
 
     // Re-run Pull button
     const pullBtn = this.add.text(cx, Math.min(height - 34, gearY + 56), 'RE-RUN DYNO PULL', {
-      fontSize: '14px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+      fontSize: '14px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
       backgroundColor: '#0284c7', padding: { x: 20, y: 8 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     pullBtn.on('pointerdown', () => {
@@ -181,18 +181,18 @@ export default class DynoScene extends Phaser.Scene {
 
     // Legend
     this.add.text(x + 56, y + 10, '— HORSEPOWER (HP)', {
-      fontSize: '11px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     });
     this.add.text(x + 225, y + 10, '— TORQUE (Nm)', {
-      fontSize: '11px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#f59e0b'
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#f59e0b'
     });
 
     // Axis labels
     this.add.text(x + 48, y + h - 14, `${this.dynoData.idleRPM} RPM`, {
-      fontSize: '10px', fontFamily: '"Orbitron", sans-serif', color: '#64748b'
+      fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', color: '#64748b'
     }).setOrigin(0, 0.5);
     this.add.text(x + w - 16, y + h - 14, `${this.dynoData.redline} RPM`, {
-      fontSize: '10px', fontFamily: '"Orbitron", sans-serif', color: '#ef4444'
+      fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', color: '#ef4444'
     }).setOrigin(1, 0.5);
   }
 

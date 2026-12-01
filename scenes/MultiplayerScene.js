@@ -27,34 +27,34 @@ export default class MultiplayerScene extends Phaser.Scene {
     bg.lineBetween(0, 48, width, 48);
 
     const backBtn = this.add.text(70, 24, '◀ MENU', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8',
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8',
       backgroundColor: '#0f172a', padding: { x: 12, y: 6 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     backBtn.on('pointerdown', () => this.scene.start('MenuScene'));
 
     this.add.text(cx, 24, 'ONLINE MULTIPLAYER', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
 
     // Check WebSocket availability
     if (!isMultiplayerAvailable()) {
       this.add.text(cx, height / 2 - 40, 'WebSocket not supported', {
-      fontFamily: '"Orbitron", sans-serif', color: '#ef4444'
+      fontFamily: '"Chakra Petch", sans-serif', color: '#ef4444'
       }).setOrigin(0.5);
       this.add.text(cx, height / 2 + 10, 'Use a modern browser', {
-      fontFamily: '"Orbitron", sans-serif', color: '#94a3b8'
+      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8'
       }).setOrigin(0.5);
       return;
     }
 
     // Connection status
     this.statusText = this.add.text(cx, 70, 'Connecting...', {
-      fontFamily: '"Orbitron", sans-serif', color: '#facc15'
+      fontFamily: '"Chakra Petch", sans-serif', color: '#facc15'
     }).setOrigin(0.5);
 
     // Room list
     this.add.text(cx, 110, 'ACTIVE LOBBIES', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#94a3b8'
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#94a3b8'
     }).setOrigin(0.5);
 
     this.roomList = this.add.container(0, 0);
@@ -92,7 +92,7 @@ export default class MultiplayerScene extends Phaser.Scene {
 
     // Create Room button
     const createBtn = this.add.text(cx, height - 110, 'CREATE LOBBY', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#ffffff',
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ffffff',
       backgroundColor: '#0284c7', padding: { x: 16, y: 6 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     createBtn.on('pointerdown', () => {
@@ -103,7 +103,7 @@ export default class MultiplayerScene extends Phaser.Scene {
 
     // Join Room button (placeholder - needs room selection)
     const joinBtn = this.add.text(cx, height - 60, 'JOIN SELECTED LOBBY', {
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#ffffff',
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ffffff',
       backgroundColor: '#38bdf8', padding: { x: 16, y: 6 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     joinBtn.on('pointerdown', () => {
@@ -116,7 +116,7 @@ export default class MultiplayerScene extends Phaser.Scene {
 
     // Offline fallback notice
     this.add.text(cx, height - 20, 'No server running? Host one at ' + 'wss://your-server:8081', {
-      fontFamily: '"Orbitron", sans-serif', color: '#64748b'
+      fontFamily: '"Chakra Petch", sans-serif', color: '#64748b'
     }).setOrigin(0.5);
   }
 
@@ -130,7 +130,7 @@ export default class MultiplayerScene extends Phaser.Scene {
     this.roomList.removeAll(true);
     if (!rooms || rooms.length === 0) {
       this.add.text(0, 0, 'No active lobbies', {
-      fontFamily: '"Orbitron", sans-serif', color: '#64748b'
+      fontFamily: '"Chakra Petch", sans-serif', color: '#64748b'
       }).setOrigin(0.5);
       this.roomList.setPosition(this.cameras.main.width / 2, 150);
       return;
@@ -141,11 +141,11 @@ export default class MultiplayerScene extends Phaser.Scene {
       bg.setStrokeStyle(1, 0x334155);
       this.roomList.add(bg);
       const txt = this.add.text(-180, y, `${room.name} (${room.player_count}/${room.max_players})`, {
-      fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0'
+      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0'
       }).setOrigin(0, 0.5);
       this.roomList.add(txt);
       const btn = this.add.text(180, y, 'JOIN', {
-      fontFamily: '"Orbitron", sans-serif', color: '#22c55e'
+      fontFamily: '"Chakra Petch", sans-serif', color: '#22c55e'
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       btn.on('pointerdown', () => {
         const playerName = 'Player_' + Math.floor(Math.random() * 10000);

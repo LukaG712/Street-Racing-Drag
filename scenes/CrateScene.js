@@ -36,7 +36,7 @@ export default class CrateScene extends Phaser.Scene {
     bg.lineBetween(0, 54, width, 54);
 
     const backBtn = this.add.text(85, 27, '< GARAGE', {
-      fontSize: '13px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+      fontSize: '13px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
       color: '#38bdf8', backgroundColor: '#0f172a', padding: { x: 12, y: 6 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     backBtn.on('pointerdown', () => {
@@ -45,15 +45,15 @@ export default class CrateScene extends Phaser.Scene {
     });
 
     this.add.text(cx, 27, 'ENGINE & TURBO CRATES', {
-      fontSize: '20px', fontFamily: '"Russo One", sans-serif', color: '#facc15'
+      fontSize: '20px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15'
     }).setOrigin(0.5);
 
     this.moneyText = this.add.text(width - 20, 27, `$${save.getMoney().toLocaleString()}`, {
-      fontSize: '14px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#22c55e'
+      fontSize: '14px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#22c55e'
     }).setOrigin(1, 0.5);
 
     this.add.text(cx, 74, 'ALL 52 REAL-WORLD ENGINES AVAILABLE AS PIXEL CRATE ENGINES!', {
-      fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#94a3b8'
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8'
     }).setOrigin(0.5);
 
     // Render 3 Crate Tier Cards
@@ -85,16 +85,16 @@ export default class CrateScene extends Phaser.Scene {
       });
 
       this.add.text(x, cardY + 22, tier.name, {
-        fontSize: '14px', fontFamily: '"Russo One", sans-serif', color: tier.accentColor
+        fontSize: '14px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: tier.accentColor
       }).setOrigin(0.5);
 
       this.add.text(x, cardY + 58, tier.description, {
-        fontSize: '10px', fontFamily: '"Orbitron", sans-serif', color: '#94a3b8',
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8',
         align: 'center', wordWrap: { width: cardW - 24 }
       }).setOrigin(0.5);
 
       const openBtn = this.add.text(x, cardY + 108, `OPEN  $${tier.price.toLocaleString()}`, {
-        fontSize: '13px', fontFamily: '"Russo One", sans-serif',
+        fontSize: '13px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
         color: '#0a0f1d', backgroundColor: tier.accentColor,
         padding: { x: 16, y: 8 }
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
@@ -106,7 +106,7 @@ export default class CrateScene extends Phaser.Scene {
 
     // Full 52 Crate Engine Catalog button
     const catalogBtn = this.add.text(cx, Math.min(height - 76, cardY + cardH / 2 + 34), `VIEW ALL ${this.parts?.engines?.length || 52} PIXEL CRATE ENGINES`, {
-      fontSize: '13px', fontFamily: '"Russo One", sans-serif',
+      fontSize: '13px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
       color: '#ffffff', backgroundColor: '#1e293b', padding: { x: 20, y: 8 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     catalogBtn.on('pointerover', () => catalogBtn.setBackgroundColor('#0284c7'));
@@ -119,7 +119,7 @@ export default class CrateScene extends Phaser.Scene {
     // Drop rate legend at bottom
     const legendY = Math.min(height - 34, cardY + cardH / 2 + 74);
     this.add.text(cx, legendY, 'RARITIES:   COMMON (Gray)   |   RARE (Blue)   |   EPIC (Purple)   |   LEGENDARY (Gold)', {
-      fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#64748b'
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#64748b'
     }).setOrigin(0.5);
   }
 
@@ -155,7 +155,7 @@ export default class CrateScene extends Phaser.Scene {
     const ownedCount = catalog.filter((e) => ownedIds.includes(e.id)).length;
 
     modal.add(this.add.text(cx, cy - panelH / 2 + 22, `PIXEL CRATE ENGINE CATALOG  (${ownedCount}/${catalog.length} OWNED)`, {
-      fontSize: '16px', fontFamily: '"Russo One", sans-serif', color: '#facc15'
+      fontSize: '16px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15'
     }).setOrigin(0.5));
 
     const cols = 3;
@@ -192,16 +192,16 @@ export default class CrateScene extends Phaser.Scene {
       }
 
       modal.add(this.add.text(ex, ey + 18, eng.name.slice(0, 24), {
-        fontSize: '10px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#ffffff'
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ffffff'
       }).setOrigin(0.5));
 
       modal.add(this.add.text(ex, ey + 34, `${eng.power} HP  |  ${eng.type}  |  ${eng.rarity.toUpperCase()}`, {
-        fontSize: '9px', fontFamily: '"Orbitron", sans-serif', color: rarityColor
+        fontSize: '9px', fontFamily: '"Chakra Petch", sans-serif', color: rarityColor
       }).setOrigin(0.5));
 
       if (owned) {
         modal.add(this.add.text(ex + cellW / 2 - 12, ey - cellH / 2 + 12, 'OWNED', {
-          fontSize: '8px', fontFamily: '"Russo One", sans-serif', color: '#0a0f1d',
+          fontSize: '8px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#0a0f1d',
           backgroundColor: '#22c55e', padding: { x: 4, y: 2 }
         }).setOrigin(1, 0));
       }
@@ -211,7 +211,7 @@ export default class CrateScene extends Phaser.Scene {
     const footY = cy + panelH / 2 - 22;
     if (safePage > 0) {
       const prev = this.add.text(cx - 140, footY, '< PREV', {
-        fontSize: '12px', fontFamily: '"Orbitron", sans-serif', color: '#38bdf8',
+        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', color: '#38bdf8',
         backgroundColor: '#1e293b', padding: { x: 10, y: 5 }
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       prev.on('pointerdown', () => this.showCrateEngineCatalog(safePage - 1));
@@ -219,7 +219,7 @@ export default class CrateScene extends Phaser.Scene {
     }
 
     const close = this.add.text(cx, footY, `CLOSE  (${safePage + 1}/${totalPages})`, {
-      fontSize: '12px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+      fontSize: '12px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
       backgroundColor: '#0284c7', padding: { x: 14, y: 5 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     close.on('pointerdown', () => {
@@ -230,7 +230,7 @@ export default class CrateScene extends Phaser.Scene {
 
     if (safePage < totalPages - 1) {
       const next = this.add.text(cx + 140, footY, 'NEXT >', {
-        fontSize: '12px', fontFamily: '"Orbitron", sans-serif', color: '#38bdf8',
+        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', color: '#38bdf8',
         backgroundColor: '#1e293b', padding: { x: 10, y: 5 }
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       next.on('pointerdown', () => this.showCrateEngineCatalog(safePage + 1));
@@ -347,7 +347,7 @@ export default class CrateScene extends Phaser.Scene {
     modal.add(panel);
 
     modal.add(this.add.text(cx, cy - 140, `${drop.rarity.toUpperCase()} DROP!`, {
-      fontSize: '20px', fontFamily: '"Russo One", sans-serif', color: rarityColor
+      fontSize: '20px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: rarityColor
     }).setOrigin(0.5));
 
     // Pixel-art reward sprite
@@ -363,11 +363,11 @@ export default class CrateScene extends Phaser.Scene {
     });
 
     modal.add(this.add.text(cx, cy + 32, drop.label, {
-      fontSize: '18px', fontFamily: '"Russo One", sans-serif', color: '#ffffff'
+      fontSize: '18px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff'
     }).setOrigin(0.5));
 
     modal.add(this.add.text(cx, cy + 58, duplicateRefund > 0 ? `Already owned — refunded $${duplicateRefund.toLocaleString()}!` : drop.sublabel, {
-      fontSize: '12px', fontFamily: '"Orbitron", sans-serif', color: duplicateRefund > 0 ? '#22c55e' : '#94a3b8'
+      fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', color: duplicateRefund > 0 ? '#22c55e' : '#94a3b8'
     }).setOrigin(0.5));
 
     // Optional instant-equip button for engines & turbos
@@ -375,7 +375,7 @@ export default class CrateScene extends Phaser.Scene {
     if ((drop.type === 'engine' || drop.type === 'turbo') && currentCarId) {
       btnOffsetX = 80;
       const equipBtn = this.add.text(cx - 80, cy + 118, 'EQUIP NOW', {
-        fontSize: '13px', fontFamily: '"Russo One", sans-serif',
+        fontSize: '13px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
         color: '#0a0f1d', backgroundColor: '#22c55e', padding: { x: 16, y: 8 }
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
@@ -395,7 +395,7 @@ export default class CrateScene extends Phaser.Scene {
     }
 
     const okBtn = this.add.text(cx + btnOffsetX, cy + 118, 'COLLECT', {
-      fontSize: '13px', fontFamily: '"Russo One", sans-serif',
+      fontSize: '13px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
       color: '#ffffff', backgroundColor: '#0284c7', padding: { x: 20, y: 8 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     okBtn.on('pointerdown', () => {
@@ -410,7 +410,7 @@ export default class CrateScene extends Phaser.Scene {
   showToast(message, color = '#facc15') {
     const { width } = this.cameras.main;
     const toast = this.add.text(width / 2, 108, message, {
-      fontSize: '13px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+      fontSize: '13px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
       color, backgroundColor: '#090d16', padding: { x: 12, y: 6 }
     }).setOrigin(0.5).setDepth(300);
     this.time.delayedCall(2200, () => { if (toast.active) toast.destroy(); });

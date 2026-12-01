@@ -36,7 +36,7 @@ export default class PinkSlipScene extends Phaser.Scene {
     header.lineBetween(0, 54, width, 54);
 
     const backBtn = this.add.text(80, 27, '< MENU', {
-      fontSize: '13px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+      fontSize: '13px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
       color: '#38bdf8', backgroundColor: '#0f172a', padding: { x: 12, y: 6 }
     }).setOrigin(0.5).setScrollFactor(0).setDepth(21).setInteractive({ useHandCursor: true });
     backBtn.on('pointerdown', () => {
@@ -45,11 +45,11 @@ export default class PinkSlipScene extends Phaser.Scene {
     });
 
     this.add.text(cx, 27, 'PINK SLIP BOSS BATTLES', {
-      fontSize: '20px', fontFamily: '"Russo One", sans-serif', color: '#ef4444'
+      fontSize: '20px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ef4444'
     }).setOrigin(0.5).setScrollFactor(0).setDepth(21);
 
     this.add.text(width - 20, 27, `REP: ${rep}  |  $${money.toLocaleString()}`, {
-      fontSize: '12px', fontFamily: '"Orbitron", sans-serif', color: '#22c55e'
+      fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', color: '#22c55e'
     }).setOrigin(1, 0.5).setScrollFactor(0).setDepth(21);
 
     const cardW = Math.min(740, width - 50);
@@ -76,22 +76,22 @@ export default class PinkSlipScene extends Phaser.Scene {
 
       const infoX = cx - cardW / 2 + 142;
       this.add.text(infoX, y + 16, `${boss.name.toUpperCase()}  —  "${boss.carName}"`, {
-        fontSize: '14px', fontFamily: '"Russo One", sans-serif',
+        fontSize: '14px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
         color: isDefeated ? '#22c55e' : unlocked ? '#facc15' : '#64748b'
       });
 
       this.add.text(infoX, y + 38, `"${boss.taunt}"`, {
-        fontSize: '10px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'italic', color: '#94a3b8'
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'italic', color: '#94a3b8'
       });
 
       this.add.text(infoX, y + 58, `${boss.stats.power} HP  |  ${boss.stats.weight} kg  |  Entry: $${boss.entryFee.toLocaleString()}`, {
-        fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0'
+        fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0'
       });
 
       this.add.text(infoX, y + 80, isDefeated
         ? 'DEFEATED — BOSS CAR & REWARD CLAIMED!'
         : `WIN PRIZE: Boss Car + $${boss.cashReward.toLocaleString()} + ${boss.repReward} Rep`, {
-        fontSize: '10px', fontFamily: '"Orbitron", sans-serif',
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif',
         color: isDefeated ? '#22c55e' : '#38bdf8'
       });
 
@@ -99,14 +99,14 @@ export default class PinkSlipScene extends Phaser.Scene {
       const rightX = cx + cardW / 2 - 18;
       if (!unlocked) {
         this.add.text(rightX, y + cardH / 2, `NEED ${boss.requiredRep} REP`, {
-          fontSize: '11px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+          fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
           color: '#ef4444', backgroundColor: '#1e293b', padding: { x: 10, y: 6 }
         }).setOrigin(1, 0.5);
       } else {
         const label = isDefeated ? 'REMATCH' : 'RACE PINK SLIP';
         const bgHex = isDefeated ? '#1e293b' : '#dc2626';
         const btn = this.add.text(rightX, y + cardH / 2, label, {
-          fontSize: '12px', fontFamily: '"Russo One", sans-serif',
+          fontSize: '12px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
           color: '#ffffff', backgroundColor: bgHex, padding: { x: 12, y: 8 }
         }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
 
@@ -115,7 +115,7 @@ export default class PinkSlipScene extends Phaser.Scene {
         btn.on('pointerdown', () => {
           if (save.getMoney() < boss.entryFee) {
             const msg = this.add.text(cx, height / 2, `Need $${boss.entryFee.toLocaleString()} entry stake!`, {
-              fontSize: '16px', fontFamily: '"Russo One", sans-serif', color: '#ef4444',
+              fontSize: '16px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ef4444',
               backgroundColor: '#090d16', padding: { x: 14, y: 8 }
             }).setOrigin(0.5).setScrollFactor(0).setDepth(100);
             this.time.delayedCall(2000, () => { if (msg.active) msg.destroy(); });

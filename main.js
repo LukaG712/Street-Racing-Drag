@@ -161,6 +161,12 @@ async function startGame() {
     const savedLang = getLanguage();
     await initI18n(savedLang);
     await preloadAllLanguages();
+    if (document.fonts && document.fonts.ready) {
+      await Promise.race([
+        document.fonts.ready,
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ]);
+    }
     if (window.updateLoadingProgress) window.updateLoadingProgress(25);
   } catch (err) {
     console.warn('Failed to initialize save/i18n:', err);
@@ -176,7 +182,7 @@ async function startGame() {
     type: Phaser.AUTO,
     width: window.innerWidth,
     height: window.innerHeight,
-    backgroundColor: 0x0a0f1d,
+    backgroundColor: 0x060913,
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH

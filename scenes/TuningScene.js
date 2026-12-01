@@ -61,7 +61,7 @@ export default class TuningScene extends Phaser.Scene {
     bg.lineBetween(0, 48, width, 48);
 
     const backBtn = this.add.text(70, 24, '◀ GARAGE', {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8',
       backgroundColor: '#0f172a',
@@ -73,7 +73,7 @@ export default class TuningScene extends Phaser.Scene {
     save.setHasTuned();
     
     this.add.text(width / 2, 24, `DYNO ROOM • ${this.car.name.toUpperCase()} TUNING`, {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#facc15'
     }).setOrigin(0.5);
@@ -89,7 +89,7 @@ export default class TuningScene extends Phaser.Scene {
     cardBg.strokeRoundedRect(panelX, panelY, panelW, 520, 8);
 
     this.add.text(panelX + panelW / 2, panelY + 16, 'TRANSMISSION & SETUP', {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     }).setOrigin(0.5);
@@ -97,23 +97,23 @@ export default class TuningScene extends Phaser.Scene {
     // Final Drive
     let curY = panelY + 45;
     this.add.text(panelX + 20, curY, 'Final Drive Ratio:', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0' });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0' });
     this.finalDriveText = this.add.text(panelX + 175, curY, this.tuning.finalDriveMultiplier.toFixed(2), { 
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#facc15' });
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15' });
     this.createAdjBtn(panelX + 235, curY + 6, '-', () => this.changeFinalDrive(-0.05));
     this.createAdjBtn(panelX + 270, curY + 6, '+', () => this.changeFinalDrive(0.05));
 
     // Gear Ratios
     curY += 35;
     this.add.text(panelX + 20, curY, 'Gear Ratios (1-5):', { 
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#94a3b8' });
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#94a3b8' });
     this.gearTexts = [];
     for (let i = 0; i < 5; i++) {
       curY += 28;
       this.add.text(panelX + 25, curY, `Gear ${i + 1}:`, { 
-      fontFamily: '"Orbitron", sans-serif', color: '#cbd5e1' });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#cbd5e1' });
       const valText = this.add.text(panelX + 175, curY, this.tuning.gearRatiosOverrides[i].toFixed(2), { 
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8' });
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8' });
       this.createAdjBtn(panelX + 235, curY + 6, '-', () => this.changeGearRatio(i, -0.05));
       this.createAdjBtn(panelX + 270, curY + 6, '+', () => this.changeGearRatio(i, 0.05));
       this.gearTexts.push(valText);
@@ -122,63 +122,63 @@ export default class TuningScene extends Phaser.Scene {
     // Tire Pressure
     curY += 36;
     this.add.text(panelX + 20, curY, 'Tire Pressure:', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0' });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0' });
     this.tireText = this.add.text(panelX + 175, curY, `${this.tuning.tirePressure} PSI`, { 
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#c084fc' });
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#c084fc' });
     this.createAdjBtn(panelX + 235, curY + 6, '-', () => this.changeTirePressure(-1));
     this.createAdjBtn(panelX + 270, curY + 6, '+', () => this.changeTirePressure(1));
 
     // Launch RPM
     curY += 36;
     this.add.text(panelX + 20, curY, 'Launch RPM:', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0' });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0' });
     this.launchRPMText = this.add.text(panelX + 175, curY, `${this.tuning.launchRPM} RPM`, { 
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#facc15' });
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15' });
     this.createAdjBtn(panelX + 235, curY + 6, '-', () => this.changeLaunchRPM(-500));
     this.createAdjBtn(panelX + 270, curY + 6, '+', () => this.changeLaunchRPM(500));
 
     // Launch Boost
     curY += 36;
     this.add.text(panelX + 20, curY, 'Launch Boost:', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0' });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0' });
     this.launchBoostText = this.add.text(panelX + 175, curY, `${this.tuning.launchBoost.toFixed(1)}x`, { 
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#c084fc' });
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#c084fc' });
     this.createAdjBtn(panelX + 235, curY + 6, '-', () => this.changeLaunchBoost(-0.1));
     this.createAdjBtn(panelX + 270, curY + 6, '+', () => this.changeLaunchBoost(0.1));
 
     // Rev Limiter
     curY += 36;
     this.add.text(panelX + 20, curY, 'Rev Limiter:', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0' });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0' });
     this.revLimiterText = this.add.text(panelX + 175, curY, this.tuning.revLimiter ? `${this.tuning.revLimiter} RPM` : 'Stock', { 
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8' });
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8' });
     this.createAdjBtn(panelX + 235, curY + 6, '-', () => this.changeRevLimiter(-500));
     this.createAdjBtn(panelX + 270, curY + 6, '+', () => this.changeRevLimiter(500));
 
     // Shift Points
     curY += 36;
     this.add.text(panelX + 20, curY, 'Shift Points:', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0' });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0' });
     this.shiftPointsText = this.add.text(panelX + 175, curY, this.tuning.shiftPoints ? 'Custom' : 'Stock', { 
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8' });
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8' });
     this.createAdjBtn(panelX + 235, curY + 6, '-', () => this.changeShiftPoints(-1));
     this.createAdjBtn(panelX + 270, curY + 6, '+', () => this.changeShiftPoints(1));
 
     // Boost Pressure
     curY += 36;
     this.add.text(panelX + 20, curY, 'Boost Pressure:', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0' });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0' });
     this.boostPressureText = this.add.text(panelX + 175, curY, `${this.tuning.boostPressure} PSI`, { 
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#a855f7' });
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#a855f7' });
     this.createAdjBtn(panelX + 235, curY + 6, '-', () => this.changeBoostPressure(-1));
     this.createAdjBtn(panelX + 270, curY + 6, '+', () => this.changeBoostPressure(1));
 
     // NOS Delivery
     curY += 36;
     this.add.text(panelX + 20, curY, 'NOS Delivery:', { 
-      fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0' });
+      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0' });
     this.nosDeliveryText = this.add.text(panelX + 175, curY, `${(this.tuning.nosDelivery * 100).toFixed(0)}%`, { 
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8' });
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8' });
     this.createAdjBtn(panelX + 235, curY + 6, '-', () => this.changeNosDelivery(-0.1));
     this.createAdjBtn(panelX + 270, curY + 6, '+', () => this.changeNosDelivery(0.1));
 
@@ -194,16 +194,16 @@ export default class TuningScene extends Phaser.Scene {
     dynoBg.strokeRoundedRect(dynoX, panelY, dynoW, dynoH, 8);
 
     this.add.text(dynoX + dynoW / 2, panelY + 16, `LIVE DYNO • ${this.engine ? this.engine.name : 'ENGINE'}`, {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     }).setOrigin(0.5);
 
     // Dyno Legends
     this.add.text(dynoX + 30, panelY + 38, '■ Horsepower (HP)', { 
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#22c55e' });
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#22c55e' });
     this.add.text(dynoX + 180, panelY + 38, '■ Torque (Nm)', { 
-      fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#ef4444' });
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ef4444' });
 
     this.graph = this.add.graphics();
     this.graphX = dynoX + 30;
@@ -220,30 +220,30 @@ export default class TuningScene extends Phaser.Scene {
     teleBg.strokeRoundedRect(dynoX, teleY, dynoW, 144, 8);
 
     this.add.text(dynoX + dynoW / 2, teleY + 16, 'LIVE TUNING TELEMETRY', {
-      fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
 
     this.telemetryText = this.add.text(dynoX + dynoW / 2, teleY + 52, 'Calculating...', {
-      fontSize: '13px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+      fontSize: '13px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
       color: '#e2e8f0', align: 'center'
     }).setOrigin(0.5);
 
     // Action buttons: Auto-Tune Drag, Reset Stock, Full Dyno Lab
     const btnY = teleY + 108;
     const autoBtn = this.add.text(dynoX + dynoW * 0.2, btnY, 'AUTO-TUNE DRAG', {
-      fontSize: '11px', fontFamily: '"Russo One", sans-serif', color: '#0a0f1d',
+      fontSize: '11px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#0a0f1d',
       backgroundColor: '#22c55e', padding: { x: 10, y: 7 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     autoBtn.on('pointerdown', () => this.autoTuneForDrag());
 
     const resetBtn = this.add.text(dynoX + dynoW * 0.5, btnY, 'RESET STOCK', {
-      fontSize: '11px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+      fontSize: '11px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
       backgroundColor: '#475569', padding: { x: 10, y: 7 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     resetBtn.on('pointerdown', () => this.resetToStock());
 
     const dynoLabBtn = this.add.text(dynoX + dynoW * 0.8, btnY, 'FULL DYNO LAB >', {
-      fontSize: '11px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+      fontSize: '11px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
       backgroundColor: '#0284c7', padding: { x: 10, y: 7 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     dynoLabBtn.on('pointerdown', () => this.scene.start('DynoScene', { carId: this.carId }));
@@ -283,7 +283,7 @@ export default class TuningScene extends Phaser.Scene {
 
   createAdjBtn(x, y, text, onClick) {
     const btn = this.add.text(x, y, text, {
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8',
       backgroundColor: '#1e293b',

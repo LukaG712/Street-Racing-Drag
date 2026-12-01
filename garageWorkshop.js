@@ -33,9 +33,13 @@ export class GarageWorkshop {
       wall.fillStyle(0x0f172a, 1);
     }
 
-    // Overhead Industrial Neon Light Tubes
+    // Overhead Industrial Neon Light Tubes + soft showroom light cones
     const lightW = 120;
     for (let x = 90; x < width - 100; x += pillarSpacing) {
+      // Soft downward showroom light cone
+      wall.fillStyle(0x38bdf8, 0.045);
+      wall.fillTriangle(x + 10, 24, x + lightW - 10, 24, x + lightW + 30, wallHeight);
+      wall.fillTriangle(x + 10, 24, x - 30, wallHeight, x + lightW + 30, wallHeight);
       // Light housing
       wall.fillStyle(0x1e293b, 1);
       wall.fillRect(x, 15, lightW, 10);
@@ -45,16 +49,17 @@ export class GarageWorkshop {
     }
 
     // Garage Banner Sign
-    wall.fillStyle(0x030712, 0.85);
-    wall.fillRoundedRect(width / 2 - 130, 42, 260, 36, 6);
-    wall.lineStyle(1, 0x0284c7, 0.7);
-    wall.strokeRoundedRect(width / 2 - 130, 42, 260, 36, 6);
+    wall.fillStyle(0x030712, 0.9);
+    wall.fillRoundedRect(width / 2 - 155, 40, 310, 38, 8);
+    wall.lineStyle(2, 0x38bdf8, 0.8);
+    wall.strokeRoundedRect(width / 2 - 155, 40, 310, 38, 8);
     this.container.add(wall);
 
-    const signText = this.scene.add.text(width / 2, 60, 'STREET RACING: DRAG GARAGE', {
-      fontSize: '15px',
-      fontStyle: 'bold',
-      color: '#38bdf8'
+    const signText = this.scene.add.text(width / 2, 59, 'STREET RACING: GARAGE', {
+      fontSize: '18px',
+      fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
+      color: '#facc15',
+      letterSpacing: 1
     }).setOrigin(0.5);
     this.container.add(signText);
 

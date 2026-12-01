@@ -35,7 +35,7 @@ export default class SponsorScene extends Phaser.Scene {
     header.lineBetween(0, 54, width, 54);
 
     const backBtn = this.add.text(80, 27, '< MENU', {
-      fontSize: '13px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+      fontSize: '13px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
       color: '#38bdf8', backgroundColor: '#0f172a', padding: { x: 12, y: 6 }
     }).setOrigin(0.5).setScrollFactor(0).setDepth(21).setInteractive({ useHandCursor: true });
     backBtn.on('pointerdown', () => {
@@ -44,11 +44,11 @@ export default class SponsorScene extends Phaser.Scene {
     });
 
     this.add.text(cx, 27, 'SPONSORSHIP CONTRACTS', {
-      fontSize: '20px', fontFamily: '"Russo One", sans-serif', color: '#facc15'
+      fontSize: '20px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15'
     }).setOrigin(0.5).setScrollFactor(0).setDepth(21);
 
     this.add.text(width - 20, 27, `REP: ${rep}  |  $${save.getMoney().toLocaleString()}`, {
-      fontSize: '12px', fontFamily: '"Orbitron", sans-serif', color: '#22c55e'
+      fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', color: '#22c55e'
     }).setOrigin(1, 0.5).setScrollFactor(0).setDepth(21);
 
     // Sponsor cards
@@ -73,24 +73,24 @@ export default class SponsorScene extends Phaser.Scene {
 
       const leftX = cx - cardW / 2 + 20;
       this.add.text(leftX, y + 16, sponsor.name.toUpperCase(), {
-        fontSize: '16px', fontFamily: '"Russo One", sans-serif',
+        fontSize: '16px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
         color: unlocked ? sponsor.color : '#64748b'
       });
 
       this.add.text(leftX, y + 38, `"${sponsor.tagline}"`, {
-        fontSize: '11px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'italic',
+        fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'italic',
         color: '#94a3b8'
       });
 
       this.add.text(leftX, y + 60, `Race Bonus: +${Math.round(sponsor.raceBonusRate * 100)}% Cash   |   Contract: ${sponsor.milestoneLabel}`, {
-        fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0'
+        fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0'
       });
 
       const statusLine = isCompleted
         ? `CONTRACT COMPLETED (+$${sponsor.milestoneReward.toLocaleString()} claimed)`
         : `Milestone Reward: $${sponsor.milestoneReward.toLocaleString()} + ${sponsor.milestoneRep} Rep  (Progress: ${progress}/${sponsor.milestoneTarget})`;
       this.add.text(leftX, y + 82, statusLine, {
-        fontSize: '10px', fontFamily: '"Orbitron", sans-serif',
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif',
         color: isCompleted ? '#22c55e' : '#facc15'
       });
 
@@ -98,17 +98,17 @@ export default class SponsorScene extends Phaser.Scene {
       const rightX = cx + cardW / 2 - 20;
       if (!unlocked) {
         this.add.text(rightX, y + cardH / 2, `NEED ${sponsor.requiredRep} REP`, {
-          fontSize: '11px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+          fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
           color: '#ef4444', backgroundColor: '#1e293b', padding: { x: 10, y: 6 }
         }).setOrigin(1, 0.5);
       } else if (isActive) {
         this.add.text(rightX, y + cardH / 2, 'ACTIVE SPONSOR', {
-          fontSize: '11px', fontFamily: '"Russo One", sans-serif',
+          fontSize: '11px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
           color: '#0a0f1d', backgroundColor: '#22c55e', padding: { x: 12, y: 7 }
         }).setOrigin(1, 0.5);
       } else {
         const signBtn = this.add.text(rightX, y + cardH / 2, 'SIGN CONTRACT', {
-          fontSize: '12px', fontFamily: '"Russo One", sans-serif',
+          fontSize: '12px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
           color: '#ffffff', backgroundColor: '#0284c7', padding: { x: 14, y: 8 }
         }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
 

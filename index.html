@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -14,10 +14,10 @@
   <link rel="manifest" href="manifest.json" />
   <title>Street Racing: Drag</title>
 
-  <!-- Preload racing fonts -->
+  <!-- Preload motorsport & telemetry fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Russo+One&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,700&family=JetBrains+Mono:wght@600;700;800&family=Racing+Sans+One&display=swap" rel="stylesheet" />
 
   <style>
     * {
@@ -30,7 +30,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #0a0f1d;
+      background: #060913;
       overscroll-behavior: none;
       touch-action: none;
       user-select: none;
@@ -39,10 +39,14 @@
     }
 
     body {
-      font-family: 'Russo One', 'Arial Black', sans-serif;
+      font-family: 'Chakra Petch', sans-serif;
       display: flex;
       justify-content: center;
       align-items: center;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.14), transparent 55%),
+        radial-gradient(circle at 80% 100%, rgba(236, 72, 153, 0.10), transparent 50%),
+        #060913;
     }
 
     canvas {
@@ -52,22 +56,22 @@
       image-rendering: -moz-crisp-edges;
       image-rendering: crisp-edges;
       outline: none;
+      box-shadow: 0 0 60px rgba(2, 132, 199, 0.22);
     }
 
     /* Loading screen overlay */
     #loading-screen {
       position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: linear-gradient(135deg, #0a0f1d 0%, #1a1a2e 50%, #16213e 100%);
+      inset: 0;
+      background:
+        linear-gradient(180deg, rgba(6, 9, 19, 0.96) 0%, rgba(15, 23, 42, 0.96) 55%, rgba(30, 27, 75, 0.98) 100%),
+        repeating-linear-gradient(90deg, rgba(56, 189, 248, 0.03) 0 1px, transparent 1px 40px);
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
       z-index: 9999;
-      transition: opacity 0.5s ease;
+      transition: opacity 0.45s ease;
     }
 
     #loading-screen.hidden {
@@ -76,70 +80,80 @@
     }
 
     #loading-screen h1 {
-      font-family: 'Russo One', sans-serif;
-      font-size: 48px;
-      color: #38bdf8;
-      text-shadow: 0 0 20px rgba(56, 189, 248, 0.5), 0 0 40px rgba(56, 189, 248, 0.3);
-      margin-bottom: 8px;
-      letter-spacing: 4px;
+      font-family: 'Racing Sans One', 'Chakra Petch', sans-serif;
+      font-size: 54px;
+      color: #facc15;
+      text-shadow: 0 4px 0 #b45309, 0 0 28px rgba(250, 204, 21, 0.45);
+      margin-bottom: 6px;
+      letter-spacing: 3px;
     }
 
     #loading-screen .subtitle {
-      font-family: 'Orbitron', sans-serif;
-      font-size: 16px;
-      color: #94a3b8;
-      margin-bottom: 40px;
-      letter-spacing: 6px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      color: #38bdf8;
+      margin-bottom: 36px;
+      letter-spacing: 8px;
       text-transform: uppercase;
+      padding: 4px 16px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.65);
     }
 
     #loading-bar-container {
-      width: 300px;
-      height: 6px;
-      background: #1e293b;
-      border-radius: 3px;
+      width: 320px;
+      height: 10px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 999px;
       overflow: hidden;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
     }
 
     #loading-bar {
       width: 0%;
       height: 100%;
-      background: linear-gradient(90deg, #0284c7, #38bdf8);
-      border-radius: 3px;
-      transition: width 0.3s ease;
+      background: linear-gradient(90deg, #0284c7, #38bdf8, #facc15);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.7);
     }
 
     #loading-percent {
-      font-family: 'Orbitron', sans-serif;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
       font-size: 14px;
-      color: #64748b;
-      margin-bottom: 30px;
+      color: #e2e8f0;
+      margin-bottom: 24px;
+      letter-spacing: 1px;
     }
 
     #loading-tip {
-      font-family: 'Orbitron', sans-serif;
-      font-size: 12px;
-      color: #475569;
-      max-width: 400px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 600;
+      font-size: 13px;
+      color: #94a3b8;
+      max-width: 420px;
       text-align: center;
-      line-height: 1.6;
-      margin-top: 20px;
+      line-height: 1.5;
+      margin-top: 8px;
     }
 
     /* Error overlay */
     #error-overlay {
       position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(10, 15, 29, 0.95);
+      inset: 0;
+      background: rgba(6, 9, 19, 0.96);
+      backdrop-filter: blur(8px);
       display: none;
       flex-direction: column;
       justify-content: center;
       align-items: center;
       z-index: 10000;
+      padding: 24px;
     }
 
     #error-overlay.visible {
@@ -147,57 +161,60 @@
     }
 
     #error-overlay h2 {
-      font-family: 'Russo One', sans-serif;
-      font-size: 32px;
+      font-family: 'Racing Sans One', 'Chakra Petch', sans-serif;
+      font-size: 36px;
       color: #ef4444;
-      margin-bottom: 16px;
+      text-shadow: 0 0 24px rgba(239, 68, 68, 0.45);
+      margin-bottom: 14px;
+      letter-spacing: 2px;
     }
 
     #error-overlay p {
-      font-family: 'Orbitron', sans-serif;
-      font-size: 14px;
-      color: #94a3b8;
-      max-width: 500px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      color: #cbd5e1;
+      max-width: 520px;
       text-align: center;
       line-height: 1.6;
       margin-bottom: 24px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 14px 18px;
     }
 
     #error-overlay button {
-      font-family: 'Russo One', sans-serif;
-      padding: 12px 32px;
-      font-size: 16px;
-      background: #0284c7;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      padding: 12px 34px;
+      font-size: 15px;
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
       color: white;
-      border: 2px solid #38bdf8;
+      border: 1px solid #7dd3fc;
       border-radius: 8px;
       cursor: pointer;
-      transition: all 0.2s;
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
 
     #error-overlay button:hover {
-      background: #38bdf8;
-      transform: scale(1.05);
-    }
-
-    /* Dark mode support */
-    @media (prefers-color-scheme: dark) {
-      body {
-        background: #0a0f1d;
-      }
+      transform: translateY(-2px);
+      box-shadow: 0 10px 26px rgba(56, 189, 248, 0.5);
     }
 
     /* Mobile adjustments */
     @media (max-width: 600px) {
       #loading-screen h1 {
-        font-size: 32px;
+        font-size: 34px;
       }
       #loading-screen .subtitle {
-        font-size: 12px;
-        letter-spacing: 4px;
+        font-size: 11px;
+        letter-spacing: 5px;
       }
       #loading-bar-container {
-        width: 250px;
+        width: 260px;
       }
     }
   </style>
@@ -205,8 +222,8 @@
 <body>
   <!-- Loading screen -->
   <div id="loading-screen">
-    <h1>🏎️ STREET RACING</h1>
-    <div class="subtitle">Drag Championship</div>
+    <h1>STREET RACING: DRAG</h1>
+    <div class="subtitle">Pixel Drag Championship</div>
     <div id="loading-bar-container">
       <div id="loading-bar"></div>
     </div>

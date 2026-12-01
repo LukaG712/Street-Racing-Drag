@@ -32,7 +32,7 @@ export default class StatisticsScene extends Phaser.Scene {
     // Title
     this.add.text(cx, 36, 'STATISTICS', {
       fontSize: '30px',
-      fontFamily: '"Russo One", sans-serif',
+      fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#facc15'
     }).setOrigin(0.5);
@@ -71,7 +71,7 @@ export default class StatisticsScene extends Phaser.Scene {
     // Per-mode stats
     this.add.text(cx, yPos, 'PER-MODE STATS', {
       fontSize: '15px',
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     }).setOrigin(0.5);
@@ -95,7 +95,7 @@ export default class StatisticsScene extends Phaser.Scene {
     } else {
       this.add.text(cx, yPos + 24, 'No race data yet. Complete some races to see stats!', {
         fontSize: '14px',
-        fontFamily: '"Orbitron", sans-serif',
+        fontFamily: '"Chakra Petch", sans-serif',
         color: '#64748b'
       }).setOrigin(0.5);
       yPos += 56;
@@ -104,7 +104,7 @@ export default class StatisticsScene extends Phaser.Scene {
     // Recent races list
     this.add.text(cx, yPos, 'RECENT RACES', {
       fontSize: '15px',
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     }).setOrigin(0.5);
@@ -116,7 +116,7 @@ export default class StatisticsScene extends Phaser.Scene {
     } else {
       this.add.text(cx, yPos + 24, 'No races recorded yet.', {
         fontSize: '14px',
-        fontFamily: '"Orbitron", sans-serif',
+        fontFamily: '"Chakra Petch", sans-serif',
         color: '#64748b'
       }).setOrigin(0.5);
       yPos += 60;
@@ -164,7 +164,7 @@ export default class StatisticsScene extends Phaser.Scene {
 
     this.add.text(x, y + 15, 'WIN / LOSS RATIO', {
       fontSize: '12px',
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#94a3b8'
     }).setOrigin(0.5);
@@ -172,7 +172,7 @@ export default class StatisticsScene extends Phaser.Scene {
     if (totalRaces === 0) {
       this.add.text(x, y + 50, 'No races yet', {
         fontSize: '14px',
-        fontFamily: '"Orbitron", sans-serif',
+        fontFamily: '"Chakra Petch", sans-serif',
         color: '#64748b'
       }).setOrigin(0.5);
       return;
@@ -212,7 +212,7 @@ export default class StatisticsScene extends Phaser.Scene {
     const winPercent = Math.round((totalWins / totalRaces) * 100);
     this.add.text(pieX, pieY, `${winPercent}%`, {
       fontSize: '14px',
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#ffffff'
     }).setOrigin(0.5);
@@ -221,17 +221,17 @@ export default class StatisticsScene extends Phaser.Scene {
     const legendX = x + 30;
     this.add.text(legendX, y + 45, `🏆 Wins: ${totalWins}`, {
       fontSize: '12px',
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       color: '#22c55e'
     });
     this.add.text(legendX, y + 65, `💀 Losses: ${totalLosses}`, {
       fontSize: '12px',
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       color: '#ef4444'
     });
     this.add.text(legendX, y + 85, `🏁 Total: ${totalRaces}`, {
       fontSize: '12px',
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       color: '#94a3b8'
     });
   }
@@ -246,7 +246,7 @@ export default class StatisticsScene extends Phaser.Scene {
 
     this.add.text(x, y + 15, 'RECENT RACE TIMES', {
       fontSize: '12px',
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#94a3b8'
     }).setOrigin(0.5);
@@ -275,7 +275,7 @@ export default class StatisticsScene extends Phaser.Scene {
       const timeLabel = (maxTime - (maxTime - minTime) * (i / 4)).toFixed(1) + 's';
       this.add.text(chartX - 5, gy, timeLabel, {
         fontSize: '9px',
-        fontFamily: '"Orbitron", sans-serif',
+        fontFamily: '"Chakra Petch", sans-serif',
         color: '#475569'
       }).setOrigin(1, 0.5);
     }
@@ -296,7 +296,7 @@ export default class StatisticsScene extends Phaser.Scene {
       // Time label on top
       this.add.text(bx + barW / 2, by - 5, replay.totalTime.toFixed(1), {
         fontSize: '9px',
-        fontFamily: '"Orbitron", sans-serif',
+        fontFamily: '"Chakra Petch", sans-serif',
         fontStyle: 'bold',
         color: replay.won ? '#22c55e' : '#ef4444'
       }).setOrigin(0.5, 1);
@@ -353,7 +353,7 @@ export default class StatisticsScene extends Phaser.Scene {
 
     this.add.text(barX, barY - 15, 'WIN RATE', {
       fontSize: '11px',
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       color: '#94a3b8'
     });
 
@@ -372,7 +372,7 @@ export default class StatisticsScene extends Phaser.Scene {
 
     this.add.text(barX + barW / 2, barY + barH / 2, `${Math.round(winRate)}% (${totalWins}/${totalRaces})`, {
       fontSize: '11px',
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#ffffff'
     }).setOrigin(0.5);
@@ -391,12 +391,12 @@ export default class StatisticsScene extends Phaser.Scene {
       const sx = barX + i * colWidth + colWidth / 2;
       this.add.text(sx, statsY, item.label, {
         fontSize: '10px',
-        fontFamily: '"Orbitron", sans-serif',
+        fontFamily: '"Chakra Petch", sans-serif',
         color: '#64748b'
       }).setOrigin(0.5);
       this.add.text(sx, statsY + 20, item.value, {
         fontSize: '16px',
-        fontFamily: '"Orbitron", sans-serif',
+        fontFamily: '"Chakra Petch", sans-serif',
         fontStyle: 'bold',
         color: item.color
       }).setOrigin(0.5);
@@ -406,7 +406,7 @@ export default class StatisticsScene extends Phaser.Scene {
     const totalReward = stats.totalRaces > 0 ? '🏁' : '';
     this.add.text(x, y + 120, `${totalRaces} Races Completed`, {
       fontSize: '12px',
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       color: '#94a3b8'
     }).setOrigin(0.5);
   }
@@ -423,7 +423,7 @@ export default class StatisticsScene extends Phaser.Scene {
     // Challenge icon and name
     this.add.text(x - cardWidth / 2 + 20, y + 20, `${challenge.icon} ${challenge.name}`, {
       fontSize: '14px',
-      fontFamily: '"Russo One", sans-serif',
+      fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: completed ? '#22c55e' : '#facc15'
     });
@@ -431,14 +431,14 @@ export default class StatisticsScene extends Phaser.Scene {
     // Description
     this.add.text(x - cardWidth / 2 + 20, y + 42, challenge.description, {
       fontSize: '12px',
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       color: '#94a3b8'
     });
 
     // Reward info
     this.add.text(x - cardWidth / 2 + 20, y + 62, `Reward: $${challenge.reward} | Rep: +${challenge.repReward}`, {
       fontSize: '11px',
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       color: '#38bdf8'
     });
 
@@ -447,7 +447,7 @@ export default class StatisticsScene extends Phaser.Scene {
     const statusColor = completed ? '#22c55e' : '#f59e0b';
     this.add.text(x + cardWidth / 2 - 20, y + 20, statusText, {
       fontSize: '11px',
-      fontFamily: '"Orbitron", sans-serif',
+      fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: statusColor
     }).setOrigin(1, 0.5);
@@ -457,7 +457,7 @@ export default class StatisticsScene extends Phaser.Scene {
     if (streakDisplay) {
       this.add.text(x + cardWidth / 2 - 20, y + 42, streakDisplay, {
         fontSize: '11px',
-        fontFamily: '"Orbitron", sans-serif',
+        fontFamily: '"Chakra Petch", sans-serif',
         fontStyle: 'bold',
         color: '#f59e0b'
       }).setOrigin(1, 0.5);
@@ -479,7 +479,7 @@ export default class StatisticsScene extends Phaser.Scene {
     headers.forEach((header, i) => {
       this.add.text(colX, y + 12, header, {
         fontSize: '10px',
-        fontFamily: '"Orbitron", sans-serif',
+        fontFamily: '"Chakra Petch", sans-serif',
         fontStyle: 'bold',
         color: '#64748b'
       });
@@ -507,7 +507,7 @@ export default class StatisticsScene extends Phaser.Scene {
         const color = i === 0 ? '#e2e8f0' : (i === 4 && val !== 'N/A' ? '#22c55e' : '#94a3b8');
         this.add.text(colX, rowY, val, {
           fontSize: '11px',
-          fontFamily: '"Orbitron", sans-serif',
+          fontFamily: '"Chakra Petch", sans-serif',
           color
         });
         colX += tableWidth * colWidths[i];
@@ -540,14 +540,14 @@ export default class StatisticsScene extends Phaser.Scene {
       // Mode name
       this.add.text(x - listWidth / 2 + 40, rowY, modeName, {
         fontSize: '11px',
-        fontFamily: '"Orbitron", sans-serif',
+        fontFamily: '"Chakra Petch", sans-serif',
         color: '#e2e8f0'
       });
 
       // Time
       this.add.text(x - listWidth / 2 + 200, rowY, `${replay.totalTime.toFixed(2)}s`, {
         fontSize: '11px',
-        fontFamily: '"Orbitron", sans-serif',
+        fontFamily: '"Chakra Petch", sans-serif',
         fontStyle: 'bold',
         color: resultColor
       });
@@ -555,7 +555,7 @@ export default class StatisticsScene extends Phaser.Scene {
       // Car name
       this.add.text(x - listWidth / 2 + 300, rowY, replay.carName || '', {
         fontSize: '10px',
-        fontFamily: '"Orbitron", sans-serif',
+        fontFamily: '"Chakra Petch", sans-serif',
         color: '#64748b'
       });
 
@@ -564,7 +564,7 @@ export default class StatisticsScene extends Phaser.Scene {
       const dateStr = `${date.getMonth() + 1}/${date.getDate()}`;
       this.add.text(x + listWidth / 2 - 15, rowY, dateStr, {
         fontSize: '10px',
-        fontFamily: '"Orbitron", sans-serif',
+        fontFamily: '"Chakra Petch", sans-serif',
         color: '#475569'
       }).setOrigin(1, 0.5);
     });
@@ -582,7 +582,7 @@ export default class StatisticsScene extends Phaser.Scene {
 
     const btn = this.add.text(x, y + h / 2, text, {
       fontSize: '14px',
-      fontFamily: '"Russo One", sans-serif',
+      fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: textColor
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
