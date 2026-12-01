@@ -355,3 +355,41 @@ test('CarPhysics: shiftDown lowers gear and raises RPM proportionally', () => {
   while (physics.gearIndex > 0) physics.shiftDown();
   assert.equal(physics.shiftDown(), false);
 });
+
+test('pinkSlip.js: bosses, custom wheel styles, and daily login bonus work and persist cleanly', async () => {
+  const { PINK_SLIP_BOSSES, WHEEL_STYLES, getBossById, getWheelById, getDailyBonusReward } = await import('../pinkSlip.js');
+  assert.equal(PINK_SLIP_BOSSES.length, 5);
+  assert.equal(WHEEL_STYLES.length, 7);
+
+  for (const boss of PINK_SLIP_BOSSES) {
+    assert.ok(getBossById(boss.id) === boss);
+    assert.ok(boss.stats.power > 0 && boss.stats.weight > 0);
+    assert.ok(partsData.cars.some((c) => c.id === boss.rewardCarId), `Boss ${boss.id} rewardCarId ${boss.rewardCarId} must exist in parts.json`);
+  }
+
+  assert.equal(getWheelById('gold').color, '#facc15');
+  assert.equal(getWheelById('unknown').id, 'silver');
+
+  assert.equal(getDailyBonusReward(1), 1000);
+  assert.equal(getDailyBonusReward(5), 7500);
+  assert.equal(getDailyBonusReward(99), 7500);
+
+  // Save persistence for bosses, wheels, and daily bonus dedupe
+  save.addDefeatedBoss('boss_kai');
+  save.addDefeatedBoss('boss_kai');
+  assert.deepEqual(save.getDefeatedBosses().filter((id) => id === 'boss_kai'), ['boss_kai']);
+
+  save.addOwnedWheel('gold');
+  save.setCarWheelStyle(1, 'gold');
+  assert.equal(save.getCarWheelStyle(1), 'gold');
+  assert.ok(save.getOwnedWheelIds().includes('gold'));
+
+  assert.equal(save.canClaimDailyBonus('2099-01-01'), true);
+  const firstClaim = save.claimDailyBonus(1000, '2099-01-01');
+  assert.equal(firstClaim.claimed, true);
+  assert.equal(firstClaim.streak, 1);
+  assert.equal(save.canClaimDailyBonus('2099-01-01'), false);
+  const dupClaim = save.claimDailyBonus(1000, '2099-01-01');
+  assert.equal(dupClaim.claimed, false);
+});
+

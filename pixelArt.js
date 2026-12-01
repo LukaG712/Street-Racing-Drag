@@ -943,10 +943,11 @@ export function registerCorePixelArt(scene, partsData = null) {
 /**
  * Create (or retrieve cached) crisp pixel-art car sprite texture for a given silhouette & paint color.
  */
-export function createPixelCarTexture(scene, style, bodyColor, pixelScale = 2) {
+export function createPixelCarTexture(scene, style, bodyColor, pixelScale = 2, wheelColor = '#94a3b8') {
   const safeStyle = CAR_GRIDS[style] ? style : 'coupe';
   const hex = parseColorToHex(bodyColor, 0xd97706);
-  const key = `px_car_${safeStyle}_${hex.toString(16).padStart(6, '0')}_s${pixelScale}`;
+  const wheelTag = String(wheelColor || '#94a3b8').replace('#', '');
+  const key = `px_car_${safeStyle}_${hex.toString(16).padStart(6, '0')}_w${wheelTag}_s${pixelScale}`;
   if (scene?.textures?.exists(key)) return key;
 
   const palette = {
@@ -962,7 +963,7 @@ export function createPixelCarTexture(scene, style, bodyColor, pixelScale = 2) {
     S: '#e2e8f0',
     P: '#f97316',
     w: '#18181b',
-    A: '#94a3b8',
+    A: wheelColor || '#94a3b8',
   };
 
   return renderPixelGrid(scene, key, CAR_GRIDS[safeStyle], palette, pixelScale);

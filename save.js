@@ -973,3 +973,67 @@ export function setCarBodyStyle(carId, styleId) {
   data.carBodyStyle[carId] = styleId || null;
   return persistSlot();
 }
+
+// ==================== Pink Slip Bosses, Wheels & Daily Bonus ====================
+
+export function getDefeatedBosses() {
+  return getData().defeatedBosses || [];
+}
+
+export function addDefeatedBoss(bossId) {
+  const data = getData();
+  if (!Array.isArray(data.defeatedBosses)) data.defeatedBosses = [];
+  if (bossId && !data.defeatedBosses.includes(bossId)) {
+    data.defeatedBosses.push(bossId);
+    persistSlot();
+    return true;
+  }
+  return false;
+}
+
+export function getCarWheelStyle(carId) {
+  return getData().carWheelStyle?.[carId] || 'silver';
+}
+
+export function setCarWheelStyle(carId, wheelId) {
+  const data = getData();
+  if (!data.carWheelStyle) data.carWheelStyle = {};
+  data.carWheelStyle[carId] = wheelId || 'silver';
+  return persistSlot();
+}
+
+export function getOwnedWheelIds() {
+  return getData().ownedWheelIds || ['silver'];
+}
+
+export function addOwnedWheel(wheelId) {
+  const data = getData();
+  if (!Array.isArray(data.ownedWheelIds)) data.ownedWheelIds = ['silver'];
+  if (wheelId && !data.ownedWheelIds.includes(wheelId)) {
+    data.ownedWheelIds.push(wheelId);
+    return persistSlot();
+  }
+  return Promise.resolve();
+}
+
+export function getLastDailyClaim() {
+  return getData().lastDailyClaim || null;
+}
+
+export function getDailyStreak() {
+  return Number(getData().dailyStreak) || 0;
+}
+
+export function canClaimDailyBonus(todayStr = new Date().toISOString().slice(0, 10)) {
+  return getLastDailyClaim() !== todayStr;
+}
+
+export function claimDailyBonus(rewardAmount, todayStr = new Date().toISOString().slice(0, 10)) {
+  const data = getData();
+  if (data.lastDailyClaim === todayStr) return { claimed: false, streak: getDailyStreak(), reward: 0 };
+  data.dailyStreak = (Number(data.dailyStreak) || 0) + 1;
+  data.lastDailyClaim = todayStr;
+  data.money = (Number(data.money) || 0) + Number(rewardAmount || 0);
+  persistSlot();
+  return { claimed: true, streak: data.dailyStreak, reward: Number(rewardAmount || 0) };
+}

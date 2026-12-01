@@ -423,7 +423,8 @@ export class RaceTrack {
 
     const carColor = this.customCarColor || 0xd97706;
     const style = this.customBodyStyle || getCarStyleForId(this.scene?.carId || 1);
-    const texKey = createPixelCarTexture(this.scene, style, carColor, 2);
+    const wheelColor = this.customWheelColor || '#94a3b8';
+    const texKey = createPixelCarTexture(this.scene, style, carColor, 2, wheelColor);
     if (texKey) {
       const carSprite = this.scene.add.image(0, -1, texKey).setOrigin(0.5);
       this.carVisual.add(carSprite);
@@ -473,13 +474,15 @@ export class RaceTrack {
     g.fillEllipse(0, 16, 92, 16);
     this.opponentCarVisual.add(g);
 
+    const boss = this.scene?.pinkSlipBoss || null;
     const rivalStyles = ['jdm', 'muscle', 'drift', 'supercar', 'coupe', 'promod'];
     const rivalColors = [0xdc2626, 0x7c3aed, 0x059669, 0x2563eb, 0xea580c, 0xe11d48];
     const rivalIdx = Math.abs((this.scene?.rival?.requiredRep || 0) / 50) % rivalStyles.length;
-    const style = rivalStyles[Math.floor(rivalIdx)] || 'jdm';
-    const color = rivalColors[Math.floor(rivalIdx)] || 0xdc2626;
+    const style = boss ? boss.bodyStyle : (rivalStyles[Math.floor(rivalIdx)] || 'jdm');
+    const color = boss ? boss.paintColor : (rivalColors[Math.floor(rivalIdx)] || 0xdc2626);
+    const wheelColor = boss ? boss.wheelColor : '#94a3b8';
 
-    const texKey = createPixelCarTexture(this.scene, style, color, 2);
+    const texKey = createPixelCarTexture(this.scene, style, color, 2, wheelColor);
     if (texKey) {
       this.opponentCarVisual.add(this.scene.add.image(0, -1, texKey).setOrigin(0.5));
     }

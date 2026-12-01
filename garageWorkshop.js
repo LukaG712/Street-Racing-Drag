@@ -145,7 +145,7 @@ export class GarageWorkshop {
     this.container.add(props);
   }
 
-  renderCarVisual(color = 0xd97706, carId = 1, customStyle = null) {
+  renderCarVisual(color = 0xd97706, carId = 1, customStyle = null, wheelColor = '#94a3b8') {
     if (!this.carVisual) return;
     this.carVisual.removeAll(true);
 
@@ -156,14 +156,14 @@ export class GarageWorkshop {
     this.carVisual.add(shadow);
 
     const style = customStyle || getCarStyleForId(carId);
-    const texKey = createPixelCarTexture(this.scene, style, color, 3);
+    const texKey = createPixelCarTexture(this.scene, style, color, 3, wheelColor);
     if (texKey) {
       const sprite = this.scene.add.image(0, -2, texKey).setOrigin(0.5);
       this.carVisual.add(sprite);
     }
   }
 
-  updateCar(carId, customPaint = null, customStyle = null) {
+  updateCar(carId, customPaint = null, customStyle = null, wheelColor = '#94a3b8') {
     // Distinct sporty colors based on car tier/id
     const colors = [
       0xd97706, // Amber Gold
@@ -188,7 +188,7 @@ export class GarageWorkshop {
     } else if (typeof customPaint === 'number') {
       color = customPaint;
     }
-    this.renderCarVisual(color, carId, customStyle);
+    this.renderCarVisual(color, carId, customStyle, wheelColor);
   }
 
   destroy() {

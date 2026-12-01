@@ -8,6 +8,7 @@ import { GarageWorkshop } from '../garageWorkshop.js';
 import { buildCar } from '../carBuilder.js';
 import { registerCorePixelArt, getEngineSpriteKey, getTurboSpriteKey, createPixelCarTexture, getCarStyleForId } from '../pixelArt.js';
 import { CHASSIS_UPGRADES, BODY_STYLES } from '../chassis.js';
+import { WHEEL_STYLES, getWheelById } from '../pinkSlip.js';
 import SFX from '../sfx.js';
 
 export default class GarageScene extends Phaser.Scene {
@@ -59,7 +60,8 @@ export default class GarageScene extends Phaser.Scene {
 
     const curCar = getCurrentCarId();
     if (this.workshop && curCar) {
-      this.workshop.updateCar(curCar, save.getCarPaint(curCar), save.getCarBodyStyle(curCar));
+      const wheelColor = getWheelById(save.getCarWheelStyle(curCar)).color;
+      this.workshop.updateCar(curCar, save.getCarPaint(curCar), save.getCarBodyStyle(curCar), wheelColor);
     }
 
     // Enable vertical scrolling if panels extend past viewport height
@@ -262,25 +264,36 @@ export default class GarageScene extends Phaser.Scene {
       fontSize: '18px', fontFamily: '"Russo One", sans-serif', color: '#38bdf8'
     }).setOrigin(0.5));
 
-    // Tabs: Chassis Upgrades | Body Silhouettes (10)
+    // Tabs: Chassis Upgrades | Body Styles (10) | Wheels (7)
     const tabY = cy - panelH / 2 + 54;
-    const upTab = this.add.text(cx - 110, tabY, 'CHASSIS UPGRADES', {
-      fontSize: '11px', fontFamily: '"Russo One", sans-serif',
+    const upTab = this.add.text(cx - 185, tabY, 'CHASSIS UPGRADES', {
+      fontSize: '10px', fontFamily: '"Russo One", sans-serif',
       color: activeTab === 'upgrades' ? '#0a0f1d' : '#94a3b8',
       backgroundColor: activeTab === 'upgrades' ? '#38bdf8' : '#1e293b',
-      padding: { x: 12, y: 6 }
+      padding: { x: 10, y: 6 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     upTab.on('pointerdown', () => this.showChassisShopModal(carId, 'upgrades'));
     modal.add(upTab);
 
-    const bodyTab = this.add.text(cx + 110, tabY, 'BODY STYLES (10)', {
-      fontSize: '11px', fontFamily: '"Russo One", sans-serif',
+    const bodyTab = this.add.text(cx, tabY, 'BODY STYLES (10)', {
+      fontSize: '10px', fontFamily: '"Russo One", sans-serif',
       color: activeTab === 'bodies' ? '#0a0f1d' : '#94a3b8',
       backgroundColor: activeTab === 'bodies' ? '#facc15' : '#1e293b',
-      padding: { x: 12, y: 6 }
+      padding: { x: 10, y: 6 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     bodyTab.on('pointerdown', () => this.showChassisShopModal(carId, 'bodies'));
     modal.add(bodyTab);
+
+    const wheelTab = this.add.text(cx + 185, tabY, `WHEELS (${WHEEL_STYLES.length})`, {
+      fontSize: '10px', fontFamily: '"Russo One", sans-serif',
+      color: activeTab === 'wheels' ? '#0a0f1d' : '#94a3b8',
+      backgroundColor: activeTab === 'wheels' ? '#22c55e' : '#1e293b',
+      padding: { x: 10, y: 6 }
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    wheelTab.on('pointerdown', () => this.showChassisShopModal(carId, 'wheels'));
+    modal.add(wheelTab);
+
+    const curWheelColor = getWheelById(save.getCarWheelStyle(carId)).color;
 
     if (activeTab === 'upgrades') {
       const ownedChassis = save.getOwnedChassisIds();
@@ -327,7 +340,7 @@ export default class GarageScene extends Phaser.Scene {
         });
         modal.add(btn);
       });
-    } else {
+    } else if (activeTab === 'bodies') {
       // 10 Pixel-Art Car Body Styles in a 2x5 grid with live sprites!
       const currentStyle = save.getCarBodyStyle(carId) || getCarStyleForId(carId);
       const paint = save.getCarPaint(carId) || 0x38bdf8;
@@ -349,7 +362,7 @@ export default class GarageScene extends Phaser.Scene {
           .setInteractive({ useHandCursor: true });
         modal.add(cellBg);
 
-        const texKey = createPixelCarTexture(this, style.id, paint, 2);
+        const texKey = createPixelCarTexture(this, style.id, paint, 2, curWheelColor);
         if (texKey) {
           modal.add(this.add.image(bx - cellW / 2 + 64, by, texKey).setScale(0.95));
         }
@@ -362,11 +375,66 @@ export default class GarageScene extends Phaser.Scene {
         cellBg.on('pointerdown', () => {
           save.setCarBodyStyle(carId, style.id);
           if (this.workshop) {
-            this.workshop.updateCar(carId, save.getCarPaint(carId), style.id);
+            this.workshop.updateCar(carId, save.getCarPaint(carId), style.id, curWheelColor);
           }
           this.showNotification(`Body style: ${style.name}`, '#facc15');
           this.showChassisShopModal(carId, 'bodies');
         });
+      });
+    } else {
+      // Custom Pixel Wheels / Rims Shop (7 styles with live car preview)
+      const currentWheelId = save.getCarWheelStyle(carId);
+      const ownedWheels = save.getOwnedWheelIds();
+      const currentStyle = save.getCarBodyStyle(carId) || getCarStyleForId(carId);
+      const paint = save.getCarPaint(carId) || 0x38bdf8;
+
+      WHEEL_STYLES.forEach((wheel, idx) => {
+        const ry = cy - 122 + idx * 44;
+        const owned = ownedWheels.includes(wheel.id) || wheel.price === 0;
+        const equipped = currentWheelId === wheel.id;
+
+        // Live pixel car preview with this wheel rim color
+        const texKey = createPixelCarTexture(this, currentStyle, paint, 2, wheel.color);
+        if (texKey) {
+          modal.add(this.add.image(cx - panelW / 2 + 66, ry, texKey).setScale(0.85));
+        }
+
+        // Rim color swatch
+        const swatchHex = parseInt(wheel.color.replace('#', ''), 16);
+        modal.add(this.add.circle(cx - panelW / 2 + 132, ry, 8, swatchHex).setStrokeStyle(2, 0xffffff));
+
+        modal.add(this.add.text(cx - panelW / 2 + 150, ry, wheel.name, {
+          fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+          color: equipped ? '#22c55e' : '#e2e8f0'
+        }).setOrigin(0, 0.5));
+
+        const actionLabel = equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY $${wheel.price.toLocaleString()}`;
+        const actionBg = equipped ? '#1e293b' : owned ? '#0284c7' : '#047857';
+        const btn = this.add.text(cx + panelW / 2 - 22, ry, actionLabel, {
+          fontSize: '11px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+          backgroundColor: actionBg, padding: { x: 10, y: 5 }
+        }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
+
+        btn.on('pointerdown', () => {
+          if (equipped) return;
+          if (!owned) {
+            const money = save.getMoney();
+            if (money < wheel.price) {
+              this.showNotification(`Need $${wheel.price.toLocaleString()} for ${wheel.name}`, '#ef4444');
+              return;
+            }
+            save.setMoney(money - wheel.price);
+            save.addOwnedWheel(wheel.id);
+          }
+          save.setCarWheelStyle(carId, wheel.id);
+          this.updateMoneyDisplay();
+          if (this.workshop) {
+            this.workshop.updateCar(carId, save.getCarPaint(carId), save.getCarBodyStyle(carId), wheel.color);
+          }
+          this.showNotification(`Wheels equipped: ${wheel.name}`, '#22c55e');
+          this.showChassisShopModal(carId, 'wheels');
+        });
+        modal.add(btn);
       });
     }
 
@@ -877,7 +945,8 @@ export default class GarageScene extends Phaser.Scene {
     this.updateInstalledUpgradesDisplay();
     this.refreshUpgradeShop();
     if (this.workshop) {
-      this.workshop.updateCar(next, save.getCarPaint(next));
+      const wheelColor = getWheelById(save.getCarWheelStyle(next)).color;
+      this.workshop.updateCar(next, save.getCarPaint(next), save.getCarBodyStyle(next), wheelColor);
     }
   }
 
@@ -1015,7 +1084,10 @@ export default class GarageScene extends Phaser.Scene {
         save.setCarPaint(current, p.color);
         save.setHasCustomPaint();
         this.showNotification(`Paint: ${p.name}`, '#22c55e');
-        if (this.workshop) this.workshop.updateCar(current, p.color);
+        if (this.workshop) {
+          const wheelColor = getWheelById(save.getCarWheelStyle(current)).color;
+          this.workshop.updateCar(current, p.color, save.getCarBodyStyle(current), wheelColor);
+        }
       });
     });
     yy += 40;
@@ -1562,7 +1634,10 @@ export default class GarageScene extends Phaser.Scene {
         this.updateTurboDisplay();
         this.updateInstalledUpgradesDisplay();
         this.refreshUpgradeShop();
-        if (this.workshop) this.workshop.updateCar(id, save.getCarPaint(id));
+        if (this.workshop) {
+          const wheelColor = getWheelById(save.getCarWheelStyle(id)).color;
+          this.workshop.updateCar(id, save.getCarPaint(id), save.getCarBodyStyle(id), wheelColor);
+        }
       });
       this.tradeButtons.push(btn);
       yy += 20;

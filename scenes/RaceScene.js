@@ -25,6 +25,7 @@ import SFX from '../sfx.js';
 import ReplaySystem from '../replaySystem.js';
 import { checkChallengeCompletion, completeChallenge, getChallengeReward, getStreakBonus } from '../dailyChallenges.js';
 import { evaluateSponsorRace, getSponsorById } from '../sponsors.js';
+import { getBossById, getWheelById } from '../pinkSlip.js';
 
 export default class RaceScene extends Phaser.Scene {
   constructor() {
@@ -52,6 +53,7 @@ export default class RaceScene extends Phaser.Scene {
     this.raceConfig = raceModes[this.raceMode] || raceModes.quartermile;
     this.targetDistanceMeters = this.raceConfig.distance_m || 402.3;
     this.pixelsPerMeter = (this.finishDistance - this.startDistance) / Math.max(50, this.targetDistanceMeters);
+    this.pinkSlipBoss = getBossById(this.registry.get('pinkSlipBossId'));
 
     // Car sprite (hidden, used for physics)
     this.car = this.add.rectangle(this.startDistance, 300, 32, 64, 0xff0000).setVisible(false);
@@ -150,7 +152,7 @@ export default class RaceScene extends Phaser.Scene {
     const savedUiVol = save.getUiVolume();
     this.sfx.setUiVolume(savedUiVol / 100);
 
-    // Track & HUD - Apply visual settings, custom car paint & custom chassis body style
+    // Track & HUD - Apply visual settings, custom car paint, body style & wheel rims
     this.raceTrack = new RaceTrack(this);
     const trackId = save.getTrack();
     const timeOfDay = save.getTimeOfDay();
@@ -161,6 +163,7 @@ export default class RaceScene extends Phaser.Scene {
     this.reducedMotion = getReducedMotion();
 
     this.raceTrack.customBodyStyle = save.getCarBodyStyle(selectedCar);
+    this.raceTrack.customWheelColor = getWheelById(save.getCarWheelStyle(selectedCar)).color;
     const customPaint = save.getCarPaint(selectedCar);
     if (customPaint) {
       this.raceTrack.setCustomCarColor(customPaint);
@@ -240,8 +243,19 @@ export default class RaceScene extends Phaser.Scene {
 
     // === AI RIVAL ===
     const rep = getReputation();
-    this.rival = getRandomRival(rep);
-    this.rivalBehavior = getAIBehavior(this.rival);
+    if (this.pinkSlipBoss) {
+      this.rival = {
+        id: this.pinkSlipBoss.id,
+        name: `PINK SLIP BOSS: ${this.pinkSlipBoss.name}`,
+        requiredRep: this.pinkSlipBoss.requiredRep,
+        taunts: { before: [this.pinkSlipBoss.taunt], win: [this.pinkSlipBoss.taunt], lose: ['You earned those keys!'] },
+        difficulty: 1.0,
+      };
+      this.rivalBehavior = { throttleBase: 0.98, throttleVariance: 0.04, shiftPoint: 0.94, nitrousGear: 2, nitrousChance: 0.25 };
+    } else {
+      this.rival = getRandomRival(rep);
+      this.rivalBehavior = getAIBehavior(this.rival);
+    }
 
     // Show rival info (safe now that raceConfig is initialized)
     this.showRivalIntro();
@@ -734,17 +748,24 @@ export default class RaceScene extends Phaser.Scene {
 
     if (!this.isGhostRace) {
       if (!this.aiPhysics && this.raceStarted && !this.raceFinished) {
-        const aiStats = buildAIStats(this.rival, {
-          power: this.physicsScene.power,
-          torque: this.physicsScene.torque,
-          weight: this.physicsScene.weight,
-          redline: this.physicsScene.redline,
-          gearRatios: this.physicsScene.gearRatios,
-          traction: this.physicsScene.traction,
-          launchRPM: this.physicsScene.launchRPM,
-          launchBoost: this.physicsScene.launchBoost,
-          difficultyMultiplier: getGameState().getDifficultyMultiplier(),
-        });
+        const aiStats = this.pinkSlipBoss
+          ? {
+              ...this.pinkSlipBoss.stats,
+              launchRPM: Math.round(this.pinkSlipBoss.stats.redline * 0.42),
+              launchBoost: 1.08,
+              pixelsPerMeter: this.pixelsPerMeter,
+            }
+          : buildAIStats(this.rival, {
+              power: this.physicsScene.power,
+              torque: this.physicsScene.torque,
+              weight: this.physicsScene.weight,
+              redline: this.physicsScene.redline,
+              gearRatios: this.physicsScene.gearRatios,
+              traction: this.physicsScene.traction,
+              launchRPM: this.physicsScene.launchRPM,
+              launchBoost: this.physicsScene.launchBoost,
+              difficultyMultiplier: getGameState().getDifficultyMultiplier(),
+            });
         aiStats.pixelsPerMeter = this.pixelsPerMeter;
 
         this.aiCar = this.add.rectangle(this.startDistance, 300, 32, 64, 0xff0000).setVisible(false);
@@ -987,6 +1008,33 @@ export default class RaceScene extends Phaser.Scene {
       }
     }
     this.registry.set('careerStageId', null);
+
+    // Pink Slip Boss Battle rewards
+    if (this.pinkSlipBoss) {
+      const boss = this.pinkSlipBoss;
+      this.registry.set('pinkSlipBossId', null);
+      if (won) {
+        save.addDefeatedBoss(boss.id);
+        const ownedCars = save.getOwnedCarIds();
+        if (!ownedCars.includes(boss.rewardCarId)) {
+          ownedCars.push(boss.rewardCarId);
+          save.setOwnedCarIds(ownedCars);
+          const carDef = this.parts?.cars?.find((c) => c.id === boss.rewardCarId);
+          if (carDef?.defaultEngine) {
+            save.setInstalledEngineForCar(boss.rewardCarId, carDef.defaultEngine);
+            save.addOwnedEngine(carDef.defaultEngine);
+          }
+          save.setEngineHealth(boss.rewardCarId, 100);
+        }
+        save.setCarPaint(boss.rewardCarId, boss.paintColor);
+        save.setCarBodyStyle(boss.rewardCarId, boss.bodyStyle);
+        reward += boss.cashReward;
+        repReward += boss.repReward;
+        this.showFloatingCallout(`PINK SLIP WON! ${boss.carName.toUpperCase()} ADDED TO GARAGE!`, '#facc15');
+      } else {
+        this.showFloatingCallout(`DEFEATED BY ${boss.name.toUpperCase()}!`, '#ef4444');
+      }
+    }
 
     // Tournament mode progression
     if (this.registry.get('isTournamentRace')) {

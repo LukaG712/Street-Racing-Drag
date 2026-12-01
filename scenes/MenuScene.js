@@ -4,6 +4,7 @@
 import * as save from '../save.js';
 import SFX from '../sfx.js';
 import { t } from '../i18n.js';
+import { getDailyBonusReward } from '../pinkSlip.js';
 
 export default class MenuScene extends Phaser.Scene {
   constructor() {
@@ -51,12 +52,40 @@ export default class MenuScene extends Phaser.Scene {
       color: '#facc15'
     }).setOrigin(0.5);
 
-    this.add.text(cx, titleY + 34, `$${save.getMoney().toLocaleString()}  |  REP: ${save.getReputation()}`, {
+    this.statusBanner = this.add.text(cx, titleY + 34, `$${save.getMoney().toLocaleString()}  |  REP: ${save.getReputation()}`, {
       fontSize: '13px',
       fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     }).setOrigin(0.5);
+
+    // Daily Login Bonus button (top-right)
+    if (save.canClaimDailyBonus()) {
+      const nextStreak = save.getDailyStreak() + 1;
+      const bonusAmt = getDailyBonusReward(nextStreak);
+      const dailyBtn = this.add.text(width - 18, 22, `DAILY BONUS +$${bonusAmt.toLocaleString()}`, {
+        fontSize: '11px',
+        fontFamily: '"Russo One", sans-serif',
+        color: '#0a0f1d',
+        backgroundColor: '#22c55e',
+        padding: { x: 10, y: 6 }
+      }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
+
+      dailyBtn.on('pointerdown', () => {
+        const res = save.claimDailyBonus(bonusAmt);
+        if (res.claimed) {
+          if (this.sfx) this.sfx.purchase();
+          this.statusBanner.setText(`$${save.getMoney().toLocaleString()}  |  REP: ${save.getReputation()}`);
+          dailyBtn.setText(`DAY ${res.streak} CLAIMED!`).setStyle({ color: '#94a3b8', backgroundColor: '#1e293b' }).disableInteractive();
+        }
+      });
+    } else {
+      this.add.text(width - 18, 22, `DAY ${Math.max(1, save.getDailyStreak())} STREAK`, {
+        fontSize: '10px',
+        fontFamily: '"Orbitron", sans-serif',
+        color: '#64748b'
+      }).setOrigin(1, 0.5);
+    }
 
     // 3. Race Mode Selection Cards (with live Career progress)
     const raceModesData = this.cache.json.get('races');
@@ -119,7 +148,7 @@ export default class MenuScene extends Phaser.Scene {
     // 4. Primary Navigation Buttons + Wager Selector
     const btnStartY = twoCol ? startY : startY + modes.length * (cardH + 7) + 14;
     const navW = twoCol ? 280 : Math.min(300, width - 40);
-    const step = 39;
+    const step = 35;
 
     // Wager selector row
     const wagerOptions = [
@@ -132,7 +161,7 @@ export default class MenuScene extends Phaser.Scene {
     const playerMoney = save.getMoney();
     if (this.selectedWager > playerMoney) this.selectedWager = 0;
 
-    const wagerY = btnStartY - 24;
+    const wagerY = btnStartY - 22;
     const pillW = Math.floor((navW - 18) / 4);
     const wagerStartX = navColX - navW / 2;
     this.wagerPills = [];
@@ -177,6 +206,7 @@ export default class MenuScene extends Phaser.Scene {
       this.registry.set('isGhostRace', false);
       this.registry.set('isTournamentRace', false);
       this.registry.set('careerStageId', null);
+      this.registry.set('pinkSlipBossId', null);
       this.registry.set('raceWager', this.selectedWager);
       if (this.selectedMode === 'career') {
         this.startCareerRace();
@@ -184,31 +214,37 @@ export default class MenuScene extends Phaser.Scene {
         this.registry.set('raceMode', this.selectedMode);
         this.scene.start('RaceScene');
       }
-    }, navW, 38, '15px');
+    }, navW, 35, '14px');
 
     // GARAGE Button
     this.createNavButton(navColX, btnStartY + step * 1 + 4, garageLabel, '#facc15', '#0f172a', () => {
       this.scene.start('GarageScene');
-    }, navW, 34, '13px');
+    }, navW, 31, '12px');
+
+    // PINK SLIP BOSSES Button
+    const bossesDone = save.getDefeatedBosses().length;
+    this.createNavButton(navColX, btnStartY + step * 2 + 4, `PINK SLIP BOSSES (${bossesDone}/5)`, '#ef4444', '#0f172a', () => {
+      this.scene.start('PinkSlipScene');
+    }, navW, 31, '12px');
 
     // CRATE SHOP Button (Pixel Car Racer style)
-    this.createNavButton(navColX, btnStartY + step * 2 + 4, 'ENGINE & TURBO CRATES', '#fbbf24', '#1e1b4b', () => {
+    this.createNavButton(navColX, btnStartY + step * 3 + 4, 'ENGINE & TURBO CRATES', '#fbbf24', '#1e1b4b', () => {
       this.scene.start('CrateScene');
-    }, navW, 33, '12px');
+    }, navW, 31, '12px');
 
     // SPONSORS Button
     const activeSponsor = save.getActiveSponsor();
-    this.createNavButton(navColX, btnStartY + step * 3 + 4, activeSponsor ? 'SPONSORS (ACTIVE)' : 'SPONSOR CONTRACTS', '#f59e0b', '#0f172a', () => {
+    this.createNavButton(navColX, btnStartY + step * 4 + 4, activeSponsor ? 'SPONSORS (ACTIVE)' : 'SPONSOR CONTRACTS', '#f59e0b', '#0f172a', () => {
       this.scene.start('SponsorScene');
-    }, navW, 33, '12px');
+    }, navW, 31, '12px');
 
     // TOURNAMENT Button
-    this.createNavButton(navColX, btnStartY + step * 4 + 4, 'TOURNAMENT', '#a855f7', '#0f172a', () => {
+    this.createNavButton(navColX, btnStartY + step * 5 + 4, 'TOURNAMENT', '#a855f7', '#0f172a', () => {
       this.scene.start('TournamentScene');
-    }, navW, 33, '12px');
+    }, navW, 31, '12px');
 
     // RACE GHOST Button
-    this.createNavButton(navColX, btnStartY + step * 5 + 4, 'RACE YOUR GHOST', '#c084fc', '#0f172a', async () => {
+    this.createNavButton(navColX, btnStartY + step * 6 + 4, 'RACE YOUR GHOST', '#c084fc', '#0f172a', async () => {
       const ReplaySystem = (await import('../replaySystem.js')).default;
       const rs = new ReplaySystem();
       const mode = this.selectedMode === 'career' ? 'quartermile' : this.selectedMode;
@@ -231,23 +267,24 @@ export default class MenuScene extends Phaser.Scene {
       this.registry.set('raceMode', mode);
       this.registry.set('isGhostRace', true);
       this.registry.set('isTournamentRace', false);
+      this.registry.set('pinkSlipBossId', null);
       this.scene.start('RaceScene');
-    }, navW, 33, '12px');
+    }, navW, 31, '12px');
 
     // STATISTICS Button
-    this.createNavButton(navColX, btnStartY + step * 6 + 4, 'STATISTICS', '#22c55e', '#0f172a', () => {
+    this.createNavButton(navColX, btnStartY + step * 7 + 4, 'STATISTICS', '#22c55e', '#0f172a', () => {
       this.scene.start('StatisticsScene');
-    }, navW, 33, '12px');
+    }, navW, 31, '12px');
 
     // SETTINGS Button
-    this.createNavButton(navColX, btnStartY + step * 7 + 4, settingsLabel, '#94a3b8', '#0f172a', () => {
+    this.createNavButton(navColX, btnStartY + step * 8 + 4, settingsLabel, '#94a3b8', '#0f172a', () => {
       this.scene.start('SettingsScene');
-    }, navW, 33, '12px');
+    }, navW, 31, '12px');
 
     // SAVE SLOTS Button
-    this.createNavButton(navColX, btnStartY + step * 8 + 4, 'SAVE SLOTS', '#cbd5e1', '#0f172a', () => {
+    this.createNavButton(navColX, btnStartY + step * 9 + 4, 'SAVE SLOTS', '#cbd5e1', '#0f172a', () => {
       this.scene.start('SaveSelectScene');
-    }, navW, 32, '11px');
+    }, navW, 30, '11px');
   }
 
   startCareerRace() {
