@@ -266,9 +266,12 @@ test('sponsors.js: evaluates per-race bonuses and contract milestones cleanly', 
   assert.ok(save.getCompletedSponsors().includes('griptech_tires'));
 });
 
-test('pixelArt.js & crates.js: sprite key mapping and crate drops work across all tiers', async () => {
-  const { getCarStyleForId, getEngineSpriteKey, getTurboSpriteKey } = await import('../pixelArt.js');
-  const { CRATE_TIERS, rollCrateDrop } = await import('../crates.js');
+test('pixelArt.js & crates.js: all 52 engines have pixel-art layouts, palettes, and crate engine entries', async () => {
+  const {
+    ENGINE_GRIDS, getCarStyleForId, getEngineVisualProfile,
+    getEngineSpriteKey, getCrateEngineSpriteKey, getTurboSpriteKey
+  } = await import('../pixelArt.js');
+  const { CRATE_TIERS, rollCrateDrop, getCrateEnginesCatalog } = await import('../crates.js');
 
   assert.equal(getCarStyleForId(1), 'coupe');
   assert.equal(getCarStyleForId(3), 'muscle');
@@ -276,10 +279,25 @@ test('pixelArt.js & crates.js: sprite key mapping and crate drops work across al
   assert.equal(getCarStyleForId(14), 'supercar');
   assert.equal(getCarStyleForId(15), 'promod');
 
-  assert.equal(getEngineSpriteKey({ cylinders: 4 }), 'px_engine_i4');
-  assert.equal(getEngineSpriteKey({ cylinders: 6 }), 'px_engine_v6');
-  assert.equal(getEngineSpriteKey({ cylinders: 8 }), 'px_engine_v8');
-  assert.equal(getEngineSpriteKey({ cylinders: 16 }), 'px_engine_w16');
+  // Verify every single engine in parts.json has a valid pixel-art grid, palette, and crate entry
+  const catalog = getCrateEnginesCatalog(partsData);
+  assert.equal(catalog.length, partsData.engines.length);
+  assert.equal(catalog.length, 52);
+
+  const usedLayouts = new Set();
+  for (const eng of catalog) {
+    const profile = getEngineVisualProfile(eng);
+    assert.ok(ENGINE_GRIDS[profile.layout], `Missing ENGINE_GRIDS layout ${profile.layout} for ${eng.name}`);
+    assert.ok(profile.palette.V && profile.palette.B && profile.palette.G);
+    usedLayouts.add(profile.layout);
+    assert.equal(eng.spriteKey, `px_eng_${eng.id}`);
+    assert.equal(eng.crateSpriteKey, `px_crate_eng_${eng.id}`);
+    assert.ok(['common', 'rare', 'epic', 'legendary'].includes(eng.rarity));
+    assert.equal(getEngineSpriteKey(eng), `px_eng_${eng.id}`);
+    assert.equal(getCrateEngineSpriteKey(eng), `px_crate_eng_${eng.id}`);
+  }
+  // Confirm our 52 engines span diverse architectures (I3, I4, I5, I6, Boxer, Flat-6, Rotary, 4-Rotor, V6, V8, V8-SC, V10, V12, W16)
+  assert.ok(usedLayouts.size >= 12, `Expected >= 12 engine pixel-art layouts used, got ${usedLayouts.size}`);
   assert.equal(getTurboSpriteKey({ tier: 6 }), 'px_turbo_6');
 
   assert.equal(CRATE_TIERS.length, 3);

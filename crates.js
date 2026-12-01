@@ -2,7 +2,32 @@
 // Pixel Car Racer-style Mystery Crate / Engine Swap Crate system.
 // Players buy or earn Street, Pro, and Hyper crates to roll rare engines, turbos, exclusive paints, and cash jackpots.
 
-import { getEngineSpriteKey, getTurboSpriteKey } from './pixelArt.js';
+import { getEngineSpriteKey, getCrateEngineSpriteKey, getTurboSpriteKey } from './pixelArt.js';
+
+export function getEngineRarity(engineDef) {
+  if (!engineDef) return 'common';
+  const pwr = Number(engineDef.power) || 0;
+  const price = Number(engineDef.price) || 0;
+  if (pwr >= 650 || price >= 48000) return 'legendary';
+  if (pwr >= 450 || price >= 26000) return 'epic';
+  if (pwr >= 300 || price >= 12000) return 'rare';
+  return 'common';
+}
+
+export function getCrateEnginesCatalog(partsData) {
+  const engines = partsData?.engines || [];
+  return engines.map((eng) => {
+    const rarity = getEngineRarity(eng);
+    const crateTier = rarity === 'legendary' ? 'hyper' : rarity === 'epic' ? 'pro' : 'street';
+    return {
+      ...eng,
+      rarity,
+      crateTier,
+      spriteKey: getEngineSpriteKey(eng),
+      crateSpriteKey: getCrateEngineSpriteKey(eng),
+    };
+  });
+}
 
 export const CRATE_TIERS = [
   {
@@ -29,7 +54,7 @@ export const CRATE_TIERS = [
     price: 25000,
     spriteKey: 'px_crate_hyper',
     accentColor: '#38bdf8',
-    description: 'Guaranteed Epic/Legendary: W16 swaps, Quad-Turbos, rare paints!',
+    description: 'Guaranteed Epic/Legendary: W16/V12/4-Rotor swaps & Quad-Turbos!',
     weights: { common: 0.0, rare: 0.0, epic: 0.62, legendary: 0.38 },
   },
 ];
@@ -66,7 +91,7 @@ export function rollRarity(weights, rng = Math.random) {
 
 /**
  * Roll a crate drop using parts.json data.
- * Returns { rarity, type: 'engine'|'turbo'|'paint'|'cash', item, label, sublabel, spriteKey, value }.
+ * All 52 engines are eligible as Crate Engines matched to their rarity tier.
  */
 export function rollCrateDrop(crateId, partsData, rng = Math.random) {
   const tier = CRATE_TIERS.find((c) => c.id === crateId) || CRATE_TIERS[0];
@@ -75,15 +100,11 @@ export function rollCrateDrop(crateId, partsData, rng = Math.random) {
   const engines = partsData?.engines || [];
   const turbos = partsData?.turbos || [];
 
-  // Choose drop category: 40% engine, 30% turbo, 15% paint, 15% cash jackpot
+  // 50% Crate Engine, 25% Turbo, 12.5% Paint, 12.5% Cash Jackpot
   const catRoll = rng();
 
-  if (catRoll < 0.40 && engines.length > 0) {
-    let pool = engines;
-    if (rarity === 'legendary') pool = engines.filter((e) => e.power >= 800);
-    else if (rarity === 'epic') pool = engines.filter((e) => e.power >= 500 && e.power < 900);
-    else if (rarity === 'rare') pool = engines.filter((e) => e.power >= 320 && e.power < 550);
-    else pool = engines.filter((e) => e.power < 360);
+  if (catRoll < 0.50 && engines.length > 0) {
+    let pool = engines.filter((e) => getEngineRarity(e) === rarity);
     if (pool.length === 0) pool = engines;
 
     const eng = pickRandom(pool, rng);
@@ -92,13 +113,14 @@ export function rollCrateDrop(crateId, partsData, rng = Math.random) {
       type: 'engine',
       item: eng,
       label: eng.name,
-      sublabel: `${eng.power} HP  |  ${eng.torque} Nm  |  ${eng.redline} RPM`,
-      spriteKey: getEngineSpriteKey(eng),
+      sublabel: `${eng.type || 'Engine'}  |  ${eng.power} HP  |  ${eng.torque} Nm  |  ${eng.redline} RPM`,
+      spriteKey: getCrateEngineSpriteKey(eng),
+      engineSpriteKey: getEngineSpriteKey(eng),
       value: eng.price || 5000,
     };
   }
 
-  if (catRoll < 0.70 && turbos.length > 0) {
+  if (catRoll < 0.75 && turbos.length > 0) {
     let pool = turbos;
     if (rarity === 'legendary') pool = turbos.filter((t) => t.tier >= 5);
     else if (rarity === 'epic') pool = turbos.filter((t) => t.tier >= 3 && t.tier <= 5);
@@ -118,7 +140,7 @@ export function rollCrateDrop(crateId, partsData, rng = Math.random) {
     };
   }
 
-  if (catRoll < 0.85) {
+  if (catRoll < 0.875) {
     const paintPool = EXCLUSIVE_PAINTS.filter((p) => p.rarity === rarity);
     const paint = pickRandom(paintPool.length > 0 ? paintPool : EXCLUSIVE_PAINTS, rng);
     return {

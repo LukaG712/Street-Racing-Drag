@@ -1,6 +1,7 @@
 // pixelArt.js
 // Authentic Pixel Car Racer-style procedural pixel-art sprite generator.
-// Renders crisp pixel-grid bitmaps onto Phaser canvas textures with NEAREST filtering.
+// Renders crisp pixel-grid bitmaps onto Phaser canvas textures with NEAREST filtering,
+// including unique per-engine pixel art & shipping crate sprites for all 52 engines.
 
 function shadeHex(hex, factor) {
   const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 0xff) * factor)));
@@ -61,7 +62,7 @@ export function renderPixelGrid(scene, key, grid, palette, pixelScale = 3, overw
 
 // ==================== PIXEL GRID DEFINITIONS ====================
 
-// 16x16 Engine Swap Crate
+// 16x16 Closed Mystery Crate
 const CRATE_GRID = [
   '................',
   '.bbbbbbbbbbbbbb.',
@@ -81,85 +82,294 @@ const CRATE_GRID = [
   '................',
 ];
 
-// 20x16 Inline-4 DOHC Engine
-const ENGINE_I4_GRID = [
-  '....................',
-  '....bbbbbbbbbbbb....',
-  '...bVVVVVVVVVVVVb...',
-  '...bVhhVVVVVVhhVb...',
-  '...bVVVVVVVVVVVVb...',
-  '..bMMMMMMMMMMMMMMb..',
-  '..bMssMsMsMsMssMMb..',
-  '.bPbMMBBBBBBBBMMbPb.',
-  '.bPbMMBbbbbbbBMMbPb.',
-  '..bMMMBbGGGGbBMMMb..',
-  '..bMMMBbGGGGbBMMMb..',
-  '...bMMBBBBBBBBMMb...',
-  '....bDDDDDDDDDDb....',
-  '.....bDDDDDDDDb.....',
-  '......bbbbbbbb......',
-  '....................',
-];
-
-// 20x16 V6 Twin-Bank Engine
-const ENGINE_V6_GRID = [
-  '....................',
-  '..bbbbb......bbbbb..',
-  '.bVVVVVb....bVVVVVb.',
-  '.bVhhVVb.bb.bVVhhVb.',
-  '..bVVVVbGGGGbVVVVb..',
-  '..bMMMMbGhhGbMMMMb..',
-  '...bMMMbGGGGbMMMb...',
-  '..bPbMMBBBBBBMMbPb..',
-  '..bPbMMBbbbbBMMbPb..',
-  '...bMMMBbGGbBMMMb...',
-  '...bMMMBBBBBBBBBb...',
-  '....bMMDDDDDDMMb....',
-  '.....bDDDDDDDDb.....',
-  '......bbbbbbbb......',
-  '....................',
-  '....................',
-];
-
-// 20x16 Supercharged V8 Engine (with towering chrome blower scoop!)
-const ENGINE_V8_GRID = [
-  '......bbbbbbbb......',
-  '.....bSSSSSSSSb.....',
-  '....bSSRRSSRRSSb....',
-  '....bSSSSSSSSSSb....',
-  '.bbb.bMMMMMMMMb.bbb.',
-  'bVVVbMMMMMMMMMMbVVVb',
-  'bVhVbMGGGGGGGGMbVhVb',
-  '.bVVbMBBBBBBBBMbVVb.',
-  '.bMMbMBbbbbbbBMbMMb.',
-  '..bMMMBbGGGGbBMMMb..',
-  '..bMMMBbGGGGbBMMMb..',
-  '...bMMBBBBBBBBMMb...',
-  '....bDDDDDDDDDDb....',
-  '.....bDDDDDDDDb.....',
-  '......bbbbbbbb......',
-  '....................',
-];
-
-// 20x16 Hypercar W16 Quad-Turbo Engine
-const ENGINE_W16_GRID = [
-  '..bbbb........bbbb..',
-  '.bTTTTb.bbbb.bTTTTb.',
-  '.bThTTbCCCCCCbTThTb.',
-  '..bTTTbChhhChbTTTb..',
-  '.bVVVVbCCCCCCbVVVVb.',
-  '.bVhhVbMGGGGMbVhhVb.',
-  '..bVVVbMBBBBMbVVVb..',
-  '.bTTTTbMBbbBMbTTTTb.',
-  '.bThTTbMbGGbMbTThTb.',
-  '..bMMMbMBBBBMbMMMb..',
-  '...bMMBBBBBBBBMMb...',
-  '....bDDDDDDDDDDb....',
-  '.....bDDDDDDDDb.....',
-  '......bbbbbbbb......',
-  '....................',
-  '....................',
-];
+// 13 Distinct 20x16 Engine Architecture Pixel Grids
+export const ENGINE_GRIDS = {
+  // Compact 3-cylinder turbo (GR Yaris G16E-GTS)
+  i3: [
+    '....................',
+    '.....bbbbbbbbbb.....',
+    '....bVVVVVVVVVVb....',
+    '....bVhVVVVVVhVb....',
+    '....bVVVVVVVVVVb....',
+    '...bMMMMMMMMMMMMb...',
+    '..bTTbMsMsMsMMMb....',
+    '..bThbMBBBBBBBMb....',
+    '..bTTbMBbbbbbBMb....',
+    '...bbbMBbGGGbBMb....',
+    '....bMMBBBBBBMMb....',
+    '.....bDDDDDDDDb.....',
+    '......bDDDDDDb......',
+    '.......bbbbbb.......',
+    '....................',
+    '....................',
+  ],
+  // Naturally Aspirated DOHC Inline-4 (K20A, B16B, F20C)
+  i4: [
+    '....................',
+    '....bbbbbbbbbbbb....',
+    '...bVVVVVVVVVVVVb...',
+    '...bVhhVVVVVVhhVb...',
+    '...bVVVVVVVVVVVVb...',
+    '..bMMMMMMMMMMMMMMb..',
+    '..bMssMsMsMsMssMMb..',
+    '.bPbMMBBBBBBBBMMbPb.',
+    '.bPbMMBbbbbbbBMMbPb.',
+    '..bMMMBbGGGGbBMMMb..',
+    '..bMMMBbGGGGbBMMMb..',
+    '...bMMBBBBBBBBMMb...',
+    '....bDDDDDDDDDDb....',
+    '.....bDDDDDDDDb.....',
+    '......bbbbbbbb......',
+    '....................',
+  ],
+  // Turbocharged Inline-4 with side snail turbo (4G63T, 3S-GTE, SR20DET)
+  i4_turbo: [
+    '....................',
+    '....bbbbbbbbbbbb....',
+    '...bVVVVVVVVVVVVb...',
+    '...bVhhVVVVVVhhVb...',
+    '..bbVVVVVVVVVVVVb...',
+    '.bTTbMMMMMMMMMMMMb..',
+    '.bThTbMssMsMsMssMb..',
+    '.bTTbMMBBBBBBBBMMb..',
+    '..bbMMMBbbbbbbBMMb..',
+    '...bMMMBbGGGGbBMMb..',
+    '...bMMMBbGGGGbBMMb..',
+    '....bMMBBBBBBBBMb...',
+    '.....bDDDDDDDDDb....',
+    '......bDDDDDDDb.....',
+    '.......bbbbbbb......',
+    '....................',
+  ],
+  // Inline-5 Turbo rally block (Audi 20V Turbo, DAZA)
+  i5: [
+    '....................',
+    '...bbbbbbbbbbbbbb...',
+    '..bVVVVVVVVVVVVVVb..',
+    '..bVhVVVhVVVhVVhVb..',
+    '..bVVVVVVVVVVVVVVb..',
+    '.bTTbMMMMMMMMMMMMb..',
+    '.bThbMsMsMsMsMsMMb..',
+    '.bTTbMBBBBBBBBBBMMb.',
+    '..bbMMBbbbbbbbbBMMb.',
+    '...bMMBbGGGGGGbBMMb.',
+    '...bMMBBBBBBBBBBMMb.',
+    '....bDDDDDDDDDDDDb..',
+    '.....bDDDDDDDDDDb...',
+    '......bbbbbbbbbb....',
+    '....................',
+    '....................',
+  ],
+  // Long Twin-Cam Inline-6 (2JZ-GTE, RB26DETT, S54, S58, Barra)
+  i6: [
+    '....................',
+    '..bbbbbbbbbbbbbbbb..',
+    '.bVVVVVVVVVVVVVVVVb.',
+    '.bVhVVVhVVVhVVVVhVb.',
+    '.bVVVVVVVVVVVVVVVVb.',
+    '.bMMMMMMMMMMMMMMMMb.',
+    'bTTbMsMsMsMsMsMsMMb.',
+    'bThbMBBBBBBBBBBBMMb.',
+    'bTTbMBbbbbbbbbbBMMb.',
+    '.bbMMBbGGGGGGGbBMMb.',
+    '..bMMBBBBBBBBBBBMMb.',
+    '...bDDDDDDDDDDDDDb..',
+    '....bDDDDDDDDDDDb...',
+    '.....bbbbbbbbbbb....',
+    '....................',
+    '....................',
+  ],
+  // Flat Boxer-4 with top-mount intercooler (Subaru EJ207)
+  boxer4: [
+    '....................',
+    '.....bbbbbbbbbb.....',
+    '....bSSSSSSSSSSb....',
+    '....bShShShShShb....',
+    '....bSSSSSSSSSSb....',
+    '.bbbbMMMMMMMMMMbbbb.',
+    'bVVVbMBBBBBBBBMbVVVb',
+    'bVhVbMBbbbbbbBMbVhVb',
+    'bVVVbMBbGGGGbBMbVVVb',
+    'bMMMbMBBBBBBBBMbMMMb',
+    '.bbbbMMDDDDDDMMbbbb.',
+    '....bDDDDDDDDDDb....',
+    '.....bbbbbbbbbb.....',
+    '....................',
+    '....................',
+    '....................',
+  ],
+  // Wide Porsche Flat-6 with central cooling fan (Mezger, M97)
+  flat6: [
+    '....................',
+    '.......bbbbbb.......',
+    '......bSSSSSSb......',
+    '.....bSShSShSSb.....',
+    '.bbbb.bSSSSSSb.bbbb.',
+    'bVVVVbMMMMMMMMbVVVVb',
+    'bVhhVbMBBBBBBMbVhhVb',
+    'bVVVVbMBbGGbBMbVVVVb',
+    'bMMMMbMBbGGbBMbMMMMb',
+    '.bbbbMMBBBBBBMMbbbb.',
+    '...bMMMDDDDDDMMMb...',
+    '....bDDDDDDDDDDb....',
+    '.....bbbbbbbbbb.....',
+    '....................',
+    '....................',
+    '....................',
+  ],
+  // Iconic Wankel Rotary 2-Rotor (13B-REW)
+  rotary: [
+    '....................',
+    '......bbbbbbbb......',
+    '....bbMMMMMMMMbb....',
+    '...bMMVVVVVVVVMMb...',
+    '..bMMVVhbbbbhVVMMb..',
+    '..bMVVhbGGGGbhVVMb..',
+    '.bTTbVbGhhhhGbVbMMb.',
+    '.bThbVbGhhhhGbVbMMb.',
+    '.bTTbVbGhhhhGbVbMMb.',
+    '..bMVVhbGGGGbhVVMb..',
+    '..bMMVVhbbbbhVVMMb..',
+    '...bMMVVVVVVVVMMb...',
+    '....bbDDDDDDDDbb....',
+    '......bbbbbbbb......',
+    '....................',
+    '....................',
+  ],
+  // Quad-Stack Le Mans 4-Rotor (Mazda 787B R26B)
+  rotary4: [
+    '....................',
+    '...bbbbbbbbbbbbbb...',
+    '..bSSSSSSSSSSSSSSb..',
+    '..bSbbSbbSbbSbbSSb..',
+    '.bVVVVVVVVVVVVVVVVb.',
+    '.bVhVbVhVbVhVbVhVVb.',
+    '.bMMMbMMMbMMMbMMMMb.',
+    '.bGhhbGhhbGhhbGhhhB.',
+    '.bGGGbGGGbGGGbGGGGB.',
+    '.bVVVbVVVbVVVbVVVVb.',
+    '..bMMBBBBBBBBBBMMb..',
+    '...bDDDDDDDDDDDDb...',
+    '....bDDDDDDDDDDb....',
+    '.....bbbbbbbbbb.....',
+    '....................',
+    '....................',
+  ],
+  // V6 & V6 Twin-Turbo (VR38DETT, 690T, Stock V6)
+  v6: [
+    '....................',
+    '..bbbbb......bbbbb..',
+    '.bVVVVVb....bVVVVVb.',
+    '.bVhhVVb.bb.bVVhhVb.',
+    '..bVVVVbGGGGbVVVVb..',
+    '.bTTbMMbGhhGbMMbTTb.',
+    '.bThbMMbGGGGbMMbThb.',
+    '..bbMMMBBBBBBMMMBb..',
+    '...bMMMBbbbbBMMMb...',
+    '...bMMMBbGGbBMMMb...',
+    '...bMMMBBBBBBBBBb...',
+    '....bMMDDDDDDMMb....',
+    '.....bDDDDDDDDb.....',
+    '......bbbbbbbb......',
+    '....................',
+    '....................',
+  ],
+  // V8 NA / Flat-Plane / Twin-Turbo (LS3, LS7, F136, F120A, S65, Coyote, Voodoo)
+  v8: [
+    '....................',
+    '.bbbbbb......bbbbbb.',
+    'bVVVVVVb.bb.bVVVVVVb',
+    'bVhhVVVbGGGGbVVVhhVb',
+    '.bVVVVVbGhhGbVVVVVb.',
+    '.bMMMMMbGGGGbMMMMMb.',
+    '..bTTbMBBBBBBMbTTb..',
+    '..bThbMBbbbbBMbThb..',
+    '...bbMMBbGGbBMMbb...',
+    '...bMMMBBBBBBBMMb...',
+    '....bMMDDDDDDMMb....',
+    '.....bDDDDDDDDb.....',
+    '......bbbbbbbb......',
+    '....................',
+    '....................',
+    '....................',
+  ],
+  // Supercharged V8 with towering blower scoop (Hellcat HEMI, LT4, Stock V8 SC)
+  v8_sc: [
+    '......bbbbbbbb......',
+    '.....bSSSSSSSSb.....',
+    '....bSSRRSSRRSSb....',
+    '....bSSSSSSSSSSb....',
+    '.bbb.bMMMMMMMMb.bbb.',
+    'bVVVbMMMMMMMMMMbVVVb',
+    'bVhVbMGGGGGGGGMbVhVb',
+    '.bVVbMBBBBBBBBMbVVb.',
+    '.bMMbMBbbbbbbBMbMMb.',
+    '..bMMMBbGGGGbBMMMb..',
+    '..bMMMBbGGGGbBMMMb..',
+    '...bMMBBBBBBBBMMb...',
+    '....bDDDDDDDDDDb....',
+    '.....bDDDDDDDDb.....',
+    '......bbbbbbbb......',
+    '....................',
+  ],
+  // Exotic V10 with 10 velocity stacks/plenum (LFA, Carrera GT, R8, S85)
+  v10: [
+    '....................',
+    '..bbbbbbbbbbbbbbbb..',
+    '.bVVVVbSSSSSSbVVVVb.',
+    '.bVhhVbShShShbVhhVb.',
+    '.bVVVVbSSSSSSbVVVVb.',
+    '..bMMMbGGGGGGbMMMb..',
+    '..bMMMbGhhhhGbMMMb..',
+    '..bMMMBBBBBBBBMMMb..',
+    '...bMMBbbbbbbBMMb...',
+    '...bMMBbGGGGbBMMb...',
+    '...bMMBBBBBBBBMMb...',
+    '....bDDDDDDDDDDb....',
+    '.....bDDDDDDDDb.....',
+    '......bbbbbbbb......',
+    '....................',
+    '....................',
+  ],
+  // Exotic V12 (Ferrari F140, McLaren S70/2, Lambo L539, Pagani M120)
+  v12: [
+    '.bbbbbbbbbbbbbbbbbb.',
+    'bVVVVVbSSSSSSbVVVVVb',
+    'bVhhVVbShhhShbVVhhVb',
+    'bVVVVVbSSSSSSbVVVVVb',
+    '.bMMMMbGGGGGGbMMMMb.',
+    '.bMMMMbGhhhhGbMMMMb.',
+    '..bMMMBBBBBBBBMMMb..',
+    '..bMMMBbbbbbbBMMMb..',
+    '...bMMBbGGGGbBMMb...',
+    '...bMMBBBBBBBBMMb...',
+    '....bDDDDDDDDDDb....',
+    '.....bDDDDDDDDb.....',
+    '......bbbbbbbb......',
+    '....................',
+    '....................',
+    '....................',
+  ],
+  // Hypercar Quad-Turbo W16 (Bugatti Chiron)
+  w16: [
+    '..bbbb........bbbb..',
+    '.bTTTTb.bbbb.bTTTTb.',
+    '.bThTTbCCCCCCbTThTb.',
+    '..bTTTbChhhChbTTTb..',
+    '.bVVVVbCCCCCCbVVVVb.',
+    '.bVhhVbMGGGGMbVhhVb.',
+    '..bVVVbMBBBBMbVVVb..',
+    '.bTTTTbMBbbBMbTTTTb.',
+    '.bThTTbMbGGbMbTThTb.',
+    '..bMMMbMBBBBMbMMMb..',
+    '...bMMBBBBBBBBMMb...',
+    '....bDDDDDDDDDDb....',
+    '.....bDDDDDDDDb.....',
+    '......bbbbbbbb......',
+    '....................',
+    '....................',
+  ],
+};
 
 // 16x16 Snail-Shell Turbocharger
 const TURBO_GRID = [
@@ -345,6 +555,101 @@ const CAR_GRIDS = {
   ],
 };
 
+// ==================== ENGINE ARCHITECTURE & SIGNATURE PALETTE ====================
+
+/**
+ * Determine the exact pixel-art grid layout and manufacturer signature palette
+ * for any of the 52 engines in data/parts.json.
+ */
+export function getEngineVisualProfile(engineDef) {
+  const name = (engineDef?.name || '').toLowerCase();
+  const type = (engineDef?.type || '').toLowerCase();
+  const cyl = Number(engineDef?.cylinders) || 4;
+
+  // 1. Pick exact architecture grid
+  let layout = 'i4';
+  if (type.includes('w16') || cyl >= 16) layout = 'w16';
+  else if (type.includes('4-rotor') || name.includes('787b') || name.includes('r26b')) layout = 'rotary4';
+  else if (type.includes('rotary') || name.includes('13b')) layout = 'rotary';
+  else if (type.includes('v12') || cyl === 12) layout = 'v12';
+  else if (type.includes('v10') || cyl === 10) layout = 'v10';
+  else if (type.includes('supercharged') || name.includes('supercharged') || name.includes('hellcat') || name.includes('lt4')) layout = 'v8_sc';
+  else if (type.includes('v8') || cyl === 8) layout = 'v8';
+  else if (type.includes('flat-6')) layout = 'flat6';
+  else if (type.includes('boxer')) layout = 'boxer4';
+  else if (type.includes('v6')) layout = 'v6';
+  else if (type.includes('i6')) layout = 'i6';
+  else if (type.includes('i5')) layout = 'i5';
+  else if (type.includes('i3')) layout = 'i3';
+  else if (type.includes('turbo') || name.includes('turbo') || name.includes('4g63') || name.includes('3s-gte') || name.includes('sr20')) layout = 'i4_turbo';
+
+  // 2. Pick signature manufacturer color scheme
+  let valve = '#dc2626';    // V: valve cover / main accent
+  let highlight = '#f87171'; // h: specular highlight
+  let turbo = '#94a3b8';    // T: turbo / blower housing
+  let plenum = '#cbd5e1';   // G / S: intake manifold / supercharger
+  let block = '#475569';    // B: engine block
+
+  if (name.includes('ferrari')) {
+    valve = '#dc2626'; highlight = '#fca5a5'; plenum = '#e2e8f0'; turbo = '#ef4444';
+  } else if (name.includes('lamborghini') || name.includes('mclaren') || name.includes('pagani')) {
+    valve = '#facc15'; highlight = '#fef08a'; plenum = '#eab308'; block = '#334155'; turbo = '#f59e0b';
+  } else if (name.includes('bugatti')) {
+    valve = '#06b6d4'; highlight = '#67e8f9'; plenum = '#38bdf8'; turbo = '#facc15'; block = '#1e293b';
+  } else if (name.includes('dodge') || name.includes('hellcat') || name.includes('hemi')) {
+    valve = '#f97316'; highlight = '#fdba74'; block = '#ea580c'; plenum = '#e2e8f0';
+  } else if (name.includes('ford') && name.includes('barra')) {
+    valve = '#10b981'; highlight = '#6ee7b7'; turbo = '#38bdf8';
+  } else if (name.includes('ford') || name.includes('mustang') || name.includes('coyote') || name.includes('voodoo')) {
+    valve = '#2563eb'; highlight = '#60a5fa'; plenum = '#cbd5e1';
+  } else if (name.includes('chevrolet') || name.includes('corvette') || name.includes('ls3') || name.includes('ls7') || name.includes('lt4')) {
+    valve = '#ef4444'; highlight = '#fca5a5'; plenum = '#94a3b8';
+  } else if (name.includes('honda') || name.includes('k20') || name.includes('b16') || name.includes('f20')) {
+    valve = '#dc2626'; highlight = '#fecaca'; plenum = '#e2e8f0';
+  } else if (name.includes('nissan') || name.includes('skyline') || name.includes('gt-r') || name.includes('rb2') || name.includes('sr20')) {
+    valve = '#b91c1c'; highlight = '#f87171'; plenum = '#64748b'; turbo = '#38bdf8';
+  } else if (name.includes('toyota') || name.includes('2jz') || name.includes('supra')) {
+    valve = '#94a3b8'; highlight = '#f8fafc'; plenum = '#cbd5e1'; turbo = '#ef4444';
+  } else if (name.includes('subaru') || name.includes('ej207')) {
+    valve = '#dc2626'; highlight = '#f87171'; plenum = '#e2e8f0'; block = '#1d4ed8';
+  } else if (name.includes('porsche')) {
+    valve = '#eab308'; highlight = '#fef08a'; plenum = '#cbd5e1';
+  } else if (name.includes('bmw')) {
+    valve = '#0284c7'; highlight = '#38bdf8'; plenum = '#cbd5e1'; turbo = '#60a5fa';
+  } else if (name.includes('mercedes') || name.includes('amg')) {
+    valve = '#64748b'; highlight = '#e2e8f0'; plenum = '#f59e0b';
+  } else if (name.includes('audi')) {
+    valve = '#dc2626'; highlight = '#f87171'; plenum = '#94a3b8'; turbo = '#f59e0b';
+  } else if (name.includes('lexus') || name.includes('lfa')) {
+    valve = '#f59e0b'; highlight = '#fde68a'; plenum = '#e2e8f0';
+  } else if (name.includes('mazda') || name.includes('787b') || name.includes('13b')) {
+    valve = '#f97316'; highlight = '#fdba74'; plenum = '#22c55e'; turbo = '#ef4444';
+  } else if (name.includes('mitsubishi') || name.includes('4g63')) {
+    valve = '#dc2626'; highlight = '#f87171'; turbo = '#f59e0b';
+  } else if (name.includes('alfa')) {
+    valve = '#b91c1c'; highlight = '#fca5a5'; turbo = '#e2e8f0';
+  }
+
+  return {
+    layout,
+    palette: {
+      b: '#090d16',
+      V: valve,
+      h: highlight,
+      M: '#94a3b8',
+      s: '#cbd5e1',
+      S: '#e2e8f0',
+      R: '#ef4444',
+      P: '#334155',
+      B: block,
+      G: plenum,
+      C: '#334155',
+      T: turbo,
+      D: '#1e293b',
+    },
+  };
+}
+
 // ==================== CLASSIFICATION HELPERS ====================
 
 export function getCarStyleForId(carId) {
@@ -357,12 +662,18 @@ export function getCarStyleForId(carId) {
 }
 
 export function getEngineSpriteKey(engineDef) {
-  if (!engineDef) return 'px_engine_i4';
-  const cyl = Number(engineDef.cylinders) || 4;
+  if (engineDef && engineDef.id !== undefined) {
+    return `px_eng_${engineDef.id}`;
+  }
+  const cyl = Number(engineDef?.cylinders) || 4;
   if (cyl >= 12) return 'px_engine_w16';
   if (cyl >= 8) return 'px_engine_v8';
   if (cyl >= 6) return 'px_engine_v6';
   return 'px_engine_i4';
+}
+
+export function getCrateEngineSpriteKey(engineDef) {
+  return engineDef && engineDef.id !== undefined ? `px_crate_eng_${engineDef.id}` : 'px_crate_street';
 }
 
 export function getTurboSpriteKey(turboDef) {
@@ -371,12 +682,94 @@ export function getTurboSpriteKey(turboDef) {
 }
 
 /**
- * Register all shared pixel-art sprites (crates, engines, turbos, parts) once per Phaser game.
+ * Create (or retrieve cached) crisp pixel-art sprite for any specific engine from parts.json.
  */
-export function registerCorePixelArt(scene) {
+export function createPixelEngineTexture(scene, engineDef, pixelScale = 3) {
+  if (!scene?.textures || !engineDef) return 'px_engine_i4';
+  const key = getEngineSpriteKey(engineDef);
+  if (scene.textures.exists(key)) return key;
+
+  const { layout, palette } = getEngineVisualProfile(engineDef);
+  const grid = ENGINE_GRIDS[layout] || ENGINE_GRIDS.i4;
+  return renderPixelGrid(scene, key, grid, palette, pixelScale);
+}
+
+/**
+ * Create (or retrieve cached) crisp pixel-art CRATE ENGINE sprite:
+ * the specific engine sitting inside an open wooden/metal shipping pallet with rarity trim!
+ */
+export function createPixelCrateEngineTexture(scene, engineDef, rarityColor = '#f59e0b', pixelScale = 3) {
+  if (!scene?.textures || !engineDef) return 'px_crate_street';
+  const key = getCrateEngineSpriteKey(engineDef);
+  if (scene.textures.exists(key)) return key;
+
+  const { layout, palette } = getEngineVisualProfile(engineDef);
+  const grid = ENGINE_GRIDS[layout] || ENGINE_GRIDS.i4;
+  const rows = grid.length; // 16
+  const cols = grid[0].length; // 20
+  const padX = 2;
+  const padTop = 1;
+  const palletH = 5;
+  const totalW = (cols + padX * 2) * pixelScale;
+  const totalH = (rows + padTop + palletH) * pixelScale;
+
+  const canvasTex = scene.textures.createCanvas(key, totalW, totalH);
+  const ctx = canvasTex.getContext();
+  ctx.imageSmoothingEnabled = false;
+
+  // Back wooden crate frame rails
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(0, totalH - (palletH + 6) * pixelScale, totalW, (palletH + 6) * pixelScale);
+  ctx.fillStyle = '#78350f';
+  ctx.fillRect(pixelScale, totalH - (palletH + 5) * pixelScale, totalW - pixelScale * 2, 4 * pixelScale);
+  ctx.fillStyle = '#b45309';
+  ctx.fillRect(pixelScale, totalH - (palletH + 4) * pixelScale, totalW - pixelScale * 2, 2 * pixelScale);
+
+  // Draw the engine pixels centered on the crate pallet
+  for (let y = 0; y < rows; y++) {
+    const row = grid[y];
+    for (let x = 0; x < cols; x++) {
+      const ch = row[x];
+      if (ch === '.' || ch === ' ') continue;
+      const fill = palette[ch];
+      if (!fill) continue;
+      ctx.fillStyle = fill;
+      ctx.fillRect((x + padX) * pixelScale, (y + padTop) * pixelScale, pixelScale, pixelScale);
+    }
+  }
+
+  // Front wooden shipping pallet base + iron brackets + rarity stencil stripe
+  const baseY = (rows + padTop - 1) * pixelScale;
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(0, baseY, totalW, (palletH + 1) * pixelScale);
+  ctx.fillStyle = '#92400e';
+  ctx.fillRect(pixelScale, baseY + pixelScale, totalW - pixelScale * 2, 4 * pixelScale);
+  ctx.fillStyle = '#d97706';
+  ctx.fillRect(pixelScale, baseY + pixelScale, totalW - pixelScale * 2, pixelScale);
+  // Forklift cutouts on bottom pallet
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(5 * pixelScale, baseY + 3 * pixelScale, 5 * pixelScale, 2 * pixelScale);
+  ctx.fillRect(totalW - 10 * pixelScale, baseY + 3 * pixelScale, 5 * pixelScale, 2 * pixelScale);
+  // Rarity-colored metal corner brackets & shipping strap
+  ctx.fillStyle = rarityColor;
+  ctx.fillRect(pixelScale, baseY + pixelScale, 2 * pixelScale, 3 * pixelScale);
+  ctx.fillRect(totalW - 3 * pixelScale, baseY + pixelScale, 2 * pixelScale, 3 * pixelScale);
+  ctx.fillRect(Math.floor(totalW / 2) - 2 * pixelScale, baseY + 2 * pixelScale, 4 * pixelScale, pixelScale);
+
+  canvasTex.refresh();
+  if (canvasTex.setFilter && typeof Phaser !== 'undefined' && Phaser.Textures?.FilterMode) {
+    canvasTex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  }
+  return key;
+}
+
+/**
+ * Register all shared pixel-art sprites + every engine in partsData (standalone & crate engine).
+ */
+export function registerCorePixelArt(scene, partsData = null) {
   if (!scene?.textures) return;
 
-  // 1. Crates (16x16 @ 4x = 64x64)
+  // 1. Closed Mystery Crates (16x16 @ 4x = 64x64)
   renderPixelGrid(scene, 'px_crate_street', CRATE_GRID, {
     b: '#1e1b18', C: '#64748b', c: '#475569', w: '#b45309', D: '#78350f', l: '#d97706', S: '#f59e0b', d: '#0f172a'
   }, 4);
@@ -387,28 +780,34 @@ export function registerCorePixelArt(scene) {
     b: '#020617', C: '#38bdf8', c: '#0284c7', w: '#1e1b4b', D: '#0f172a', l: '#312e81', S: '#38bdf8', d: '#000000'
   }, 4);
 
-  // 2. Engines (20x16 @ 3x = 60x48)
-  renderPixelGrid(scene, 'px_engine_i4', ENGINE_I4_GRID, {
-    b: '#0f172a', V: '#dc2626', h: '#f87171', M: '#94a3b8', s: '#cbd5e1', P: '#334155', B: '#475569', G: '#64748b', D: '#1e293b'
-  }, 3);
-  renderPixelGrid(scene, 'px_engine_v6', ENGINE_V6_GRID, {
-    b: '#0f172a', V: '#0284c7', h: '#38bdf8', M: '#94a3b8', P: '#334155', B: '#475569', G: '#cbd5e1', D: '#1e293b'
-  }, 3);
-  renderPixelGrid(scene, 'px_engine_v8', ENGINE_V8_GRID, {
-    b: '#0f172a', S: '#e2e8f0', R: '#ef4444', V: '#f59e0b', h: '#fde047', M: '#64748b', B: '#475569', G: '#94a3b8', D: '#1e293b'
-  }, 3);
-  renderPixelGrid(scene, 'px_engine_w16', ENGINE_W16_GRID, {
-    b: '#020617', T: '#facc15', h: '#fef08a', C: '#334155', V: '#38bdf8', M: '#64748b', B: '#475569', G: '#cbd5e1', D: '#1e293b'
-  }, 3);
+  // 2. Fallback generic engine sprites
+  renderPixelGrid(scene, 'px_engine_i4', ENGINE_GRIDS.i4, getEngineVisualProfile({ name: 'Honda K20A', type: 'I4', cylinders: 4 }).palette, 3);
+  renderPixelGrid(scene, 'px_engine_v6', ENGINE_GRIDS.v6, getEngineVisualProfile({ name: 'Nissan V6', type: 'V6', cylinders: 6 }).palette, 3);
+  renderPixelGrid(scene, 'px_engine_v8', ENGINE_GRIDS.v8_sc, getEngineVisualProfile({ name: 'Dodge Hellcat', type: 'V8-Supercharged', cylinders: 8 }).palette, 3);
+  renderPixelGrid(scene, 'px_engine_w16', ENGINE_GRIDS.w16, getEngineVisualProfile({ name: 'Bugatti W16', type: 'W16', cylinders: 16 }).palette, 3);
 
-  // 3. Turbos T1-T6 (16x16 @ 3x = 48x48)
+  // 3. Register EVERY engine in parts.json as both standalone pixel art and Crate Engine!
+  const engines = partsData?.engines || scene.registry?.get('parts')?.engines || [];
+  for (const eng of engines) {
+    createPixelEngineTexture(scene, eng, 3);
+    const rarityColor = eng.power >= 650 || eng.price >= 48000
+      ? '#facc15'
+      : eng.power >= 450 || eng.price >= 26000
+        ? '#a855f7'
+        : eng.power >= 300 || eng.price >= 12000
+          ? '#38bdf8'
+          : '#94a3b8';
+    createPixelCrateEngineTexture(scene, eng, rarityColor, 3);
+  }
+
+  // 4. Turbos T1-T6 (16x16 @ 3x = 48x48)
   const turboThemes = [
-    { H: '#94a3b8', h: '#e2e8f0', C: '#475569' }, // T1 Mini (Silver)
-    { H: '#38bdf8', h: '#bae6fd', C: '#0369a1' }, // T2 Mid (Sky Blue)
-    { H: '#f59e0b', h: '#fde68a', C: '#b45309' }, // T3 Large (Gold)
-    { H: '#ef4444', h: '#fecaca', C: '#991b1b' }, // T4 Super (Crimson)
-    { H: '#a855f7', h: '#e9d5ff', C: '#6b21a8' }, // T5 Twin-Scroll Pro (Violet)
-    { H: '#06b6d4', h: '#cffafe', C: '#155e75' }, // T6 Quad-Turbo Hypercharger (Cyan)
+    { H: '#94a3b8', h: '#e2e8f0', C: '#475569' },
+    { H: '#38bdf8', h: '#bae6fd', C: '#0369a1' },
+    { H: '#f59e0b', h: '#fde68a', C: '#b45309' },
+    { H: '#ef4444', h: '#fecaca', C: '#991b1b' },
+    { H: '#a855f7', h: '#e9d5ff', C: '#6b21a8' },
+    { H: '#06b6d4', h: '#cffafe', C: '#155e75' },
   ];
   turboThemes.forEach((th, idx) => {
     renderPixelGrid(scene, `px_turbo_${idx + 1}`, TURBO_GRID, {
@@ -416,7 +815,7 @@ export function registerCorePixelArt(scene) {
     }, 3);
   });
 
-  // 4. Part & Reward Icons (16x16 @ 3x = 48x48)
+  // 5. Part & Reward Icons
   renderPixelGrid(scene, 'px_part_nitrous', NOS_GRID, {
     b: '#0f172a', G: '#facc15', B: '#0284c7', h: '#38bdf8', w: '#ffffff', N: '#ef4444', D: '#0369a1'
   }, 3);

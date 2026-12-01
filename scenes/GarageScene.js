@@ -19,7 +19,8 @@ export default class GarageScene extends Phaser.Scene {
   }
 
   async create() {
-    registerCorePixelArt(this);
+    this.parts = this.registry.get('parts');
+    registerCorePixelArt(this, this.parts);
     // Initialize SFX
     this.sfx = new SFX();
     this.sfx.init();
@@ -27,7 +28,6 @@ export default class GarageScene extends Phaser.Scene {
     this.sfx.setVolume(savedVol / 100);
     const savedUiVol = await save.getUiVolume();
     this.sfx.setUiVolume(savedUiVol / 100);
-    this.parts = this.registry.get('parts');
 
     // 1. Workshop Environment & Showroom Pedestal
     this.workshop = new GarageWorkshop(this);

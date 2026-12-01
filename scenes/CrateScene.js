@@ -2,7 +2,7 @@
 // Pixel Car Racer-style Engine Swap & Turbo Mystery Crate opening scene.
 
 import * as save from '../save.js';
-import { CRATE_TIERS, RARITY_COLORS, rollCrateDrop } from '../crates.js';
+import { CRATE_TIERS, RARITY_COLORS, rollCrateDrop, getCrateEnginesCatalog } from '../crates.js';
 import { registerCorePixelArt } from '../pixelArt.js';
 import SFX from '../sfx.js';
 
@@ -12,7 +12,8 @@ export default class CrateScene extends Phaser.Scene {
   }
 
   create() {
-    registerCorePixelArt(this);
+    this.parts = this.registry.get('parts');
+    registerCorePixelArt(this, this.parts);
 
     this.sfx = new SFX();
     this.sfx.init();
@@ -21,7 +22,6 @@ export default class CrateScene extends Phaser.Scene {
 
     const { width, height } = this.cameras.main;
     const cx = width / 2;
-    this.parts = this.registry.get('parts');
     this.isOpening = false;
 
     // Background
@@ -52,16 +52,16 @@ export default class CrateScene extends Phaser.Scene {
       fontSize: '14px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#22c55e'
     }).setOrigin(1, 0.5);
 
-    this.add.text(cx, 76, 'CRACK OPEN PIXEL CRATES FOR RARE ENGINE SWAPS, TURBOS, PAINTS & CASH', {
+    this.add.text(cx, 74, 'ALL 52 REAL-WORLD ENGINES AVAILABLE AS PIXEL CRATE ENGINES!', {
       fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#94a3b8'
     }).setOrigin(0.5);
 
     // Render 3 Crate Tier Cards
     const cardW = Math.min(250, Math.floor((width - 80) / 3));
-    const cardH = 290;
+    const cardH = 280;
     const gap = 20;
     const startX = cx - (cardW * 3 + gap * 2) / 2 + cardW / 2;
-    const cardY = 245;
+    const cardY = 235;
 
     CRATE_TIERS.forEach((tier, idx) => {
       const x = startX + idx * (cardW + gap);
@@ -73,27 +73,27 @@ export default class CrateScene extends Phaser.Scene {
       card.lineStyle(2, accentHex, 0.85);
       card.strokeRoundedRect(x - cardW / 2, cardY - cardH / 2, cardW, cardH, 10);
 
-      // Pixel-art crate sprite (crisp 2x scale -> 128x128)
-      const crateImg = this.add.image(x, cardY - 58, tier.spriteKey).setScale(1.85);
+      // Pixel-art crate sprite (crisp 2x scale)
+      const crateImg = this.add.image(x, cardY - 56, tier.spriteKey).setScale(1.8);
       this.tweens.add({
         targets: crateImg,
-        y: cardY - 64,
+        y: cardY - 62,
         duration: 1400 + idx * 200,
         yoyo: true,
         repeat: -1,
         ease: 'Sine.easeInOut'
       });
 
-      this.add.text(x, cardY + 24, tier.name, {
+      this.add.text(x, cardY + 22, tier.name, {
         fontSize: '14px', fontFamily: '"Russo One", sans-serif', color: tier.accentColor
       }).setOrigin(0.5);
 
-      this.add.text(x, cardY + 62, tier.description, {
+      this.add.text(x, cardY + 58, tier.description, {
         fontSize: '10px', fontFamily: '"Orbitron", sans-serif', color: '#94a3b8',
         align: 'center', wordWrap: { width: cardW - 24 }
       }).setOrigin(0.5);
 
-      const openBtn = this.add.text(x, cardY + 112, `OPEN  $${tier.price.toLocaleString()}`, {
+      const openBtn = this.add.text(x, cardY + 108, `OPEN  $${tier.price.toLocaleString()}`, {
         fontSize: '13px', fontFamily: '"Russo One", sans-serif',
         color: '#0a0f1d', backgroundColor: tier.accentColor,
         padding: { x: 16, y: 8 }
@@ -104,11 +104,138 @@ export default class CrateScene extends Phaser.Scene {
       openBtn.on('pointerdown', () => this.openCrate(tier));
     });
 
+    // Full 52 Crate Engine Catalog button
+    const catalogBtn = this.add.text(cx, Math.min(height - 76, cardY + cardH / 2 + 34), `VIEW ALL ${this.parts?.engines?.length || 52} PIXEL CRATE ENGINES`, {
+      fontSize: '13px', fontFamily: '"Russo One", sans-serif',
+      color: '#ffffff', backgroundColor: '#1e293b', padding: { x: 20, y: 8 }
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    catalogBtn.on('pointerover', () => catalogBtn.setBackgroundColor('#0284c7'));
+    catalogBtn.on('pointerout', () => catalogBtn.setBackgroundColor('#1e293b'));
+    catalogBtn.on('pointerdown', () => {
+      if (this.sfx) this.sfx.click();
+      this.showCrateEngineCatalog(0);
+    });
+
     // Drop rate legend at bottom
-    const legendY = Math.min(height - 44, cardY + cardH / 2 + 52);
+    const legendY = Math.min(height - 34, cardY + cardH / 2 + 74);
     this.add.text(cx, legendY, 'RARITIES:   COMMON (Gray)   |   RARE (Blue)   |   EPIC (Purple)   |   LEGENDARY (Gold)', {
       fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#64748b'
     }).setOrigin(0.5);
+  }
+
+  showCrateEngineCatalog(page = 0) {
+    if (this.catalogModal) {
+      this.catalogModal.destroy(true);
+      this.catalogModal = null;
+    }
+    const { width, height } = this.cameras.main;
+    const cx = width / 2;
+    const cy = height / 2;
+    const modal = this.add.container(0, 0).setDepth(210);
+    this.catalogModal = modal;
+
+    const backdrop = this.add.rectangle(cx, cy, width, height, 0x000000, 0.86).setInteractive();
+    backdrop.on('pointerdown', () => {
+      modal.destroy(true);
+      this.catalogModal = null;
+    });
+    modal.add(backdrop);
+
+    const panelW = Math.min(760, width - 40);
+    const panelH = Math.min(500, height - 40);
+    const panel = this.add.graphics();
+    panel.fillStyle(0x0a0f1d, 0.98);
+    panel.fillRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 12);
+    panel.lineStyle(2, 0x38bdf8, 1);
+    panel.strokeRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 12);
+    modal.add(panel);
+
+    const catalog = getCrateEnginesCatalog(this.parts);
+    const ownedIds = save.getOwnedEngineIds();
+    const ownedCount = catalog.filter((e) => ownedIds.includes(e.id)).length;
+
+    modal.add(this.add.text(cx, cy - panelH / 2 + 22, `PIXEL CRATE ENGINE CATALOG  (${ownedCount}/${catalog.length} OWNED)`, {
+      fontSize: '16px', fontFamily: '"Russo One", sans-serif', color: '#facc15'
+    }).setOrigin(0.5));
+
+    const cols = 3;
+    const rows = 3;
+    const pageSize = cols * rows;
+    const totalPages = Math.max(1, Math.ceil(catalog.length / pageSize));
+    const safePage = Math.max(0, Math.min(totalPages - 1, page));
+    const slice = catalog.slice(safePage * pageSize, (safePage + 1) * pageSize);
+
+    const cellW = Math.floor((panelW - 48) / cols);
+    const cellH = Math.floor((panelH - 104) / rows);
+    const gridStartX = cx - panelW / 2 + 24 + cellW / 2;
+    const gridStartY = cy - panelH / 2 + 52 + cellH / 2;
+
+    slice.forEach((eng, idx) => {
+      const r = Math.floor(idx / cols);
+      const c = idx % cols;
+      const ex = gridStartX + c * cellW;
+      const ey = gridStartY + r * cellH;
+      const rarityColor = RARITY_COLORS[eng.rarity] || '#94a3b8';
+      const rarityHex = parseInt(rarityColor.slice(1), 16);
+      const owned = ownedIds.includes(eng.id);
+
+      const cell = this.add.graphics();
+      cell.fillStyle(owned ? 0x0f1f3a : 0x090d16, 0.95);
+      cell.fillRoundedRect(ex - cellW / 2 + 5, ey - cellH / 2 + 5, cellW - 10, cellH - 10, 8);
+      cell.lineStyle(owned ? 2 : 1, rarityHex, owned ? 1 : 0.65);
+      cell.strokeRoundedRect(ex - cellW / 2 + 5, ey - cellH / 2 + 5, cellW - 10, cellH - 10, 8);
+      modal.add(cell);
+
+      // Pixel-art Crate Engine sprite!
+      if (this.textures.exists(eng.crateSpriteKey)) {
+        modal.add(this.add.image(ex, ey - 20, eng.crateSpriteKey).setScale(1.05));
+      }
+
+      modal.add(this.add.text(ex, ey + 18, eng.name.slice(0, 24), {
+        fontSize: '10px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#ffffff'
+      }).setOrigin(0.5));
+
+      modal.add(this.add.text(ex, ey + 34, `${eng.power} HP  |  ${eng.type}  |  ${eng.rarity.toUpperCase()}`, {
+        fontSize: '9px', fontFamily: '"Orbitron", sans-serif', color: rarityColor
+      }).setOrigin(0.5));
+
+      if (owned) {
+        modal.add(this.add.text(ex + cellW / 2 - 12, ey - cellH / 2 + 12, 'OWNED', {
+          fontSize: '8px', fontFamily: '"Russo One", sans-serif', color: '#0a0f1d',
+          backgroundColor: '#22c55e', padding: { x: 4, y: 2 }
+        }).setOrigin(1, 0));
+      }
+    });
+
+    // Pagination footer
+    const footY = cy + panelH / 2 - 22;
+    if (safePage > 0) {
+      const prev = this.add.text(cx - 140, footY, '< PREV', {
+        fontSize: '12px', fontFamily: '"Orbitron", sans-serif', color: '#38bdf8',
+        backgroundColor: '#1e293b', padding: { x: 10, y: 5 }
+      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+      prev.on('pointerdown', () => this.showCrateEngineCatalog(safePage - 1));
+      modal.add(prev);
+    }
+
+    const close = this.add.text(cx, footY, `CLOSE  (${safePage + 1}/${totalPages})`, {
+      fontSize: '12px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+      backgroundColor: '#0284c7', padding: { x: 14, y: 5 }
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    close.on('pointerdown', () => {
+      modal.destroy(true);
+      this.catalogModal = null;
+    });
+    modal.add(close);
+
+    if (safePage < totalPages - 1) {
+      const next = this.add.text(cx + 140, footY, 'NEXT >', {
+        fontSize: '12px', fontFamily: '"Orbitron", sans-serif', color: '#38bdf8',
+        backgroundColor: '#1e293b', padding: { x: 10, y: 5 }
+      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+      next.on('pointerdown', () => this.showCrateEngineCatalog(safePage + 1));
+      modal.add(next);
+    }
   }
 
   openCrate(tier) {
