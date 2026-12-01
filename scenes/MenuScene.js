@@ -15,7 +15,9 @@ export default class MenuScene extends Phaser.Scene {
   }
 
   preload() {
-    this.load.json('races', 'data/races.json');
+    if (!this.cache.json.exists('races')) {
+      this.load.json('races', 'data/races.json');
+    }
   }
 
   async create() {

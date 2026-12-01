@@ -1,7 +1,7 @@
 // Service Worker for Street Racing: Drag
 // Caches all game assets for offline play
 
-const CACHE_NAME = 'drag-racing-v16';
+const CACHE_NAME = 'drag-racing-v17';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -80,11 +80,33 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Fetch event - Network-First so new deploys load immediately, with offline cache fallback
+// Fetch event:
+// - Cache-First for immutable CDN assets (versioned Phaser & Google Fonts) for instant repeat loads
+// - Network-First for same-origin app files so new deploys take effect immediately, with offline cache fallback
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+  const isImmutableCdn =
+    url.hostname === 'cdn.jsdelivr.net' ||
+    url.hostname === 'fonts.gstatic.com';
+
+  if (isImmutableCdn) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((res) => {
+          if (res && (res.status === 200 || res.type === 'opaque')) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
 
   event.respondWith(
     fetch(event.request)

@@ -7,49 +7,33 @@ export default class BootScene extends Phaser.Scene {
   }
 
   preload() {
-    console.log('BootScene preload started');
-    // Track loading progress
-    this.load.on('progress', (progress) => {
-      const percent = Math.round(25 + progress * 55); // 25% base + 55% for assets
-      console.log('BootScene progress:', percent);
-      if (window.updateLoadingProgress) {
-        window.updateLoadingProgress(percent);
-      }
-    });
+    const prefetched = window.__PREFETCHED_DATA__;
+    if (prefetched?.parts && prefetched?.races) {
+      this.cache.json.add('parts', prefetched.parts);
+      this.cache.json.add('races', prefetched.races);
+      if (window.updateLoadingProgress) window.updateLoadingProgress(85);
+      return;
+    }
 
-    this.load.on('complete', () => {
-      console.log('BootScene load complete');
-      if (window.updateLoadingProgress) {
-        window.updateLoadingProgress(80);
-      }
+    this.load.on('progress', (progress) => {
+      const percent = Math.round(65 + progress * 25);
+      if (window.updateLoadingProgress) window.updateLoadingProgress(percent);
     });
 
     this.load.on('loaderror', (file) => {
       console.error('BootScene load error:', file?.type, file?.key, file?.url);
-      if (window.updateLoadingProgress) {
-        window.updateLoadingProgress(50);
-      }
     });
 
-    // Load game data
     this.load.json('parts', 'data/parts.json');
     this.load.json('races', 'data/races.json');
   }
 
   create() {
-    console.log('BootScene create started');
-    // Small delay to show 100% before transitioning
-    this.time.delayedCall(300, () => {
-      this.bootComplete();
-    });
+    this.bootComplete();
   }
 
   bootComplete() {
     try {
-      console.log('BootScene bootComplete started');
-      if (window.updateLoadingProgress) window.updateLoadingProgress(90);
-      
-      // Store parts data in registry for later use
       const parts = this.cache.json.get('parts');
       const races = this.cache.json.get('races');
       this.registry.set('parts', parts);
@@ -70,19 +54,12 @@ export default class BootScene extends Phaser.Scene {
 
       // Apply saved volume
       const volume = save.getVolume();
-      this.sound.setVolume(volume / 100);
+      if (this.sound?.setVolume) this.sound.setVolume(volume / 100);
 
       if (window.updateLoadingProgress) window.updateLoadingProgress(100);
+      if (window.hideLoadingScreen) window.hideLoadingScreen();
 
-      // Hide loading screen and transition to menu
-      if (window.hideLoadingScreen) {
-        window.hideLoadingScreen();
-      }
-
-      // After boot, go to menu
-      this.time.delayedCall(400, () => {
-        this.scene.start('MenuScene');
-      });
+      this.scene.start('MenuScene');
     } catch (err) {
       console.error('BootScene error:', err);
       if (window.showError) {

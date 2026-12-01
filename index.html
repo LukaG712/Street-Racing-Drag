@@ -14,9 +14,14 @@
   <link rel="manifest" href="manifest.json" />
   <title>Street Racing: Drag</title>
 
-  <!-- Preload motorsport & telemetry fonts -->
+  <!-- Preconnect & preload critical boot assets in parallel -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preload" href="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" as="script" />
+  <link rel="preload" href="data/parts.json" as="fetch" crossorigin />
+  <link rel="preload" href="data/races.json" as="fetch" crossorigin />
+  <link rel="modulepreload" href="main.js" />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,700&family=JetBrains+Mono:wght@600;700;800&family=Racing+Sans+One&display=swap" rel="stylesheet" />
 
   <style>

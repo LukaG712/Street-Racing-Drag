@@ -1,6 +1,7 @@
-// === Service Worker Registration (PWA Offline Support) ===
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
+// === Service Worker Registration (deferred so precaching never slows initial boot) ===
+function registerServiceWorkerLater() {
+  if (!('serviceWorker' in navigator)) return;
+  const register = () => {
     navigator.serviceWorker.register('./sw.js').then((registration) => {
       registration.update().catch(() => {});
       registration.addEventListener('updatefound', () => {
@@ -15,7 +16,12 @@ if ('serviceWorker' in navigator) {
     }).catch((err) => {
       console.warn('Service Worker registration failed:', err);
     });
-  });
+  };
+  if ('requestIdleCallback' in window) {
+    window.requestIdleCallback(register, { timeout: 4000 });
+  } else {
+    setTimeout(register, 2500);
+  }
 }
 
 // === Loading Screen Control ===
@@ -31,8 +37,8 @@ const loadingTips = [
   'Tip: Upgrade your engine before tackling harder races.',
   'Tip: Tuning your car can squeeze out extra horsepower.',
   'Tip: Reputation unlocks better parts and tougher rivals.',
-  'Tip: Rain reduces grip - ease off the throttle on corner exits.',
-  'Tip: Time Attack mode tests your pure speed - no opponent!',
+  'Tip: Hold [L] at staging for 2-Step Anti-Lag Launch Control!',
+  'Tip: Challenge Pink Slip Bosses to win their custom cars!',
 ];
 
 // Rotate tips every 3 seconds
@@ -55,7 +61,7 @@ window.hideLoadingScreen = () => {
   clearInterval(tipInterval);
   if (loadingScreen) {
     loadingScreen.classList.add('hidden');
-    setTimeout(() => loadingScreen.remove(), 500);
+    setTimeout(() => loadingScreen.remove(), 300);
   }
 };
 
@@ -109,7 +115,6 @@ window.addEventListener('error', (event) => {
   const file = event.filename || '';
   const line = event.lineno || 0;
   window.showError(`Engine failure: ${msg}\n${file}:${line}`);
-  // Also show on loading screen
   if (loadingPercent) {
     loadingPercent.textContent = 'ERROR';
     loadingPercent.style.color = '#ef4444';
@@ -126,7 +131,7 @@ window.addEventListener('unhandledrejection', (event) => {
   const msg = event.reason?.message || String(event.reason);
   window.showError(`Promise crash: ${msg}`);
   if (loadingPercent) {
-    loadingPercent.textContent = 'ERROR';
+    loadingPercent.textContent = 'CRASH';
     loadingPercent.style.color = '#ef4444';
   }
   if (loadingTip) {
@@ -135,39 +140,112 @@ window.addEventListener('unhandledrejection', (event) => {
   }
 });
 
-// === Phaser Game Config ===
+// === Only eagerly import startup scenes (cuts initial HTTP module waterfall by ~80%) ===
 import BootScene from './scenes/BootScene.js';
 import MenuScene from './scenes/MenuScene.js';
-import GarageScene from './scenes/GarageScene.js';
-import RaceScene from './scenes/RaceScene.js';
-import SettingsScene from './scenes/SettingsScene.js';
-import TuningScene from './scenes/TuningScene.js';
-import TournamentScene from './scenes/TournamentScene.js';
-import MultiplayerScene from './scenes/MultiplayerScene.js';
-import SaveSelectScene from './scenes/SaveSelectScene.js';
-import StatisticsScene from './scenes/StatisticsScene.js';
-import DynoScene from './scenes/DynoScene.js';
-import SponsorScene from './scenes/SponsorScene.js';
-import CrateScene from './scenes/CrateScene.js';
-import PinkSlipScene from './scenes/PinkSlipScene.js';
 import { initSaveSystem, getLanguage } from './save.js';
 import { initI18n, preloadAllLanguages } from './i18n.js';
 
+const LAZY_SCENE_LOADERS = {
+  GarageScene: () => import('./scenes/GarageScene.js'),
+  RaceScene: () => import('./scenes/RaceScene.js'),
+  SettingsScene: () => import('./scenes/SettingsScene.js'),
+  TuningScene: () => import('./scenes/TuningScene.js'),
+  TournamentScene: () => import('./scenes/TournamentScene.js'),
+  MultiplayerScene: () => import('./scenes/MultiplayerScene.js'),
+  SaveSelectScene: () => import('./scenes/SaveSelectScene.js'),
+  StatisticsScene: () => import('./scenes/StatisticsScene.js'),
+  DynoScene: () => import('./scenes/DynoScene.js'),
+  SponsorScene: () => import('./scenes/SponsorScene.js'),
+  CrateScene: () => import('./scenes/CrateScene.js'),
+  PinkSlipScene: () => import('./scenes/PinkSlipScene.js'),
+};
+
+const pendingSceneLoads = new Map();
+
+function ensureSceneLoaded(game, key) {
+  if (game.scene.getScene(key)) return Promise.resolve(true);
+  const loader = LAZY_SCENE_LOADERS[key];
+  if (!loader) return Promise.resolve(false);
+  if (!pendingSceneLoads.has(key)) {
+    pendingSceneLoads.set(
+      key,
+      loader().then((mod) => {
+        if (!game.scene.getScene(key) && mod?.default) {
+          game.scene.add(key, mod.default, false);
+        }
+        return true;
+      })
+    );
+  }
+  return pendingSceneLoads.get(key);
+}
+
+function installLazySceneRouter(game) {
+  const ScenePluginProto = Phaser?.Scenes?.ScenePlugin?.prototype;
+  if (!ScenePluginProto || ScenePluginProto.__lazyPatched) return;
+  const origStart = ScenePluginProto.start;
+  ScenePluginProto.start = function patchedStart(key, data) {
+    if (typeof key === 'string' && LAZY_SCENE_LOADERS[key] && !game.scene.getScene(key)) {
+      ensureSceneLoaded(game, key)
+        .then(() => origStart.call(this, key, data))
+        .catch((err) => {
+          console.error(`Failed to load scene ${key}:`, err);
+          if (window.showError) window.showError(`Failed to load ${key}: ${err.message}`);
+        });
+      return this;
+    }
+    return origStart.call(this, key, data);
+  };
+  ScenePluginProto.__lazyPatched = true;
+}
+
+function warmPreloadScenes(game) {
+  const keys = Object.keys(LAZY_SCENE_LOADERS);
+  const run = () => {
+    // Warm the most common scenes first (Race & Garage), then the rest quietly in background
+    Promise.all([
+      ensureSceneLoaded(game, 'RaceScene'),
+      ensureSceneLoaded(game, 'GarageScene'),
+    ]).then(() => {
+      keys.forEach((k) => {
+        if (k !== 'RaceScene' && k !== 'GarageScene') {
+          ensureSceneLoaded(game, k).catch(() => {});
+        }
+      });
+    }).catch(() => {});
+  };
+  if ('requestIdleCallback' in window) {
+    window.requestIdleCallback(run, { timeout: 2500 });
+  } else {
+    setTimeout(run, 1200);
+  }
+}
+
 async function startGame() {
   try {
-    if (window.updateLoadingProgress) window.updateLoadingProgress(5);
-    await initSaveSystem();
-    if (window.updateLoadingProgress) window.updateLoadingProgress(15);
+    if (window.updateLoadingProgress) window.updateLoadingProgress(10);
+
+    // Run save DB init, JSON game data prefetch, and web font readiness in parallel!
+    const [, partsData, racesData] = await Promise.all([
+      initSaveSystem(),
+      fetch('data/parts.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch('data/races.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      document.fonts?.ready
+        ? Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 350))])
+        : Promise.resolve(),
+    ]);
+
+    if (partsData && racesData) {
+      window.__PREFETCHED_DATA__ = { parts: partsData, races: racesData };
+    }
+
+    if (window.updateLoadingProgress) window.updateLoadingProgress(45);
     const savedLang = getLanguage();
     await initI18n(savedLang);
-    await preloadAllLanguages();
-    if (document.fonts && document.fonts.ready) {
-      await Promise.race([
-        document.fonts.ready,
-        new Promise((resolve) => setTimeout(resolve, 1500)),
-      ]);
-    }
-    if (window.updateLoadingProgress) window.updateLoadingProgress(25);
+    // Preload other languages quietly in the background without blocking startup
+    preloadAllLanguages().catch(() => {});
+    if (window.updateLoadingProgress) window.updateLoadingProgress(65);
   } catch (err) {
     console.warn('Failed to initialize save/i18n:', err);
     if (loadingTip) {
@@ -175,8 +253,6 @@ async function startGame() {
       loadingTip.style.color = '#ef4444';
     }
   }
-
-  console.log('Phaser available:', typeof Phaser !== 'undefined');
 
   const config = {
     type: Phaser.AUTO,
@@ -187,10 +263,13 @@ async function startGame() {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH
     },
-    scene: [BootScene, SaveSelectScene, MenuScene, GarageScene, RaceScene, SettingsScene, TuningScene, TournamentScene, MultiplayerScene, StatisticsScene, DynoScene, SponsorScene, CrateScene, PinkSlipScene]
+    scene: [BootScene, MenuScene]
   };
 
   const game = new Phaser.Game(config);
+  installLazySceneRouter(game);
+  warmPreloadScenes(game);
+  registerServiceWorkerLater();
 
   // Resize the game canvas when the window size changes
   window.addEventListener('resize', () => {
