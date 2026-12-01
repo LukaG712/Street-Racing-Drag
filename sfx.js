@@ -2,6 +2,8 @@
 // Uses Web Audio API to generate SFX without external files
 // No dependencies - pure Web Audio API
 
+let sharedAudioCtx = null;
+
 class SFX {
   constructor() {
     this.ctx = null;
@@ -14,26 +16,34 @@ class SFX {
     this.uiVolume = 1.0;
   }
 
-  // Initialize audio context (must be called after user gesture)
+  // Initialize audio context (safely reuses a shared context across scenes)
   init() {
     if (this.initialized) return;
+    try {
+      const AudioCtx = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+      if (!AudioCtx) return;
+      if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+        sharedAudioCtx = new AudioCtx();
+      }
+      this.ctx = sharedAudioCtx;
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = this.volume;
+      this.masterGain.connect(this.ctx.destination);
 
-    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.value = this.volume;
-    this.masterGain.connect(this.ctx.destination);
+      // SFX channel
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.value = this.sfxVolume;
+      this.sfxGain.connect(this.masterGain);
 
-    // SFX channel
-    this.sfxGain = this.ctx.createGain();
-    this.sfxGain.gain.value = this.sfxVolume;
-    this.sfxGain.connect(this.masterGain);
+      // UI channel
+      this.uiGain = this.ctx.createGain();
+      this.uiGain.gain.value = this.uiVolume;
+      this.uiGain.connect(this.masterGain);
 
-    // UI channel
-    this.uiGain = this.ctx.createGain();
-    this.uiGain.gain.value = this.uiVolume;
-    this.uiGain.connect(this.masterGain);
-
-    this.initialized = true;
+      this.initialized = true;
+    } catch (err) {
+      console.warn('SFX init skipped:', err);
+    }
   }
 
   // Resume audio context if suspended
@@ -521,8 +531,8 @@ class SFX {
   }
 }
 
-// Singleton instance
+// Singleton instance (optional named export)
 const sfx = new SFX();
 
-export default sfx;
-export { SFX };
+export default SFX;
+export { SFX, sfx };

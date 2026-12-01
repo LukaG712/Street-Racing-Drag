@@ -413,4 +413,22 @@ test('cosmetics.js: aero spoilers and neon underglow kits persist cleanly', asyn
   assert.ok(save.getOwnedUnderglowIds().includes('pink'));
 });
 
+test('sfx.js: default export is constructible SFX class and safe without Web Audio', async () => {
+  const { default: SFX, sfx } = await import('../sfx.js');
+  assert.equal(typeof SFX, 'function');
+  const instance = new SFX();
+  assert.doesNotThrow(() => {
+    instance.init();
+    instance.setVolume(0.5);
+    instance.setSfxVolume(0.5);
+    instance.setUiVolume(0.5);
+    instance.click();
+    instance.purchase();
+    instance.shift();
+    instance.win();
+  });
+  assert.ok(sfx instanceof SFX);
+});
+
+
 
