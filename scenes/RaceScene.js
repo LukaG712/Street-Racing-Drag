@@ -311,6 +311,29 @@ export default class RaceScene extends Phaser.Scene {
       });
     }
 
+    // Cash Wager setup (only for normal rival races)
+    const requestedWager = this.isGhostRace ? 0 : (this.registry.get('raceWager') || 0);
+    this.activeWager = 0;
+    if (requestedWager > 0 && save.getMoney() >= requestedWager) {
+      this.activeWager = requestedWager;
+      save.setMoney(save.getMoney() - this.activeWager);
+      this.add.text(this.cameras.main.width - 16, 26, `WAGER: $${this.activeWager.toLocaleString()}`, {
+        fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+        color: '#facc15', backgroundColor: '#0f172a', padding: { x: 8, y: 4 }
+      }).setOrigin(1, 0.5);
+    }
+
+    // Tire warming / Burnout state (hold SHIFT during countdown)
+    this.baseTraction = this.physicsScene.traction;
+    this.tireTemp = 0; // 0 to 100
+    this.burnoutHintText = this.add.text(this.cameras.main.width / 2, 148, 'HOLD [SHIFT] FOR BURNOUT (TIRE GRIP: 0%)', {
+      fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+      color: '#f59e0b', backgroundColor: '#090d16', padding: { x: 10, y: 4 }
+    }).setOrigin(0.5);
+
+    // Live strip progress bar at top of screen
+    this.createProgressBar();
+
     // Countdown
     this.countdownText = this.add.text(this.cameras.main.width / 2, 220, '', {
       fontSize: '64px', fontFamily: '"Orbitron", sans-serif', color: '#fff'
@@ -332,6 +355,54 @@ export default class RaceScene extends Phaser.Scene {
     // Weather visual overlay
     this.createWeatherOverlay();
     this.isReady = true;
+  }
+
+  createProgressBar() {
+    const { width } = this.cameras.main;
+    const barW = Math.min(440, width - 160);
+    const barX = (width - barW) / 2;
+    const barY = 64;
+    this.progressBarBounds = { x: barX, y: barY, w: barW };
+    this.progressBarGfx = this.add.graphics();
+    this.updateProgressBar(0, 0);
+  }
+
+  updateProgressBar(playerRatio, opponentRatio) {
+    if (!this.progressBarGfx || !this.progressBarBounds) return;
+    const { x, y, w } = this.progressBarBounds;
+    const g = this.progressBarGfx;
+    g.clear();
+    g.fillStyle(0x0f172a, 0.85);
+    g.fillRoundedRect(x, y, w, 10, 5);
+    g.lineStyle(1, 0x334155, 1);
+    g.strokeRoundedRect(x, y, w, 10, 5);
+
+    const pX = x + Phaser.Math.Clamp(playerRatio, 0, 1) * w;
+    const oX = x + Phaser.Math.Clamp(opponentRatio, 0, 1) * w;
+
+    // Opponent dot (red or purple for ghost)
+    g.fillStyle(this.isGhostRace ? 0xc084fc : 0xef4444, 1);
+    g.fillCircle(oX, y + 5, 5);
+    // Player dot (cyan)
+    g.fillStyle(0x38bdf8, 1);
+    g.fillCircle(pX, y + 5, 6);
+  }
+
+  showFloatingCallout(message, color = '#22c55e') {
+    const { width } = this.cameras.main;
+    const txt = this.add.text(width / 2, 185, message, {
+      fontSize: '20px', fontFamily: '"Russo One", sans-serif', fontStyle: 'bold',
+      color, stroke: '#060913', strokeThickness: 4
+    }).setOrigin(0.5).setDepth(120);
+
+    this.tweens.add({
+      targets: txt,
+      y: 135,
+      alpha: 0,
+      duration: 950,
+      ease: 'Cubic.easeOut',
+      onComplete: () => txt.destroy()
+    });
   }
 
   showEngineBrokenMessage() {
@@ -507,10 +578,28 @@ export default class RaceScene extends Phaser.Scene {
     }
 
     if (!this.raceStarted || this.raceFinished) {
-      if (this.engineAudio && !this.raceFinished && !this.falseStart) {
-        this.engineAudio.update(this.physicsScene.idleRPM || 900, 0, 1.0, this.game.loop.delta);
+      if (!this.raceStarted && !this.falseStart && !this.raceFinished) {
+        // Pre-launch burnout / tire warming with SHIFT key
+        if (this.burnoutKey && this.burnoutKey.isDown) {
+          this.tireTemp = Math.min(100, this.tireTemp + (this.game.loop.delta / 1000) * 45);
+          this.physicsScene.traction = Math.min(1.5, this.baseTraction * (1 + (this.tireTemp / 100) * 0.12));
+          if (this.engineAudio) {
+            this.engineAudio.update(this.physicsScene.redline * 0.65, 0.85, 1.2, this.game.loop.delta);
+          }
+        } else if (this.engineAudio) {
+          this.engineAudio.update(this.physicsScene.idleRPM || 900, 0, 1.0, this.game.loop.delta);
+        }
+        if (this.burnoutHintText) {
+          const pct = Math.round(this.tireTemp);
+          this.burnoutHintText.setText(pct >= 95 ? 'TIRES OPTIMAL (+12% LAUNCH GRIP!)' : `HOLD [SHIFT] FOR BURNOUT (TIRE GRIP: ${pct}%)`);
+          this.burnoutHintText.setColor(pct >= 95 ? '#22c55e' : '#f59e0b');
+        }
       }
       return;
+    }
+
+    if (this.burnoutHintText && this.burnoutHintText.visible) {
+      this.burnoutHintText.setVisible(false);
     }
 
     const now = performance.now();
@@ -525,9 +614,14 @@ export default class RaceScene extends Phaser.Scene {
       }
     }
 
-    // Reaction time
+    // Reaction time + launch quality callout
     if (this.startTimer && this.reactionTime === null && this.throttleKey.isDown) {
       this.reactionTime = (now - this.raceStartTime) / 1000;
+      if (this.reactionTime < 0.15) {
+        this.showFloatingCallout('PERFECT LAUNCH!', '#22c55e');
+      } else if (this.reactionTime < 0.3) {
+        this.showFloatingCallout('GREAT LAUNCH!', '#38bdf8');
+      }
     }
 
     // Player input
@@ -538,10 +632,16 @@ export default class RaceScene extends Phaser.Scene {
     this.physicsScene.setThrottle(this.throttleKey.isDown ? 1 : 0);
 
     if (this.shiftKey.isDown && !this.prevShiftDown) {
-      this.physicsScene.shiftUp();
-      if (this.engineAudio) this.engineAudio.shiftUp();
-      if (this.raceTrack && !this.reducedMotion) this.raceTrack.shakeScreen(3, 150);
-      if (this.sfx) this.sfx.shift();
+      const didShift = this.physicsScene.shiftUp();
+      if (didShift) {
+        if (this.engineAudio) this.engineAudio.shiftUp();
+        if (this.raceTrack && !this.reducedMotion) this.raceTrack.shakeScreen(3, 150);
+        if (this.sfx) this.sfx.shift();
+        const q = this.physicsScene.lastShiftQuality;
+        if (q === 'perfect') this.showFloatingCallout('PERFECT SHIFT! +8%', '#22c55e');
+        else if (q === 'good') this.showFloatingCallout('GOOD SHIFT', '#38bdf8');
+        else if (q === 'early') this.showFloatingCallout('EARLY SHIFT', '#f59e0b');
+      }
     }
 
     if (this.nitrousKey.isDown && !this.nitrousActive) {
@@ -677,6 +777,8 @@ export default class RaceScene extends Phaser.Scene {
       }
 
       const playerDist = this.car.x - this.startDistance;
+      const totalSpan = Math.max(1, this.finishDistance - this.startDistance);
+      this.updateProgressBar(playerDist / totalSpan, opponentDist / totalSpan);
       const position = playerDist >= opponentDist ? 1 : 2;
       if (this.raceHud.positionText) {
         this.raceHud.positionText.setText(`${position}${position === 1 ? 'st' : 'nd'}`);
@@ -772,9 +874,13 @@ export default class RaceScene extends Phaser.Scene {
     const wearSlots = ['engineInternal', 'forcedInduction', 'transmission', 'tires', 'brakes'];
     wearSlots.forEach((slot) => degradePartsWear(this.carId, slot, 5));
 
-    // Rewards
+    // Rewards (+ 2x Cash Wager payout on win)
     const baseReward = Math.max(100, Math.floor(20000 / Math.max(1.0, totalTime)));
     let reward = won ? baseReward : Math.floor(baseReward * 0.4);
+    if (this.activeWager > 0 && won) {
+      reward += this.activeWager * 2;
+      this.showFloatingCallout(`WAGER WON! +$${(this.activeWager * 2).toLocaleString()}`, '#facc15');
+    }
     let repReward = won ? 25 : 10;
 
     // Career mode (track by unique stage id so duplicate race types aren't skipped)

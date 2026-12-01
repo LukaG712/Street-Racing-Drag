@@ -146,8 +146,9 @@ test('CarPhysics: nitrous & turbo increase acceleration', () => {
   assert.ok(carBoost.x > carBase.x, 'Turbo + Nitrous car should travel farther than stock');
 });
 
-test('carBuilder: builds all 11 cars with stock and upgraded configurations', () => {
-  assert.equal(partsData.cars.length, 11);
+test('carBuilder: builds all 15 cars with stock and upgraded configurations', () => {
+  assert.equal(partsData.cars.length, 15);
+  assert.equal(partsData.turbos.length, 6);
   for (const carDef of partsData.cars) {
     const stock = buildCar(partsData, carDef.id, carDef.defaultEngine, []);
     assert.ok(stock.power > 0 && stock.weight >= 400 && stock.gearRatios.length >= 4);
@@ -163,6 +164,25 @@ test('carBuilder: builds all 11 cars with stock and upgraded configurations', ()
     assert.equal(upgraded.fuelMixture, 1.05);
     assert.equal(upgraded.ignitionTiming, 3);
   }
+});
+
+test('dyno.js: produces valid HP/Torque curves and realistic quarter-mile estimates', async () => {
+  const { runDynoPull, simulateQuarterMile } = await import('../dyno.js');
+  const stockStats = buildCar(partsData, 1, 1, []);
+  const dynoStock = runDynoPull(stockStats);
+  assert.ok(dynoStock.samples.length > 15);
+  assert.ok(dynoStock.peakHp > 150 && dynoStock.peakTorque > 200);
+  assert.equal(dynoStock.gearMaxSpeedsKmh.length, stockStats.gearRatios.length);
+
+  const turboStats = { ...stockStats, turbo: partsData.turbos[5] };
+  const dynoTurbo = runDynoPull(turboStats);
+  assert.ok(dynoTurbo.peakHp > dynoStock.peakHp * 1.8, 'Quad-Turbo Hypercharger should dramatically raise peak HP');
+
+  const simStock = simulateQuarterMile(stockStats, false);
+  const simTurbo = simulateQuarterMile(turboStats, false);
+  assert.ok(simStock.quarterTimeSec > 10 && simStock.quarterTimeSec < 16);
+  assert.ok(simTurbo.quarterTimeSec < simStock.quarterTimeSec, 'Turbo build should run a faster quarter-mile');
+  assert.ok(simStock.zeroToHundredSec > 2 && simStock.zeroToHundredSec < 12);
 });
 
 test('save.js: synchronous getters and setters work consistently', () => {
@@ -182,9 +202,9 @@ test('save.js: synchronous getters and setters work consistently', () => {
   assert.equal(save.getTournamentState().round, 2);
 });
 
-test('aiRivals & achievements: rivals load and achievement conditions evaluate cleanly', () => {
-  assert.equal(RIVALS.length, 8);
-  const rival = getRandomRival(200);
+test('aiRivals & achievements: all 10 rivals load and achievement conditions evaluate cleanly', () => {
+  assert.equal(RIVALS.length, 10);
+  const rival = getRandomRival(2200);
   const behavior = getAIBehavior(rival);
   assert.ok(behavior.shiftPoint > 0.5 && behavior.shiftPoint <= 1.0);
 
@@ -202,7 +222,7 @@ test('aiRivals & achievements: rivals load and achievement conditions evaluate c
     tournamentWins: 1,
     totalUpgradesInstalled: 1,
     ownedCarCount: 1,
-    totalCarsAvailable: 11,
+    totalCarsAvailable: 15,
     hasTuned: true,
     hasCustomPaint: true,
     money: 15000,
@@ -215,5 +235,5 @@ test('aiRivals & achievements: rivals load and achievement conditions evaluate c
   assert.equal(checkAchievementConditions('custom_paint', state), true);
   assert.equal(checkAchievementConditions('hundred_races', state), false);
   assert.ok(ACHIEVEMENTS.length >= 20);
-  assert.ok(racesData.career.series.length >= 4);
+  assert.equal(racesData.career.series.length, 7);
 });

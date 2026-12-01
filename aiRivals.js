@@ -152,6 +152,43 @@ export const RIVALS = [
       lose: ["Well... you earned it.", "The new king has arrived.", "Impressive. Truly."],
     },
   },
+  // Hypercar & World Finals tier (Rep 1500+)
+  {
+    id: 'apex_akira',
+    name: 'Apex Akira',
+    tier: 'hypercar',
+    requiredRep: 1500,
+    personality: 'precise',
+    description: 'Tokyo midnight express legend with robotic shift timing.',
+    shiftQuality: 1.0,
+    throttleControl: 1.0,
+    reactionTime: 0.09,
+    nitrousTiming: 0.98,
+    powerMultiplier: 1.32,
+    taunts: {
+      before: ["Precision beats raw power.", "My telemetry says you lose by 0.2s.", "Let's test your launch."],
+      win: ["Calculated.", "Not a single millisecond wasted.", "Come back with better gearing."],
+      lose: ["Impossible... my data was wrong!", "A flawless run. Respect.", "You actually out-shifted me."],
+    },
+  },
+  {
+    id: 'nitro_nova',
+    name: 'Nitro Nova',
+    tier: 'world_champion',
+    requiredRep: 2200,
+    personality: 'fearless',
+    description: 'Undefeated Pro-Mod world record holder.',
+    shiftQuality: 1.0,
+    throttleControl: 1.0,
+    reactionTime: 0.08,
+    nitrousTiming: 1.0,
+    powerMultiplier: 1.4,
+    taunts: {
+      before: ["Hope your roll cage is certified.", "Blink and you'll miss my taillights.", "Welcome to the 8-second club."],
+      win: ["Too much boost for you!", "World record pace, baby!", "Better luck next season."],
+      lose: ["No way! You beat a Pro-Mod!", "You're the new world champion!", "Unbelievable run!"],
+    },
+  },
 ];
 
 /**

@@ -138,6 +138,7 @@ import TournamentScene from './scenes/TournamentScene.js';
 import MultiplayerScene from './scenes/MultiplayerScene.js';
 import SaveSelectScene from './scenes/SaveSelectScene.js';
 import StatisticsScene from './scenes/StatisticsScene.js';
+import DynoScene from './scenes/DynoScene.js';
 import { initSaveSystem, getLanguage } from './save.js';
 import { initI18n, preloadAllLanguages } from './i18n.js';
 
@@ -169,7 +170,7 @@ async function startGame() {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH
     },
-    scene: [BootScene, SaveSelectScene, MenuScene, GarageScene, RaceScene, SettingsScene, TuningScene, TournamentScene, MultiplayerScene, StatisticsScene]
+    scene: [BootScene, SaveSelectScene, MenuScene, GarageScene, RaceScene, SettingsScene, TuningScene, TournamentScene, MultiplayerScene, StatisticsScene, DynoScene]
   };
 
   const game = new Phaser.Game(config);

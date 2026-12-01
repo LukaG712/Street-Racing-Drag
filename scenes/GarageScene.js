@@ -187,26 +187,33 @@ export default class GarageScene extends Phaser.Scene {
 
   createBottomDock() {
     const { width, height } = this.cameras.main;
-    const dockY = Math.max(420, height - 55);
+    const dockY = Math.max(420, height - 38);
     const cx = width / 2;
 
-    this.createDockButton(cx - 240, dockY, '🏁 RACE', '#38bdf8', '#0284c7', () => {
+    const dockBg = this.add.rectangle(0, dockY - 26, width, 54, 0x060913, 0.92).setOrigin(0, 0).setScrollFactor(0).setDepth(55);
+    dockBg.setStrokeStyle(1, 0x1e293b);
+
+    this.createDockButton(cx - 320, dockY, 'RACE', '#ffffff', '#0284c7', () => {
       this.scene.start('RaceScene');
     });
 
-    this.createDockButton(cx - 120, dockY, '🔄 NEXT CAR', '#e2e8f0', '#1e293b', () => {
+    this.createDockButton(cx - 210, dockY, 'NEXT CAR', '#e2e8f0', '#1e293b', () => {
       this.switchCar();
     });
 
-    this.createDockButton(cx, dockY, '⚡ SWAP ENGINE', '#facc15', '#1e293b', () => {
+    this.createDockButton(cx - 90, dockY, 'SWAP ENGINE', '#facc15', '#1e293b', () => {
       this.swapEngine();
     });
 
-    this.createDockButton(cx + 120, dockY, '🌀 SWAP TURBO', '#c084fc', '#1e293b', () => {
+    this.createDockButton(cx + 45, dockY, 'TURBO SHOP', '#c084fc', '#1e293b', () => {
       this.swapTurbo();
     });
 
-    this.createDockButton(cx + 240, dockY, '🛠️ REPAIR', '#ef4444', '#1e293b', () => {
+    this.createDockButton(cx + 175, dockY, 'DYNO LAB', '#22c55e', '#1e293b', () => {
+      this.scene.start('DynoScene', { carId: getCurrentCarId() });
+    });
+
+    this.createDockButton(cx + 290, dockY, 'REPAIR', '#ef4444', '#1e293b', () => {
       const current = getCurrentCarId();
       if (current) this.repairEngine(current);
     });
@@ -214,12 +221,13 @@ export default class GarageScene extends Phaser.Scene {
 
   createDockButton(x, y, text, textColor, bgColor, onClick) {
     const btn = this.add.text(x, y, text, {
+      fontSize: '12px',
       fontFamily: '"Orbitron", sans-serif',
       fontStyle: 'bold',
       color: textColor,
       backgroundColor: bgColor,
-      padding: { x: 12, y: 8 }
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+      padding: { x: 10, y: 7 }
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(60).setInteractive({ useHandCursor: true });
     btn.on('pointerdown', onClick);
     btn.on('pointerover', () => btn.setAlpha(0.85));
     btn.on('pointerout', () => btn.setAlpha(1));

@@ -107,10 +107,57 @@ export default class MenuScene extends Phaser.Scene {
       this.modeButtons.push({ key: mode.key, cardBg, txt, my });
     });
 
-    // 4. Primary Navigation Buttons
+    // 4. Primary Navigation Buttons + Wager Selector
     const btnStartY = twoCol ? startY : startY + modes.length * (cardH + 7) + 14;
     const navW = twoCol ? 280 : Math.min(300, width - 40);
-    const step = 44;
+    const step = 42;
+
+    // Wager selector row
+    const wagerOptions = [
+      { amount: 0, label: 'NO BET' },
+      { amount: 500, label: '$500' },
+      { amount: 1500, label: '$1.5K' },
+      { amount: 5000, label: '$5K' },
+    ];
+    this.selectedWager = this.registry.get('raceWager') || 0;
+    const playerMoney = save.getMoney();
+    if (this.selectedWager > playerMoney) this.selectedWager = 0;
+
+    const wagerY = btnStartY - 26;
+    const pillW = Math.floor((navW - 18) / 4);
+    const wagerStartX = navColX - navW / 2;
+    this.wagerPills = [];
+
+    wagerOptions.forEach((opt, i) => {
+      const px = wagerStartX + i * (pillW + 6) + pillW / 2;
+      const canAfford = playerMoney >= opt.amount;
+      const isSel = this.selectedWager === opt.amount;
+      const pill = this.add.text(px, wagerY, opt.label, {
+        fontSize: '10px',
+        fontFamily: '"Orbitron", sans-serif',
+        fontStyle: 'bold',
+        color: !canAfford ? '#475569' : isSel ? '#0a0f1d' : '#facc15',
+        backgroundColor: isSel ? '#facc15' : '#0f172a',
+        padding: { x: 6, y: 4 }
+      }).setOrigin(0.5);
+
+      if (canAfford) {
+        pill.setInteractive({ useHandCursor: true });
+        pill.on('pointerdown', () => {
+          if (this.sfx) this.sfx.click();
+          this.selectedWager = opt.amount;
+          this.registry.set('raceWager', opt.amount);
+          this.wagerPills.forEach((w) => {
+            const sel = w.amount === opt.amount;
+            w.pill.setStyle({
+              color: !w.canAfford ? '#475569' : sel ? '#0a0f1d' : '#facc15',
+              backgroundColor: sel ? '#facc15' : '#0f172a'
+            });
+          });
+        });
+      }
+      this.wagerPills.push({ amount: opt.amount, canAfford, pill });
+    });
 
     const playLabel = t('play') !== 'play' ? t('play').toUpperCase() : 'PLAY / RACE';
     const garageLabel = t('garage') !== 'garage' ? t('garage').toUpperCase() : 'GARAGE & TUNING';
@@ -121,13 +168,14 @@ export default class MenuScene extends Phaser.Scene {
       this.registry.set('isGhostRace', false);
       this.registry.set('isTournamentRace', false);
       this.registry.set('careerStageId', null);
+      this.registry.set('raceWager', this.selectedWager);
       if (this.selectedMode === 'career') {
         this.startCareerRace();
       } else {
         this.registry.set('raceMode', this.selectedMode);
         this.scene.start('RaceScene');
       }
-    }, navW, 42, '16px');
+    }, navW, 40, '16px');
 
     // GARAGE Button
     this.createNavButton(navColX, btnStartY + step * 1 + 4, garageLabel, '#facc15', '#0f172a', () => {

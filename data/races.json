@@ -36,11 +36,62 @@
   "career": {
     "name": "Career Series",
     "series": [
-      { "id": "career_novice", "name": "Novice Night", "race": "eighthmile", "requiredRep": 0, "reward": 1500, "repReward": 50 },
-      { "id": "career_street", "name": "Street Outlaws", "race": "quartermile", "requiredRep": 100, "reward": 3000, "repReward": 100 },
-      { "id": "career_pro", "name": "Pro Drag Circuit", "race": "quartermile", "requiredRep": 300, "reward": 6000, "repReward": 150 },
-      { "id": "career_elite", "name": "Elite Half-Mile", "race": "halfmile", "requiredRep": 600, "reward": 12000, "repReward": 250 },
-      { "id": "career_champion", "name": "Champion's Sprint", "race": "eighthmile", "requiredRep": 1000, "reward": 25000, "repReward": 500 }
+      {
+        "id": "career_novice",
+        "name": "Novice Night",
+        "race": "eighthmile",
+        "requiredRep": 0,
+        "reward": 1500,
+        "repReward": 50
+      },
+      {
+        "id": "career_street",
+        "name": "Street Outlaws",
+        "race": "quartermile",
+        "requiredRep": 100,
+        "reward": 3000,
+        "repReward": 100
+      },
+      {
+        "id": "career_pro",
+        "name": "Pro Drag Circuit",
+        "race": "quartermile",
+        "requiredRep": 300,
+        "reward": 6000,
+        "repReward": 150
+      },
+      {
+        "id": "career_elite",
+        "name": "Elite Half-Mile",
+        "race": "halfmile",
+        "requiredRep": 600,
+        "reward": 12000,
+        "repReward": 250
+      },
+      {
+        "id": "career_champion",
+        "name": "Champion's Sprint",
+        "race": "eighthmile",
+        "requiredRep": 1000,
+        "reward": 25000,
+        "repReward": 500
+      },
+      {
+        "id": "career_hypercar",
+        "name": "Hypercar Showdown",
+        "race": "halfmile",
+        "requiredRep": 1500,
+        "reward": 45000,
+        "repReward": 750
+      },
+      {
+        "id": "career_world_finals",
+        "name": "World Drag Finals",
+        "race": "quartermile",
+        "requiredRep": 2200,
+        "reward": 80000,
+        "repReward": 1200
+      }
     ]
   }
 }
