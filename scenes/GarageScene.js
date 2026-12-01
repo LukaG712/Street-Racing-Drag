@@ -30,6 +30,7 @@ export default class GarageScene extends Phaser.Scene {
   }
 
   async create() {
+    this.cameras.main.fadeIn(220, 4, 7, 17);
     this.parts = this.registry.get('parts');
     registerCorePixelArt(this, this.parts);
     // Initialize SFX

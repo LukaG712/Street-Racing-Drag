@@ -93,17 +93,28 @@ export class GarageWorkshop {
     }
     this.container.add(floor);
 
-    // 4. Center Turntable / Car Showcase Pedestal
+    // 4. Center Turntable / Car Showcase Pedestal with animated neon ring pulse
     const centerX = width / 2;
+    const pedestalGlow = this.scene.add.ellipse(centerX, this.pedestalY + 18, 270, 44, 0x0284c7, 0.28);
+    this.container.add(pedestalGlow);
+    this.scene.tweens.add({
+      targets: pedestalGlow,
+      alpha: { from: 0.18, to: 0.42 },
+      scaleX: { from: 0.96, to: 1.04 },
+      duration: 1800,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    });
+
     const pedestal = this.scene.add.graphics();
-    // Cyan LED underglow
-    pedestal.fillStyle(0x0284c7, 0.25);
-    pedestal.fillEllipse(centerX, this.pedestalY + 18, 260, 40);
     // Dark metal turntable disc
     pedestal.fillStyle(0x1e293b, 1);
-    pedestal.fillEllipse(centerX, this.pedestalY + 12, 220, 32);
-    pedestal.lineStyle(2, 0x38bdf8, 0.85);
-    pedestal.strokeEllipse(centerX, this.pedestalY + 12, 220, 32);
+    pedestal.fillEllipse(centerX, this.pedestalY + 12, 224, 34);
+    pedestal.lineStyle(2, 0x38bdf8, 0.9);
+    pedestal.strokeEllipse(centerX, this.pedestalY + 12, 224, 34);
+    pedestal.lineStyle(1, 0xfacc15, 0.35);
+    pedestal.strokeEllipse(centerX, this.pedestalY + 12, 196, 26);
     this.container.add(pedestal);
 
     // 5. Showcase Car Container
@@ -157,20 +168,32 @@ export class GarageWorkshop {
     if (!this.carVisual) return;
     this.carVisual.removeAll(true);
 
-    // Shadow under car on pedestal
-    const shadow = this.scene.add.graphics();
-    shadow.fillStyle(0x000000, 0.55);
-    shadow.fillEllipse(0, 22, 138, 20);
-    if (underglowHex !== null && underglowHex !== undefined) {
-      shadow.fillStyle(underglowHex, 0.28);
-      shadow.fillEllipse(0, 23, 146, 22);
-      shadow.fillStyle(underglowHex, 0.85);
-      shadow.fillRoundedRect(-52, 18, 104, 4, 2);
-    }
-    this.carVisual.add(shadow);
-
     const style = customStyle || getCarStyleForId(carId);
     const texKey = createPixelCarTexture(this.scene, style, color, 3, wheelColor, spoilerId);
+
+    // Glossy showroom floor mirror reflection underneath turntable
+    if (texKey) {
+      const refl = this.scene.add.image(0, 42, texKey).setOrigin(0.5).setFlipY(true).setAlpha(0.18);
+      this.carVisual.add(refl);
+    }
+
+    // Shadow & Neon Underglow + Showroom Headlight/Taillight Halos
+    const shadow = this.scene.add.graphics();
+    shadow.fillStyle(0x000000, 0.58);
+    shadow.fillEllipse(0, 22, 140, 20);
+    if (underglowHex !== null && underglowHex !== undefined) {
+      shadow.fillStyle(underglowHex, 0.32);
+      shadow.fillEllipse(0, 23, 152, 24);
+      shadow.fillStyle(underglowHex, 0.9);
+      shadow.fillRoundedRect(-54, 18, 108, 4, 2);
+    }
+    // Subtle showroom headlight beam cone + warm rear tail glow
+    shadow.fillStyle(0xfef08a, 0.1);
+    shadow.fillTriangle(64, 4, 148, -12, 148, 22);
+    shadow.fillStyle(0xef4444, 0.14);
+    shadow.fillCircle(-66, 4, 16);
+    this.carVisual.add(shadow);
+
     if (texKey) {
       const sprite = this.scene.add.image(0, -2, texKey).setOrigin(0.5);
       this.carVisual.add(sprite);

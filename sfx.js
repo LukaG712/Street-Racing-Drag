@@ -167,6 +167,26 @@ class SFX {
     osc.stop(t + 0.25);
   }
 
+  // Drag Christmas Tree countdown tone (amber beep vs high green launch horn)
+  countdownBeep(isGreen = false) {
+    if (!this.initialized || !this.ctx) return;
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = isGreen ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime(isGreen ? 980 : 490, t);
+    if (isGreen) osc.frequency.exponentialRampToValueAtTime(1180, t + 0.12);
+    const dur = isGreen ? 0.34 : 0.14;
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(isGreen ? 0.32 : 0.22, t + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(t);
+    osc.stop(t + dur);
+  }
+
   // === RACING SOUNDS ===
 
   // Gear shift clunk

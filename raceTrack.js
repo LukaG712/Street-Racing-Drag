@@ -129,8 +129,19 @@ export class RaceTrack {
     // 2. Parallax scrolling layers (replaces static skyline)
     this.createParallaxLayers(track, width, height);
 
-    // 3. Track Barrier & Stadium Light Posts
+    // 3. Track Barrier & Stadium Floodlight Towers
     const barrier = this.scene.add.graphics();
+    // Stadium floodlight poles + soft diagonal cones onto the asphalt strip
+    const floodSpacing = Math.max(220, Math.floor(width / 4));
+    for (let x = 110; x < width - 40; x += floodSpacing) {
+      barrier.fillStyle(0x1e293b, 1);
+      barrier.fillRect(x, this.roadY - 148, 6, 110);
+      barrier.fillStyle(0xe0f2fe, 0.95);
+      barrier.fillRect(x - 10, this.roadY - 152, 26, 6);
+      barrier.fillStyle(0xe0f2fe, 0.05);
+      barrier.fillTriangle(x - 8, this.roadY - 146, x + 14, this.roadY - 146, x + 95, this.roadY + 86);
+      barrier.fillTriangle(x - 8, this.roadY - 146, x - 90, this.roadY + 86, x + 95, this.roadY + 86);
+    }
     barrier.fillStyle(0x334155, 1);
     barrier.fillRect(0, this.roadY - 42, width, 14); // guard rail
     barrier.fillStyle(0x64748b, 1);
@@ -162,11 +173,13 @@ export class RaceTrack {
     road.fillStyle(0xffffff, 0.9);
     road.fillRect(startDistance - 4, this.roadY - 24, 8, 108);
 
-    // Lane divider between player and opponent
-    road.lineStyle(2, 0xffffff, 0.3);
-    road.lineBetween(0, this.roadY + 42, width, this.roadY + 42);
-
     this.container.add(road);
+
+    // 4b. High-speed scrolling lane dashes & guardrail posts (gives visceral speed feel)
+    this.roadMotionGraphics = this.scene.add.graphics();
+    this.roadScrollOffset = 0;
+    this.pitchAngle = 0;
+    this.container.add(this.roadMotionGraphics);
 
     // 5. Checkered Finish Line
     this.finishGraphics = this.scene.add.graphics();
@@ -182,10 +195,13 @@ export class RaceTrack {
     // 8. Opponent Car (AI)
     this.createOpponentCarVisual();
 
-    // 9. Speed Lines (hidden by default, shown at high speed)
+    // 9. Speed Lines & Nitrous Edge Vignette
     this.speedLines = this.scene.add.graphics();
     this.speedLines.setVisible(false);
     this.container.add(this.speedLines);
+
+    this.nitrousVignette = this.scene.add.graphics().setDepth(90).setScrollFactor(0);
+    this.container.add(this.nitrousVignette);
 
     // 10. Weather overlay
     this.createWeatherOverlay();
@@ -559,27 +575,60 @@ export class RaceTrack {
       this.drawOpponentWheels(this.opponentWheelGraphics, this.wheelRotation);
     }
     
-    // Suspension animation: car squats on launch, dives on braking
+    // Suspension & launch wheelie squat animation
     const throttleDelta = throttle - this.lastThrottle;
-    this.suspensionOffset += throttleDelta * 2;
-    this.suspensionOffset *= 0.9; // Damping
-    this.suspensionOffset = Phaser.Math.Clamp(this.suspensionOffset, -2, 2);
+    this.suspensionOffset += throttleDelta * 2.2;
+    this.suspensionOffset *= 0.88;
+    this.suspensionOffset = Phaser.Math.Clamp(this.suspensionOffset, -2.5, 2.5);
     this.lastThrottle = throttle;
-    
+
+    const targetPitch = throttle > 0.7 ? -(nitrousActive ? 3.2 : (speedRatio < 0.35 ? 2.6 : 1.1)) : 0;
+    this.pitchAngle = (this.pitchAngle || 0) * 0.86 + targetPitch * 0.14;
+
     if (this.carVisual) {
       this.carVisual.setY(this.roadY + 20 + this.suspensionOffset);
+      this.carVisual.setAngle(this.reducedMotion ? 0 : this.pitchAngle);
+    }
+
+    // High-speed scrolling lane dashes & guardrail posts
+    if (this.roadMotionGraphics) {
+      const { width } = this.scene.cameras.main;
+      this.roadScrollOffset = ((this.roadScrollOffset || 0) + (speedRatio * 26)) % 80;
+      this.roadMotionGraphics.clear();
+      this.roadMotionGraphics.fillStyle(0xffffff, 0.36);
+      for (let x = -this.roadScrollOffset; x < width + 80; x += 80) {
+        this.roadMotionGraphics.fillRect(x, this.roadY + 41, 36, 3);
+      }
+      this.roadMotionGraphics.fillStyle(0x94a3b8, 0.45);
+      for (let x = -(this.roadScrollOffset * 1.2) % 96; x < width + 96; x += 96) {
+        this.roadMotionGraphics.fillRect(x, this.roadY - 43, 4, 15);
+      }
+    }
+
+    // Nitrous Cyan Edge Vignette Glow
+    if (this.nitrousVignette) {
+      this.nitrousVignette.clear();
+      if (nitrousActive && !this.reducedMotion) {
+        const { width, height } = this.scene.cameras.main;
+        const pulse = 0.14 + Math.sin(this.scene.time.now * 0.03) * 0.05;
+        this.nitrousVignette.fillStyle(0x38bdf8, pulse);
+        this.nitrousVignette.fillRect(0, 0, width, 18);
+        this.nitrousVignette.fillRect(0, height - 18, width, 18);
+        this.nitrousVignette.fillRect(0, 0, 18, height);
+        this.nitrousVignette.fillRect(width - 18, 0, 18, height);
+      }
     }
 
     // Render exhaust flames on nitrous, rev limiter cut, or high boost
     if (this.flameGraphics) {
       this.flameGraphics.clear();
-      if (nitrousActive || isRevLimiter || (throttle > 0.8 && Math.random() < 0.2)) {
-        const flameLen = nitrousActive ? 28 : (isRevLimiter ? 22 : 14);
-        const flameColor = nitrousActive ? 0x38bdf8 : 0xf97316; // blue NOS vs orange gas fire
-        this.flameGraphics.fillStyle(flameColor, 0.9);
-        this.flameGraphics.fillTriangle(-44, 4, -44 - flameLen, 3, -44, 8);
-        this.flameGraphics.fillStyle(0xffffff, 0.95);
-        this.flameGraphics.fillTriangle(-44, 5, -44 - flameLen * 0.45, 4, -44, 7);
+      if (nitrousActive || isRevLimiter || (throttle > 0.8 && Math.random() < 0.22)) {
+        const flameLen = nitrousActive ? (30 + Math.random() * 10) : (isRevLimiter ? 24 : 15);
+        const flameColor = nitrousActive ? 0x38bdf8 : 0xf97316;
+        this.flameGraphics.fillStyle(flameColor, 0.92);
+        this.flameGraphics.fillTriangle(-44, 4, -44 - flameLen, 3, -44, 9);
+        this.flameGraphics.fillStyle(0xffffff, 0.96);
+        this.flameGraphics.fillTriangle(-44, 5, -44 - flameLen * 0.48, 4, -44, 8);
       }
     }
 
@@ -603,20 +652,20 @@ export class RaceTrack {
     // Update parallax layers
     this.updateParallaxLayers(speedRatio * 100);
 
-    // Speed lines effect at high speed (disabled in reduced motion)
+    // Speed lines effect at high speed or nitrous (disabled in reduced motion)
     if (this.speedLines && !this.reducedMotion) {
       this.speedLines.clear();
-      if (speedRatio > 0.5) {
+      if (speedRatio > 0.45 || nitrousActive) {
         this.speedLines.setVisible(true);
-        const intensity = (speedRatio - 0.5) * 2; // 0 to 1
-        const lineCount = Math.floor(intensity * 15);
+        const intensity = nitrousActive ? 1.0 : Math.min(1, (speedRatio - 0.45) * 2);
+        const lineCount = Math.floor(intensity * (nitrousActive ? 24 : 16));
         const { width, height } = this.scene.cameras.main;
         for (let i = 0; i < lineCount; i++) {
           const ly = Math.random() * height;
           const lx = Math.random() * width;
-          const ll = 30 + intensity * 80;
-          const alpha = intensity * 0.4;
-          this.speedLines.lineStyle(1, 0x38bdf8, alpha);
+          const ll = 35 + intensity * 95;
+          const alpha = intensity * (nitrousActive ? 0.5 : 0.36);
+          this.speedLines.lineStyle(nitrousActive ? 2 : 1, nitrousActive ? 0x7dd3fc : 0x38bdf8, alpha);
           this.speedLines.lineBetween(lx, ly, lx - ll, ly);
         }
       } else {
@@ -639,10 +688,10 @@ export class RaceTrack {
         this.stars.fillCircle(sx, sy, sr);
       }
     }
-    
+
     // Update weather effects
     this.updateWeather();
-    
+
     // Update post-processing effects
     this.updateBloom(carX, opponentX);
     this.updateMotionBlur(speedRatio);
@@ -671,6 +720,62 @@ export class RaceTrack {
       duration: 550,
       ease: 'Cubic.easeOut',
       onComplete: () => puff.destroy()
+    });
+  }
+
+  // Crisp exhaust spark pop on gear shifts & launch
+  spawnShiftSparks(carX, color = 0xfacc15) {
+    if (this.reducedMotion || !this.scene) return;
+    const baseX = (carX ?? (this.carVisual ? this.carVisual.x : 100)) - 44;
+    const baseY = this.roadY + 26;
+    for (let i = 0; i < 8; i++) {
+      const spark = this.scene.add.rectangle(baseX, baseY, 5, 2, i % 2 === 0 ? color : 0xffffff, 0.95).setDepth(45);
+      this.scene.tweens.add({
+        targets: spark,
+        x: baseX - 24 - Math.random() * 48,
+        y: baseY + (Math.random() - 0.5) * 28,
+        alpha: 0,
+        duration: 240 + Math.random() * 140,
+        ease: 'Cubic.easeOut',
+        onComplete: () => spark.destroy()
+      });
+    }
+  }
+
+  // Victory confetti burst at the finish line
+  spawnVictoryConfetti() {
+    if (this.reducedMotion || !this.scene) return;
+    const { width, height } = this.scene.cameras.main;
+    const colors = [0xfacc15, 0x38bdf8, 0x22c55e, 0xec4899, 0xffffff];
+    for (let i = 0; i < 42; i++) {
+      const cx = width * (0.15 + Math.random() * 0.7);
+      const cy = 40 + Math.random() * 80;
+      const piece = this.scene.add.rectangle(cx, cy, 7, 4, colors[i % colors.length], 0.95).setDepth(240);
+      this.scene.tweens.add({
+        targets: piece,
+        x: cx + (Math.random() - 0.5) * 180,
+        y: Math.min(height - 40, cy + 260 + Math.random() * 240),
+        angle: (Math.random() - 0.5) * 720,
+        alpha: 0,
+        duration: 1200 + Math.random() * 700,
+        ease: 'Quad.easeOut',
+        onComplete: () => piece.destroy()
+      });
+    }
+  }
+
+  // Dynamic camera punch on launch, perfect shift, or nitrous hit
+  pulseCameraZoom(targetZoom = 1.03, duration = 220) {
+    if (this.reducedMotion || !this.scene?.cameras?.main) return;
+    const cam = this.scene.cameras.main;
+    this.scene.tweens.killTweensOf(cam);
+    this.scene.tweens.add({
+      targets: cam,
+      zoom: targetZoom,
+      duration: Math.floor(duration * 0.4),
+      ease: 'Quad.easeOut',
+      yoyo: true,
+      onComplete: () => cam.setZoom(1),
     });
   }
 

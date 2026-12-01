@@ -72,17 +72,15 @@ export default class MenuScene extends Phaser.Scene {
       }
     }
 
-    // Glowing cyan horizon line & perspective neon road grid
+    // Smooth AAA screen fade-in
+    this.cameras.main.fadeIn(220, 4, 7, 17);
+
+    // Glowing cyan horizon line (static base) & animated neon road grid layer
     bg.lineStyle(3, 0x06b6d4, 0.85);
     bg.lineBetween(0, horizonY, width, horizonY);
-    bg.lineStyle(1, 0x38bdf8, 0.22);
-    for (let i = 1; i <= 10; i++) {
-      const gy = horizonY + Math.pow(i / 10, 1.7) * (height - horizonY);
-      bg.lineBetween(0, gy, width, gy);
-    }
-    for (let x = -width * 0.35; x <= width * 1.35; x += 95) {
-      bg.lineBetween(cx, horizonY, x, height);
-    }
+    this.menuGrid = this.add.graphics();
+    this.menuHorizonY = horizonY;
+    this.menuGridOffset = 0;
 
     // 2. Game Title Banner (Slanted Motorsport Display)
     const titleY = Math.max(32, height * 0.06);
@@ -125,7 +123,8 @@ export default class MenuScene extends Phaser.Scene {
     }
     const heroKey = createPixelCarTexture(this, carStyle, carPaint, 2, wheelColor, spoilerId);
     if (heroKey) {
-      this.add.image(cx - pillW / 2 + 64, stripY, heroKey).setScale(0.88);
+      this.heroBaseY = stripY;
+      this.heroCarSprite = this.add.image(cx - pillW / 2 + 64, stripY, heroKey).setScale(0.88);
     }
 
     const carLabel = curCarDef ? curCarDef.name.toUpperCase() : 'GARAGE CAR';
@@ -520,5 +519,32 @@ export default class MenuScene extends Phaser.Scene {
       btn.setScale(1);
     });
     return btn;
+  }
+
+  update(time, delta) {
+    // Animate synthwave horizon grid smoothly forward
+    if (this.menuGrid) {
+      const { width, height } = this.cameras.main;
+      const cx = width / 2;
+      const horizonY = this.menuHorizonY || Math.floor(height * 0.54);
+      this.menuGridOffset = ((this.menuGridOffset || 0) + (delta || 16) * 0.00045) % 1;
+
+      this.menuGrid.clear();
+      this.menuGrid.lineStyle(1, 0x38bdf8, 0.22);
+      const rows = 10;
+      for (let i = 0; i < rows; i++) {
+        const t = (i + this.menuGridOffset) / rows;
+        const gy = horizonY + Math.pow(t, 1.75) * (height - horizonY);
+        this.menuGrid.lineBetween(0, gy, width, gy);
+      }
+      for (let x = -width * 0.35; x <= width * 1.35; x += 95) {
+        this.menuGrid.lineBetween(cx, horizonY, x, height);
+      }
+    }
+
+    // Subtle living engine idle vibration on the showcased hero car
+    if (this.heroCarSprite && this.heroBaseY !== undefined) {
+      this.heroCarSprite.y = this.heroBaseY + Math.sin(time * 0.032) * 0.55;
+    }
   }
 }

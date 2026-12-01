@@ -40,6 +40,7 @@ export default class RaceScene extends Phaser.Scene {
   }
 
   async create() {
+    this.cameras.main.fadeIn(220, 4, 7, 17);
     this.isReady = false;
     const gameState = getGameState();
 
@@ -247,6 +248,10 @@ export default class RaceScene extends Phaser.Scene {
         if (this.physicsScene.nitrous) this.nitrousUsed = true;
         this.nitrousActive = true;
         if (this.sfx) this.sfx.nitrous();
+        if (this.raceTrack && !this.reducedMotion) {
+          this.raceTrack.pulseCameraZoom(1.045, 280);
+          this.raceTrack.spawnShiftSparks(this.car.x, 0x38bdf8);
+        }
       }
     });
     this.events.on('touchNitrousUp', () => { this.nitrousActive = false; });
@@ -462,9 +467,13 @@ export default class RaceScene extends Phaser.Scene {
     if (!didShift) return false;
     this.queuedReplayShift = true;
     if (this.engineAudio) this.engineAudio.shiftUp();
-    if (this.raceTrack && !this.reducedMotion) this.raceTrack.shakeScreen(3, 150);
     if (this.sfx) this.sfx.shift();
     const q = this.physicsScene.lastShiftQuality;
+    if (this.raceTrack && !this.reducedMotion) {
+      this.raceTrack.shakeScreen(q === 'perfect' ? 4 : 2.5, 140);
+      this.raceTrack.spawnShiftSparks(this.car.x, q === 'perfect' ? 0x22c55e : 0xfacc15);
+      if (q === 'perfect') this.raceTrack.pulseCameraZoom(1.032, 220);
+    }
     if (q === 'perfect') this.showFloatingCallout('PERFECT SHIFT! +8%', '#22c55e');
     else if (q === 'good') this.showFloatingCallout('GOOD SHIFT', '#38bdf8');
     else if (q === 'early') this.showFloatingCallout('EARLY SHIFT', '#f59e0b');
@@ -600,15 +609,26 @@ export default class RaceScene extends Phaser.Scene {
   updateCountdown() {
     this.countdown--;
     if (this.countdown > 0) {
-      this.countdownText.setText(`Amber ${this.countdown}`);
+      this.countdownText.setText(`${this.countdown}`);
+      this.countdownText.setColor('#facc15');
+      this.countdownText.setScale(1.35);
+      this.tweens.add({ targets: this.countdownText, scale: 1, duration: 220, ease: 'Back.easeOut' });
+      if (this.sfx) this.sfx.countdownBeep(false);
       if (this.raceTrack) this.raceTrack.setCountdown(this.countdown);
     } else {
-      this.countdownText.setText('Go!');
+      this.countdownText.setText('GO!!');
+      this.countdownText.setColor('#22c55e');
+      this.countdownText.setScale(1.5);
+      this.countdownText.setAlpha(1);
+      this.tweens.add({ targets: this.countdownText, scale: 1.9, alpha: 0, duration: 480, ease: 'Cubic.easeOut' });
+      if (this.sfx) this.sfx.countdownBeep(true);
       this.countdownEvent.remove();
       this.raceStarted = true;
-      if (this.raceTrack) this.raceTrack.setGreen();
+      if (this.raceTrack) {
+        this.raceTrack.setGreen();
+        this.raceTrack.pulseCameraZoom(1.028, 220);
+      }
       if (this.startTimer) this.raceStartTime = performance.now();
-      this.countdownText.setAlpha(0);
       if (this.physicsScene) {
         this.physicsScene.reset();
         this.physicsScene.setThrottle(0);
@@ -958,8 +978,11 @@ export default class RaceScene extends Phaser.Scene {
     this.raceFinished = true;
     if (this.engineAudio) this.engineAudio.stop();
 
-    // SFX: finish line
+    // SFX: finish line + AAA photo-finish camera flash
     if (this.sfx) this.sfx.finish();
+    if (!this.reducedMotion && this.cameras?.main) {
+      this.cameras.main.flash(220, 255, 255, 255, false);
+    }
 
     const totalTime = this.raceStartTime !== null ? (performance.now() - this.raceStartTime) / 1000 : 0;
     const speedKmh = this.physicsScene.getSpeedKmh();
@@ -978,6 +1001,9 @@ export default class RaceScene extends Phaser.Scene {
     }
 
     const won = playerDist >= opponentDist;
+    if (won && this.raceTrack) {
+      this.raceTrack.spawnVictoryConfetti();
+    }
 
     // SFX: win or lose
     if (this.sfx) {
