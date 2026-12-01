@@ -24,6 +24,7 @@ import TouchControls from '../touchControls.js';
 import SFX from '../sfx.js';
 import ReplaySystem from '../replaySystem.js';
 import { checkChallengeCompletion, completeChallenge, getChallengeReward, getStreakBonus } from '../dailyChallenges.js';
+import { evaluateSponsorRace, getSponsorById } from '../sponsors.js';
 
 export default class RaceScene extends Phaser.Scene {
   constructor() {
@@ -364,6 +365,9 @@ export default class RaceScene extends Phaser.Scene {
     const barY = 64;
     this.progressBarBounds = { x: barX, y: barY, w: barW };
     this.progressBarGfx = this.add.graphics();
+    this.gapText = this.add.text(barX + barW + 12, barY + 5, '', {
+      fontSize: '11px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#22c55e'
+    }).setOrigin(0, 0.5);
     this.updateProgressBar(0, 0);
   }
 
@@ -386,6 +390,13 @@ export default class RaceScene extends Phaser.Scene {
     // Player dot (cyan)
     g.fillStyle(0x38bdf8, 1);
     g.fillCircle(pX, y + 5, 6);
+
+    if (this.gapText && this.raceStarted && !this.raceFinished) {
+      const gapMeters = Math.round((playerRatio - opponentRatio) * (this.targetDistanceMeters || 402));
+      const sign = gapMeters >= 0 ? '+' : '';
+      this.gapText.setText(`${sign}${gapMeters}m`);
+      this.gapText.setColor(gapMeters >= 0 ? '#22c55e' : '#ef4444');
+    }
   }
 
   showFloatingCallout(message, color = '#22c55e') {
@@ -583,6 +594,9 @@ export default class RaceScene extends Phaser.Scene {
         if (this.burnoutKey && this.burnoutKey.isDown) {
           this.tireTemp = Math.min(100, this.tireTemp + (this.game.loop.delta / 1000) * 45);
           this.physicsScene.traction = Math.min(1.5, this.baseTraction * (1 + (this.tireTemp / 100) * 0.12));
+          if (this.raceTrack && Math.random() < 0.45) {
+            this.raceTrack.spawnBurnoutSmoke(this.car.x);
+          }
           if (this.engineAudio) {
             this.engineAudio.update(this.physicsScene.redline * 0.65, 0.85, 1.2, this.game.loop.delta);
           }
@@ -874,7 +888,7 @@ export default class RaceScene extends Phaser.Scene {
     const wearSlots = ['engineInternal', 'forcedInduction', 'transmission', 'tires', 'brakes'];
     wearSlots.forEach((slot) => degradePartsWear(this.carId, slot, 5));
 
-    // Rewards (+ 2x Cash Wager payout on win)
+    // Rewards (+ 2x Cash Wager payout on win + Sponsor bonus & milestone)
     const baseReward = Math.max(100, Math.floor(20000 / Math.max(1.0, totalTime)));
     let reward = won ? baseReward : Math.floor(baseReward * 0.4);
     if (this.activeWager > 0 && won) {
@@ -882,6 +896,30 @@ export default class RaceScene extends Phaser.Scene {
       this.showFloatingCallout(`WAGER WON! +$${(this.activeWager * 2).toLocaleString()}`, '#facc15');
     }
     let repReward = won ? 25 : 10;
+
+    // Active Sponsor payout & contract milestone check
+    const activeSponsorId = save.getActiveSponsor();
+    if (activeSponsorId) {
+      const sponsorEval = evaluateSponsorRace(
+        activeSponsorId,
+        save.getSponsorProgress(activeSponsorId),
+        save.getCompletedSponsors(),
+        reward,
+        { won, topSpeedKmh, nitrousUsed: this.nitrousUsed, raceMode: this.raceMode, totalTime }
+      );
+      reward += sponsorEval.bonusCash;
+      save.setSponsorProgress(activeSponsorId, sponsorEval.newProgress);
+      if (sponsorEval.milestoneCompleted) {
+        save.addCompletedSponsor(activeSponsorId);
+        reward += sponsorEval.milestoneReward;
+        repReward += sponsorEval.milestoneRep;
+        const sponsorObj = getSponsorById(activeSponsorId);
+        this.showFloatingCallout(
+          `${sponsorObj?.name || 'SPONSOR'} CONTRACT DONE! +$${sponsorEval.milestoneReward.toLocaleString()}`,
+          '#22c55e'
+        );
+      }
+    }
 
     // Career mode (track by unique stage id so duplicate race types aren't skipped)
     const raceModes = this.cache.json.get('races');

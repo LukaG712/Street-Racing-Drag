@@ -237,3 +237,31 @@ test('aiRivals & achievements: all 10 rivals load and achievement conditions eva
   assert.ok(ACHIEVEMENTS.length >= 20);
   assert.equal(racesData.career.series.length, 7);
 });
+
+test('sponsors.js: evaluates per-race bonuses and contract milestones cleanly', async () => {
+  const { SPONSORS, getAvailableSponsors, evaluateSponsorRace } = await import('../sponsors.js');
+  assert.equal(SPONSORS.length, 5);
+  assert.equal(getAvailableSponsors(0).length, 1);
+  assert.equal(getAvailableSponsors(1500).length, 5);
+
+  // Win-count milestone (Apex Oil: 3 wins, +10% bonus)
+  const r1 = evaluateSponsorRace('apex_oil', 2, [], 1000, { won: true, topSpeedKmh: 180, nitrousUsed: false, raceMode: 'quartermile', totalTime: 12.5 });
+  assert.equal(r1.bonusCash, 100);
+  assert.equal(r1.newProgress, 3);
+  assert.equal(r1.milestoneCompleted, true);
+  assert.equal(r1.milestoneReward, 3500);
+
+  // Already completed sponsor still pays per-race bonus without double-paying milestone
+  const r2 = evaluateSponsorRace('apex_oil', 3, ['apex_oil'], 1000, { won: true, topSpeedKmh: 180, nitrousUsed: false, raceMode: 'quartermile', totalTime: 12.5 });
+  assert.equal(r2.bonusCash, 100);
+  assert.equal(r2.milestoneCompleted, false);
+  assert.equal(r2.milestoneReward, 0);
+
+  // Save sponsor persistence
+  save.setActiveSponsor('griptech_tires');
+  assert.equal(save.getActiveSponsor(), 'griptech_tires');
+  save.setSponsorProgress('griptech_tires', 210);
+  assert.equal(save.getSponsorProgress('griptech_tires'), 210);
+  save.addCompletedSponsor('griptech_tires');
+  assert.ok(save.getCompletedSponsors().includes('griptech_tires'));
+});

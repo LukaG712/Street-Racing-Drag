@@ -75,7 +75,10 @@ function createDefaultSave() {
     hasTuned: false,
     hasCustomPaint: false,
     totalUpgrades: 0,
-    tournamentWins: 0
+    tournamentWins: 0,
+    activeSponsor: null,
+    sponsorProgress: {},
+    completedSponsors: []
   };
 }
 
@@ -890,6 +893,43 @@ export function setAllTimeTopSpeed(speed) {
   const s = Number(speed) || 0;
   if (s > (Number(data.allTimeTopSpeed) || 0)) {
     data.allTimeTopSpeed = s;
+    persistSlot();
+    return true;
+  }
+  return false;
+}
+
+// ==================== Sponsors ====================
+
+export function getActiveSponsor() {
+  return getData().activeSponsor ?? null;
+}
+
+export function setActiveSponsor(sponsorId) {
+  getData().activeSponsor = sponsorId || null;
+  return persistSlot();
+}
+
+export function getSponsorProgress(sponsorId) {
+  return Number(getData().sponsorProgress?.[sponsorId]) || 0;
+}
+
+export function setSponsorProgress(sponsorId, value) {
+  const data = getData();
+  if (!data.sponsorProgress) data.sponsorProgress = {};
+  data.sponsorProgress[sponsorId] = Number(value) || 0;
+  return persistSlot();
+}
+
+export function getCompletedSponsors() {
+  return getData().completedSponsors || [];
+}
+
+export function addCompletedSponsor(sponsorId) {
+  const data = getData();
+  if (!Array.isArray(data.completedSponsors)) data.completedSponsors = [];
+  if (sponsorId && !data.completedSponsors.includes(sponsorId)) {
+    data.completedSponsors.push(sponsorId);
     persistSlot();
     return true;
   }

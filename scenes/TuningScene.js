@@ -3,6 +3,8 @@
 // Uses global Phaser and save.js for persistence.
 
 import * as save from '../save.js';
+import { buildCar } from '../carBuilder.js';
+import { runDynoPull, simulateQuarterMile } from '../dyno.js';
 
 export default class TuningScene extends Phaser.Scene {
   constructor() {
@@ -209,7 +211,74 @@ export default class TuningScene extends Phaser.Scene {
     this.graphW = dynoW - 60;
     this.graphH = dynoH - 95;
 
+    // 4. Live Telemetry & Quick Actions Card below Dyno Graph
+    const teleY = panelY + dynoH + 16;
+    const teleBg = this.add.graphics();
+    teleBg.fillStyle(0x0a0f1d, 0.88);
+    teleBg.fillRoundedRect(dynoX, teleY, dynoW, 144, 8);
+    teleBg.lineStyle(1, 0x1e293b, 1);
+    teleBg.strokeRoundedRect(dynoX, teleY, dynoW, 144, 8);
+
+    this.add.text(dynoX + dynoW / 2, teleY + 16, 'LIVE TUNING TELEMETRY', {
+      fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+    }).setOrigin(0.5);
+
+    this.telemetryText = this.add.text(dynoX + dynoW / 2, teleY + 52, 'Calculating...', {
+      fontSize: '13px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+      color: '#e2e8f0', align: 'center'
+    }).setOrigin(0.5);
+
+    // Action buttons: Auto-Tune Drag, Reset Stock, Full Dyno Lab
+    const btnY = teleY + 108;
+    const autoBtn = this.add.text(dynoX + dynoW * 0.2, btnY, 'AUTO-TUNE DRAG', {
+      fontSize: '11px', fontFamily: '"Russo One", sans-serif', color: '#0a0f1d',
+      backgroundColor: '#22c55e', padding: { x: 10, y: 7 }
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    autoBtn.on('pointerdown', () => this.autoTuneForDrag());
+
+    const resetBtn = this.add.text(dynoX + dynoW * 0.5, btnY, 'RESET STOCK', {
+      fontSize: '11px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+      backgroundColor: '#475569', padding: { x: 10, y: 7 }
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    resetBtn.on('pointerdown', () => this.resetToStock());
+
+    const dynoLabBtn = this.add.text(dynoX + dynoW * 0.8, btnY, 'FULL DYNO LAB >', {
+      fontSize: '11px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+      backgroundColor: '#0284c7', padding: { x: 10, y: 7 }
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    dynoLabBtn.on('pointerdown', () => this.scene.start('DynoScene', { carId: this.carId }));
+
     this.updateDynoGraph();
+  }
+
+  autoTuneForDrag() {
+    this.tuning.tirePressure = 24;
+    this.tuning.launchRPM = Math.round((this.engine?.redline || 7000) * 0.55);
+    this.tuning.launchBoost = 1.3;
+    this.tuning.finalDriveMultiplier = 1.08;
+    this.tuning.gearRatiosOverrides = [3.4, 2.15, 1.48, 1.08, 0.82];
+    this.tuning.boostPressure = Math.max(this.tuning.boostPressure || 0, 8);
+    this.tuning.nosDelivery = 1.0;
+    this.saveAndRefresh();
+    this.scene.restart({ carId: this.carId });
+  }
+
+  resetToStock() {
+    this.tuning = {
+      finalDriveMultiplier: 1.0,
+      gearRatiosOverrides: (this.car.gearRatios || (this.engine && this.engine.gearRatios) || [3.5, 2.1, 1.4, 1.0, 0.8]).slice(),
+      tirePressure: 32,
+      launchRPM: 3000,
+      launchBoost: 1.0,
+      revLimiter: null,
+      shiftPoints: null,
+      boostPressure: 0,
+      fuelMixture: 1.0,
+      ignitionTiming: 0,
+      nosDelivery: 1.0,
+    };
+    this.saveAndRefresh();
+    this.scene.restart({ carId: this.carId });
   }
 
   createAdjBtn(x, y, text, onClick) {
@@ -342,5 +411,28 @@ export default class TuningScene extends Phaser.Scene {
       else this.graph.lineTo(this.graphX + px, py);
     }
     this.graph.strokePath();
+
+    // Update live telemetry summary from real physics/dyno model
+    if (this.telemetryText && this.parts && this.car && this.engine) {
+      const slots = ['intake', 'exhaust', 'ECU', 'engineInternal', 'forcedInduction',
+        'fuelSystem', 'engineManagement', 'flywheel', 'transmission', 'tires',
+        'weight', 'suspension', 'aero', 'brakes', 'finalDrive', 'nitrous'];
+      const ups = [];
+      for (const slot of slots) {
+        const uid = save.getInstalledUpgradeForCar(this.carId, slot);
+        if (uid) {
+          const found = this.parts.upgrades.find(u => u.id === uid);
+          if (found) ups.push(found);
+        }
+      }
+      const stats = buildCar(this.parts, this.carId, this.engine.id, ups, this.tuning, save.getEngineHealth(this.carId));
+      stats.turbo = this.parts.turbos.find(t => t.id === save.getInstalledTurboForCar(this.carId)) || null;
+      const dyno = runDynoPull(stats);
+      const sim = simulateQuarterMile(stats, false);
+      this.telemetryText.setText(
+        `PEAK: ${dyno.peakHp} HP  |  ${dyno.peakTorque} Nm  |  ${dyno.powerToWeight} HP/t\n` +
+        `EST. 1/4 MILE: ${sim.quarterTimeSec.toFixed(2)}s @ ${sim.trapSpeedKmh} km/h  |  0-100: ${sim.zeroToHundredSec ? sim.zeroToHundredSec.toFixed(2) + 's' : '--'}`
+      );
+    }
   }
 }

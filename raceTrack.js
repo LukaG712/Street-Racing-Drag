@@ -762,6 +762,24 @@ export class RaceTrack {
     }
   }
 
+  spawnBurnoutSmoke(carX) {
+    if (this.reducedMotion || !this.scene) return;
+    const smokeX = (carX ?? (this.carVisual ? this.carVisual.x : 100)) - 26 + (Math.random() - 0.5) * 14;
+    const smokeY = this.roadY + 28 + (Math.random() - 0.5) * 6;
+    const radius = 6 + Math.random() * 8;
+    const puff = this.scene.add.circle(smokeX, smokeY, radius, 0xe2e8f0, 0.55).setDepth(30);
+    this.scene.tweens.add({
+      targets: puff,
+      x: smokeX - 24 - Math.random() * 26,
+      y: smokeY - 18 - Math.random() * 20,
+      scale: 2.2,
+      alpha: 0,
+      duration: 550,
+      ease: 'Cubic.easeOut',
+      onComplete: () => puff.destroy()
+    });
+  }
+
   // Trigger screen shake on shift or rev limiter (disabled in reduced motion)
   shakeScreen(intensity = 3, duration = 150) {
     if (!this.reducedMotion) {

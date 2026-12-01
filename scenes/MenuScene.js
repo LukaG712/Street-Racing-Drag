@@ -58,7 +58,16 @@ export default class MenuScene extends Phaser.Scene {
       color: '#38bdf8'
     }).setOrigin(0.5);
 
-    // 3. Race Mode Selection Cards
+    // 3. Race Mode Selection Cards (with live Career progress)
+    const raceModesData = this.cache.json.get('races');
+    const careerSeries = raceModesData?.career?.series || [];
+    const careerDone = save.getCareerProgress();
+    const curRep = save.getReputation();
+    const nextCareer = careerSeries.find((s) => !careerDone.includes(s.id) && s.requiredRep <= curRep);
+    const careerLabel = nextCareer
+      ? `CAREER: ${nextCareer.name} (${careerDone.length}/${careerSeries.length})`
+      : `CAREER MODE (${careerDone.length}/${careerSeries.length})`;
+
     const modes = [
       { key: 'eighthmile', label: '1/8 Mile Sprint (201m)' },
       { key: 'quartermile', label: '1/4 Mile Drag (402m)' },
@@ -67,7 +76,7 @@ export default class MenuScene extends Phaser.Scene {
       { key: 'zero100', label: '0-100 KM/H Sprint' },
       { key: 'zero200', label: '0-200 KM/H Sprint' },
       { key: 'roll', label: '60-100 KM/H Roll Race' },
-      { key: 'career', label: 'CAREER MODE', special: true },
+      { key: 'career', label: careerLabel, special: true },
     ];
     this.selectedMode = this.registry.get('raceMode') || 'quartermile';
 
@@ -87,7 +96,7 @@ export default class MenuScene extends Phaser.Scene {
       this.drawModeCard(cardBg, modeColX - cardW / 2, my, cardW, cardH, isSelected);
 
       const txt = this.add.text(modeColX, my + cardH / 2, mode.label, {
-        fontSize: '13px',
+        fontSize: '12px',
         fontFamily: '"Orbitron", sans-serif',
         fontStyle: 'bold',
         color: isSelected ? '#ffffff' : '#94a3b8'
@@ -110,7 +119,7 @@ export default class MenuScene extends Phaser.Scene {
     // 4. Primary Navigation Buttons + Wager Selector
     const btnStartY = twoCol ? startY : startY + modes.length * (cardH + 7) + 14;
     const navW = twoCol ? 280 : Math.min(300, width - 40);
-    const step = 42;
+    const step = 39;
 
     // Wager selector row
     const wagerOptions = [
@@ -123,7 +132,7 @@ export default class MenuScene extends Phaser.Scene {
     const playerMoney = save.getMoney();
     if (this.selectedWager > playerMoney) this.selectedWager = 0;
 
-    const wagerY = btnStartY - 26;
+    const wagerY = btnStartY - 24;
     const pillW = Math.floor((navW - 18) / 4);
     const wagerStartX = navColX - navW / 2;
     this.wagerPills = [];
@@ -175,20 +184,26 @@ export default class MenuScene extends Phaser.Scene {
         this.registry.set('raceMode', this.selectedMode);
         this.scene.start('RaceScene');
       }
-    }, navW, 40, '16px');
+    }, navW, 38, '15px');
 
     // GARAGE Button
     this.createNavButton(navColX, btnStartY + step * 1 + 4, garageLabel, '#facc15', '#0f172a', () => {
       this.scene.start('GarageScene');
-    }, navW, 38, '14px');
+    }, navW, 34, '13px');
+
+    // SPONSORS Button
+    const activeSponsor = save.getActiveSponsor();
+    this.createNavButton(navColX, btnStartY + step * 2 + 4, activeSponsor ? 'SPONSORS (ACTIVE)' : 'SPONSOR CONTRACTS', '#f59e0b', '#0f172a', () => {
+      this.scene.start('SponsorScene');
+    }, navW, 33, '12px');
 
     // TOURNAMENT Button
-    this.createNavButton(navColX, btnStartY + step * 2 + 4, 'TOURNAMENT', '#a855f7', '#0f172a', () => {
+    this.createNavButton(navColX, btnStartY + step * 3 + 4, 'TOURNAMENT', '#a855f7', '#0f172a', () => {
       this.scene.start('TournamentScene');
-    }, navW, 36, '13px');
+    }, navW, 33, '12px');
 
     // RACE GHOST Button
-    this.createNavButton(navColX, btnStartY + step * 3 + 4, 'RACE YOUR GHOST', '#c084fc', '#0f172a', async () => {
+    this.createNavButton(navColX, btnStartY + step * 4 + 4, 'RACE YOUR GHOST', '#c084fc', '#0f172a', async () => {
       const ReplaySystem = (await import('../replaySystem.js')).default;
       const rs = new ReplaySystem();
       const mode = this.selectedMode === 'career' ? 'quartermile' : this.selectedMode;
@@ -212,27 +227,27 @@ export default class MenuScene extends Phaser.Scene {
       this.registry.set('isGhostRace', true);
       this.registry.set('isTournamentRace', false);
       this.scene.start('RaceScene');
-    }, navW, 36, '13px');
+    }, navW, 33, '12px');
 
     // STATISTICS Button
-    this.createNavButton(navColX, btnStartY + step * 4 + 4, 'STATISTICS', '#22c55e', '#0f172a', () => {
+    this.createNavButton(navColX, btnStartY + step * 5 + 4, 'STATISTICS', '#22c55e', '#0f172a', () => {
       this.scene.start('StatisticsScene');
-    }, navW, 36, '13px');
+    }, navW, 33, '12px');
 
     // MULTIPLAYER Button
-    this.createNavButton(navColX, btnStartY + step * 5 + 4, 'MULTIPLAYER', '#38bdf8', '#0f172a', () => {
+    this.createNavButton(navColX, btnStartY + step * 6 + 4, 'MULTIPLAYER', '#38bdf8', '#0f172a', () => {
       this.scene.start('MultiplayerScene');
-    }, navW, 36, '13px');
+    }, navW, 33, '12px');
 
     // SETTINGS Button
-    this.createNavButton(navColX, btnStartY + step * 6 + 4, settingsLabel, '#94a3b8', '#0f172a', () => {
+    this.createNavButton(navColX, btnStartY + step * 7 + 4, settingsLabel, '#94a3b8', '#0f172a', () => {
       this.scene.start('SettingsScene');
-    }, navW, 36, '13px');
+    }, navW, 33, '12px');
 
     // SAVE SLOTS Button
-    this.createNavButton(navColX, btnStartY + step * 7 + 4, 'SAVE SLOTS', '#cbd5e1', '#0f172a', () => {
+    this.createNavButton(navColX, btnStartY + step * 8 + 4, 'SAVE SLOTS', '#cbd5e1', '#0f172a', () => {
       this.scene.start('SaveSelectScene');
-    }, navW, 34, '12px');
+    }, navW, 32, '11px');
   }
 
   startCareerRace() {
