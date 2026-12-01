@@ -191,19 +191,24 @@ export default class MenuScene extends Phaser.Scene {
       this.scene.start('GarageScene');
     }, navW, 34, '13px');
 
+    // CRATE SHOP Button (Pixel Car Racer style)
+    this.createNavButton(navColX, btnStartY + step * 2 + 4, 'ENGINE & TURBO CRATES', '#fbbf24', '#1e1b4b', () => {
+      this.scene.start('CrateScene');
+    }, navW, 33, '12px');
+
     // SPONSORS Button
     const activeSponsor = save.getActiveSponsor();
-    this.createNavButton(navColX, btnStartY + step * 2 + 4, activeSponsor ? 'SPONSORS (ACTIVE)' : 'SPONSOR CONTRACTS', '#f59e0b', '#0f172a', () => {
+    this.createNavButton(navColX, btnStartY + step * 3 + 4, activeSponsor ? 'SPONSORS (ACTIVE)' : 'SPONSOR CONTRACTS', '#f59e0b', '#0f172a', () => {
       this.scene.start('SponsorScene');
     }, navW, 33, '12px');
 
     // TOURNAMENT Button
-    this.createNavButton(navColX, btnStartY + step * 3 + 4, 'TOURNAMENT', '#a855f7', '#0f172a', () => {
+    this.createNavButton(navColX, btnStartY + step * 4 + 4, 'TOURNAMENT', '#a855f7', '#0f172a', () => {
       this.scene.start('TournamentScene');
     }, navW, 33, '12px');
 
     // RACE GHOST Button
-    this.createNavButton(navColX, btnStartY + step * 4 + 4, 'RACE YOUR GHOST', '#c084fc', '#0f172a', async () => {
+    this.createNavButton(navColX, btnStartY + step * 5 + 4, 'RACE YOUR GHOST', '#c084fc', '#0f172a', async () => {
       const ReplaySystem = (await import('../replaySystem.js')).default;
       const rs = new ReplaySystem();
       const mode = this.selectedMode === 'career' ? 'quartermile' : this.selectedMode;
@@ -230,13 +235,8 @@ export default class MenuScene extends Phaser.Scene {
     }, navW, 33, '12px');
 
     // STATISTICS Button
-    this.createNavButton(navColX, btnStartY + step * 5 + 4, 'STATISTICS', '#22c55e', '#0f172a', () => {
+    this.createNavButton(navColX, btnStartY + step * 6 + 4, 'STATISTICS', '#22c55e', '#0f172a', () => {
       this.scene.start('StatisticsScene');
-    }, navW, 33, '12px');
-
-    // MULTIPLAYER Button
-    this.createNavButton(navColX, btnStartY + step * 6 + 4, 'MULTIPLAYER', '#38bdf8', '#0f172a', () => {
-      this.scene.start('MultiplayerScene');
     }, navW, 33, '12px');
 
     // SETTINGS Button

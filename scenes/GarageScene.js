@@ -6,6 +6,7 @@ import * as save from '../save.js';
 import { getCurrentCarId, setCurrentCarId } from '../save.js';
 import { GarageWorkshop } from '../garageWorkshop.js';
 import { buildCar } from '../carBuilder.js';
+import { registerCorePixelArt, getEngineSpriteKey, getTurboSpriteKey } from '../pixelArt.js';
 import SFX from '../sfx.js';
 
 export default class GarageScene extends Phaser.Scene {
@@ -18,6 +19,7 @@ export default class GarageScene extends Phaser.Scene {
   }
 
   async create() {
+    registerCorePixelArt(this);
     // Initialize SFX
     this.sfx = new SFX();
     this.sfx.init();
@@ -193,27 +195,31 @@ export default class GarageScene extends Phaser.Scene {
     const dockBg = this.add.rectangle(0, dockY - 26, width, 54, 0x060913, 0.92).setOrigin(0, 0).setScrollFactor(0).setDepth(55);
     dockBg.setStrokeStyle(1, 0x1e293b);
 
-    this.createDockButton(cx - 320, dockY, 'RACE', '#ffffff', '#0284c7', () => {
+    this.createDockButton(cx - 355, dockY, 'RACE', '#ffffff', '#0284c7', () => {
       this.scene.start('RaceScene');
     });
 
-    this.createDockButton(cx - 210, dockY, 'NEXT CAR', '#e2e8f0', '#1e293b', () => {
+    this.createDockButton(cx - 260, dockY, 'NEXT CAR', '#e2e8f0', '#1e293b', () => {
       this.switchCar();
     });
 
-    this.createDockButton(cx - 90, dockY, 'SWAP ENGINE', '#facc15', '#1e293b', () => {
+    this.createDockButton(cx - 145, dockY, 'ENGINES', '#facc15', '#1e293b', () => {
       this.swapEngine();
     });
 
-    this.createDockButton(cx + 45, dockY, 'TURBO SHOP', '#c084fc', '#1e293b', () => {
+    this.createDockButton(cx - 30, dockY, 'TURBOS', '#c084fc', '#1e293b', () => {
       this.swapTurbo();
     });
 
-    this.createDockButton(cx + 175, dockY, 'DYNO LAB', '#22c55e', '#1e293b', () => {
+    this.createDockButton(cx + 85, dockY, 'CRATES', '#fbbf24', '#312e81', () => {
+      this.scene.start('CrateScene');
+    });
+
+    this.createDockButton(cx + 205, dockY, 'DYNO LAB', '#22c55e', '#1e293b', () => {
       this.scene.start('DynoScene', { carId: getCurrentCarId() });
     });
 
-    this.createDockButton(cx + 290, dockY, 'REPAIR', '#ef4444', '#1e293b', () => {
+    this.createDockButton(cx + 325, dockY, 'REPAIR', '#ef4444', '#1e293b', () => {
       const current = getCurrentCarId();
       if (current) this.repairEngine(current);
     });
@@ -473,37 +479,133 @@ export default class GarageScene extends Phaser.Scene {
   }
 
   swapEngine() {
-    const SWAP_FEE = 200;
     const carIds = save.getOwnedCarIds();
     if (carIds.length === 0) return;
     const carId = getCurrentCarId() || carIds[0];
-    const currentEngineId = save.getInstalledEngineForCar(carId);
-    const compatibleEngines = this.parts.engines.filter(
-      (engine) => !engine.compatible_cars || engine.compatible_cars.includes(carId)
-    );
-    if (compatibleEngines.length <= 1) return;
-    const currentIndex = compatibleEngines.findIndex((e) => e.id === currentEngineId);
-    const newEngine = compatibleEngines[(currentIndex + 1) % compatibleEngines.length];
-    if (!newEngine) return;
+    this.showEngineShopModal(carId, 0);
+  }
+
+  showEngineShopModal(carId, page = 0) {
+    if (this.engineModal) {
+      this.engineModal.destroy(true);
+      this.engineModal = null;
+    }
+    const { width, height } = this.cameras.main;
+    const cx = width / 2;
+    const cy = height / 2;
+    const modal = this.add.container(0, 0).setDepth(200).setScrollFactor(0);
+    this.engineModal = modal;
+
+    const backdrop = this.add.rectangle(cx, cy, width, height, 0x000000, 0.78).setInteractive();
+    backdrop.on('pointerdown', () => {
+      modal.destroy(true);
+      this.engineModal = null;
+    });
+    modal.add(backdrop);
+
+    const panelW = Math.min(560, width - 40);
+    const panelH = 420;
+    const panel = this.add.graphics();
+    panel.fillStyle(0x0a0f1d, 0.97);
+    panel.fillRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 12);
+    panel.lineStyle(2, 0xfacc15, 1);
+    panel.strokeRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 12);
+    modal.add(panel);
+
+    modal.add(this.add.text(cx, cy - panelH / 2 + 24, 'PIXEL ENGINE SWAP & SHOP', {
+      fontSize: '18px', fontFamily: '"Russo One", sans-serif', color: '#facc15'
+    }).setOrigin(0.5));
 
     const ownedEngines = save.getOwnedEngineIds();
-    const isOwned = ownedEngines.includes(newEngine.id);
-    const cost = isOwned ? SWAP_FEE : newEngine.price;
-    const money = save.getMoney();
-    if (money < cost) {
-      this.showNotification(`Need $${cost} for ${newEngine.name}`, '#ef4444');
-      return;
+    const installedId = save.getInstalledEngineForCar(carId);
+    const compatible = this.parts.engines.filter((e) => !e.compatible_cars || e.compatible_cars.includes(carId));
+    // Show owned engines first, then sorted by power
+    compatible.sort((a, b) => {
+      const ao = ownedEngines.includes(a.id) ? 0 : 1;
+      const bo = ownedEngines.includes(b.id) ? 0 : 1;
+      if (ao !== bo) return ao - bo;
+      return a.power - b.power;
+    });
+
+    const pageSize = 5;
+    const totalPages = Math.max(1, Math.ceil(compatible.length / pageSize));
+    const safePage = Math.max(0, Math.min(totalPages - 1, page));
+    const slice = compatible.slice(safePage * pageSize, (safePage + 1) * pageSize);
+
+    slice.forEach((eng, idx) => {
+      const ry = cy - 125 + idx * 60;
+      const owned = ownedEngines.includes(eng.id);
+      const installed = installedId === eng.id;
+
+      // Pixel-art engine icon
+      const iconKey = getEngineSpriteKey(eng);
+      if (this.textures.exists(iconKey)) {
+        modal.add(this.add.image(cx - panelW / 2 + 42, ry, iconKey).setScale(0.85));
+      }
+
+      modal.add(this.add.text(cx - panelW / 2 + 80, ry - 10, eng.name, {
+        fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#ffffff'
+      }).setOrigin(0, 0.5));
+
+      modal.add(this.add.text(cx - panelW / 2 + 80, ry + 10, `${eng.power} HP  |  ${eng.torque} Nm  |  ${eng.redline} RPM`, {
+        fontSize: '10px', fontFamily: '"Orbitron", sans-serif', color: '#94a3b8'
+      }).setOrigin(0, 0.5));
+
+      const actionLabel = installed ? 'EQUIPPED' : owned ? 'EQUIP ($200)' : `BUY $${eng.price.toLocaleString()}`;
+      const actionBg = installed ? '#1e293b' : owned ? '#0284c7' : '#047857';
+      const btn = this.add.text(cx + panelW / 2 - 20, ry, actionLabel, {
+        fontSize: '11px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+        backgroundColor: actionBg, padding: { x: 10, y: 6 }
+      }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
+
+      btn.on('pointerdown', () => {
+        if (installed) return;
+        const cost = owned ? 200 : eng.price;
+        const money = save.getMoney();
+        if (money < cost) {
+          this.showNotification(`Need $${cost.toLocaleString()} for ${eng.name}`, '#ef4444');
+          return;
+        }
+        save.setMoney(money - cost);
+        if (!owned) save.addOwnedEngine(eng.id);
+        save.setInstalledEngineForCar(carId, eng.id);
+        this.updateMoneyDisplay();
+        this.updateEngineDisplay();
+        this.refreshUpgradeShop();
+        this.showNotification(`Installed ${eng.name}`, '#22c55e');
+        this.showEngineShopModal(carId, safePage);
+      });
+      modal.add(btn);
+    });
+
+    // Pagination + Close
+    if (safePage > 0) {
+      const prevBtn = this.add.text(cx - 120, cy + panelH / 2 - 26, '< PREV', {
+        fontSize: '12px', fontFamily: '"Orbitron", sans-serif', color: '#38bdf8',
+        backgroundColor: '#1e293b', padding: { x: 10, y: 5 }
+      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+      prevBtn.on('pointerdown', () => this.showEngineShopModal(carId, safePage - 1));
+      modal.add(prevBtn);
     }
-    save.setMoney(money - cost);
-    if (!isOwned) {
-      ownedEngines.push(newEngine.id);
-      save.setOwnedEngineIds(ownedEngines);
+
+    const closeBtn = this.add.text(cx, cy + panelH / 2 - 26, `CLOSE (${safePage + 1}/${totalPages})`, {
+      fontSize: '12px', fontFamily: '"Russo One", sans-serif', color: '#94a3b8',
+      backgroundColor: '#1e293b', padding: { x: 14, y: 5 }
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    closeBtn.on('pointerdown', () => {
+      modal.destroy(true);
+      this.engineModal = null;
+    });
+    modal.add(closeBtn);
+
+    if (safePage < totalPages - 1) {
+      const nextBtn = this.add.text(cx + 120, cy + panelH / 2 - 26, 'NEXT >', {
+        fontSize: '12px', fontFamily: '"Orbitron", sans-serif', color: '#38bdf8',
+        backgroundColor: '#1e293b', padding: { x: 10, y: 5 }
+      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+      nextBtn.on('pointerdown', () => this.showEngineShopModal(carId, safePage + 1));
+      modal.add(nextBtn);
     }
-    save.setInstalledEngineForCar(carId, newEngine.id);
-    this.updateMoneyDisplay();
-    this.updateEngineDisplay();
-    this.refreshUpgradeShop();
-    this.showNotification(`Installed ${newEngine.name} ($${cost})`, '#22c55e');
   }
 
   swapTurbo() {
@@ -524,21 +626,23 @@ export default class GarageScene extends Phaser.Scene {
     const modal = this.add.container(0, 0).setDepth(200).setScrollFactor(0);
     this.turboModal = modal;
 
-    const backdrop = this.add.rectangle(cx, cy, width, height, 0x000000, 0.72).setInteractive();
+    const backdrop = this.add.rectangle(cx, cy, width, height, 0x000000, 0.78).setInteractive();
     backdrop.on('pointerdown', () => {
       modal.destroy(true);
       this.turboModal = null;
     });
     modal.add(backdrop);
 
+    const panelW = Math.min(540, width - 40);
+    const panelH = 400;
     const panel = this.add.graphics();
-    panel.fillStyle(0x0a0f1d, 0.96);
-    panel.fillRoundedRect(cx - 240, cy - 160, 480, 320, 12);
+    panel.fillStyle(0x0a0f1d, 0.97);
+    panel.fillRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 12);
     panel.lineStyle(2, 0xc084fc, 1);
-    panel.strokeRoundedRect(cx - 240, cy - 160, 480, 320, 12);
+    panel.strokeRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 12);
     modal.add(panel);
 
-    modal.add(this.add.text(cx, cy - 135, 'TURBO SHOP & INSTALL', {
+    modal.add(this.add.text(cx, cy - panelH / 2 + 24, 'PIXEL TURBO SHOP & INSTALL', {
       fontSize: '18px', fontFamily: '"Russo One", sans-serif', color: '#c084fc'
     }).setOrigin(0.5));
 
@@ -547,18 +651,25 @@ export default class GarageScene extends Phaser.Scene {
     const turbos = this.parts.turbos || [];
 
     turbos.forEach((turbo, idx) => {
-      const ry = cy - 85 + idx * 48;
+      const ry = cy - 125 + idx * 50;
       const owned = ownedTurbos.includes(turbo.id);
       const installed = installedId === turbo.id;
+
+      // Pixel-art turbo snail sprite
+      const tKey = getTurboSpriteKey(turbo);
+      if (this.textures.exists(tKey)) {
+        modal.add(this.add.image(cx - panelW / 2 + 38, ry, tKey).setScale(0.85));
+      }
+
       const label = `${turbo.name} (x${turbo.powerMultiplier} boost, ${turbo.lag}s lag)`;
-      modal.add(this.add.text(cx - 215, ry, label, {
-        fontSize: '12px', fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0'
+      modal.add(this.add.text(cx - panelW / 2 + 70, ry, label, {
+        fontSize: '11px', fontFamily: '"Orbitron", sans-serif', color: '#e2e8f0'
       }).setOrigin(0, 0.5));
 
-      const actionLabel = installed ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY $${turbo.price}`;
+      const actionLabel = installed ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY $${turbo.price.toLocaleString()}`;
       const actionBg = installed ? '#1e293b' : owned ? '#0284c7' : '#047857';
-      const btn = this.add.text(cx + 215, ry, actionLabel, {
-        fontSize: '12px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+      const btn = this.add.text(cx + panelW / 2 - 20, ry, actionLabel, {
+        fontSize: '11px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
         backgroundColor: actionBg, padding: { x: 10, y: 5 }
       }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
 
@@ -582,8 +693,8 @@ export default class GarageScene extends Phaser.Scene {
       modal.add(btn);
     });
 
-    const closeBtn = this.add.text(cx, cy + 130, 'CLOSE', {
-      fontSize: '14px', fontFamily: '"Russo One", sans-serif', color: '#94a3b8',
+    const closeBtn = this.add.text(cx, cy + panelH / 2 - 24, 'CLOSE', {
+      fontSize: '13px', fontFamily: '"Russo One", sans-serif', color: '#94a3b8',
       backgroundColor: '#1e293b', padding: { x: 18, y: 6 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     closeBtn.on('pointerdown', () => {

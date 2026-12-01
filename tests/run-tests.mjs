@@ -265,3 +265,31 @@ test('sponsors.js: evaluates per-race bonuses and contract milestones cleanly', 
   save.addCompletedSponsor('griptech_tires');
   assert.ok(save.getCompletedSponsors().includes('griptech_tires'));
 });
+
+test('pixelArt.js & crates.js: sprite key mapping and crate drops work across all tiers', async () => {
+  const { getCarStyleForId, getEngineSpriteKey, getTurboSpriteKey } = await import('../pixelArt.js');
+  const { CRATE_TIERS, rollCrateDrop } = await import('../crates.js');
+
+  assert.equal(getCarStyleForId(1), 'coupe');
+  assert.equal(getCarStyleForId(3), 'muscle');
+  assert.equal(getCarStyleForId(12), 'jdm');
+  assert.equal(getCarStyleForId(14), 'supercar');
+  assert.equal(getCarStyleForId(15), 'promod');
+
+  assert.equal(getEngineSpriteKey({ cylinders: 4 }), 'px_engine_i4');
+  assert.equal(getEngineSpriteKey({ cylinders: 6 }), 'px_engine_v6');
+  assert.equal(getEngineSpriteKey({ cylinders: 8 }), 'px_engine_v8');
+  assert.equal(getEngineSpriteKey({ cylinders: 16 }), 'px_engine_w16');
+  assert.equal(getTurboSpriteKey({ tier: 6 }), 'px_turbo_6');
+
+  assert.equal(CRATE_TIERS.length, 3);
+  for (const tier of CRATE_TIERS) {
+    for (let i = 0; i < 10; i++) {
+      const drop = rollCrateDrop(tier.id, partsData);
+      assert.ok(['common', 'rare', 'epic', 'legendary'].includes(drop.rarity));
+      assert.ok(['engine', 'turbo', 'paint', 'cash'].includes(drop.type));
+      assert.ok(drop.spriteKey.startsWith('px_'));
+      assert.ok(drop.label.length > 0);
+    }
+  }
+});

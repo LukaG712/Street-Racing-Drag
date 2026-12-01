@@ -7,6 +7,7 @@
 // and post-processing effects (bloom, motion blur, chromatic aberration).
 
 import { getTrack, getSkyColors, getParallaxPositions, drawParallaxLayer, getWeatherEffect } from './tracks.js';
+import { createPixelCarTexture, getCarStyleForId } from './pixelArt.js';
 
 export class RaceTrack {
   constructor(scene) {
@@ -410,55 +411,23 @@ export class RaceTrack {
   }
 
   createCarVisual() {
-    // Hide the legacy plain red rectangle
     if (this.carRef) {
       this.carRef.setVisible(false);
     }
     this.carVisual = this.scene.add.container(this.startDistance, this.roadY + 20);
 
     const g = this.scene.add.graphics();
-    // Car Shadow
     g.fillStyle(0x000000, 0.45);
-    g.fillEllipse(0, 16, 88, 16);
-
-    // Car Body - Sleek GT sports coupe (use custom color if set, e.g. golden paint)
-    const carColor = this.customCarColor || 0xd97706;
-    const highlightColor = this.customCarColor ? (carColor === 0xffd700 ? 0xffe066 : carColor) : 0xf59e0b;
-    g.fillStyle(carColor, 1);
-    g.fillRoundedRect(-42, -10, 84, 22, 4); // main body chassis
-    // Body highlight
-    g.fillStyle(highlightColor, 0.4);
-    g.fillRoundedRect(-40, -8, 80, 6, 2);
-    // Cabin Greenhouse & Tinted Windows
-    g.fillStyle(0x18181b, 0.95);
-    g.fillRoundedRect(-18, -20, 40, 14, 3); // cockpit roof
-    g.fillStyle(0x38bdf8, 0.7); // Windshield & side glass
-    g.fillRoundedRect(-14, -18, 16, 10, 2);
-    g.fillRoundedRect(4, -18, 14, 10, 2);
-
-    // Aero: Front splitter and Rear GT wing
-    g.fillStyle(0x18181b, 1);
-    g.fillRect(36, 6, 10, 4); // front chin splitter
-    g.fillRect(-42, -22, 6, 14); // wing support
-    g.fillRect(-46, -24, 14, 4); // carbon rear wing
-
-    // Headlight beam (front)
-    g.fillStyle(0xffffff, 0.9);
-    g.fillRect(38, -4, 4, 6);
-    // Headlight glow
-    g.fillStyle(0xfde047, 0.3);
-    g.fillRect(38, -6, 6, 10);
-
-    // Taillight (rear)
-    g.fillStyle(0xef4444, 0.9);
-    g.fillRect(-42, -2, 4, 4);
-
-    // Dual Alloy Wheels (with rotation markers)
-    this.wheelGraphics = this.scene.add.graphics();
-    this.drawWheels(this.wheelGraphics, 0);
-    this.carVisual.add(this.wheelGraphics);
-
+    g.fillEllipse(0, 16, 92, 16);
     this.carVisual.add(g);
+
+    const carColor = this.customCarColor || 0xd97706;
+    const style = getCarStyleForId(this.scene?.carId || 1);
+    const texKey = createPixelCarTexture(this.scene, style, carColor, 2);
+    if (texKey) {
+      const carSprite = this.scene.add.image(0, -1, texKey).setOrigin(0.5);
+      this.carVisual.add(carSprite);
+    }
 
     // Exhaust Backfire Flame Sprite
     this.flameGraphics = this.scene.add.graphics();

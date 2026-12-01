@@ -2,6 +2,8 @@
 // Renders industrial garage interior, neon lights, toolboxes, tire racks,
 // hydraulic lift, polished checkered floor, and illuminated showcase pedestal.
 
+import { createPixelCarTexture, getCarStyleForId } from './pixelArt.js';
+
 export class GarageWorkshop {
   constructor(scene) {
     this.scene = scene;
@@ -143,51 +145,22 @@ export class GarageWorkshop {
     this.container.add(props);
   }
 
-  renderCarVisual(color = 0xd97706) {
+  renderCarVisual(color = 0xd97706, carId = 1) {
     if (!this.carVisual) return;
     this.carVisual.removeAll(true);
 
-    const g = this.scene.add.graphics();
-    // Shadow
-    g.fillStyle(0x000000, 0.4);
-    g.fillEllipse(0, 15, 130, 20);
+    // Shadow under car on pedestal
+    const shadow = this.scene.add.graphics();
+    shadow.fillStyle(0x000000, 0.55);
+    shadow.fillEllipse(0, 22, 138, 20);
+    this.carVisual.add(shadow);
 
-    // Car Body - Sleek GT sports coupe profile
-    g.fillStyle(color, 1);
-    g.fillRoundedRect(-58, -14, 116, 26, 5); // main lower body
-    // Cockpit & Roofline
-    g.fillStyle(0x0f172a, 0.95);
-    g.fillRoundedRect(-24, -28, 54, 18, 4); // roof
-    g.fillStyle(0x38bdf8, 0.65);
-    g.fillRoundedRect(-20, -25, 20, 12, 2); // rear side window
-    g.fillRoundedRect(4, -25, 22, 12, 2);  // windshield / driver window
-
-    // Front chin splitter & carbon rear wing
-    g.fillStyle(0x18181b, 1);
-    g.fillRect(48, 6, 14, 5);
-    g.fillRect(-58, -32, 8, 20); // wing support
-    g.fillRect(-64, -34, 20, 5); // rear wing
-
-    // Headlight lens & tail light
-    g.fillStyle(0xffffff, 0.95);
-    g.fillRect(52, -7, 6, 8); // xenon headlight
-    g.fillStyle(0xef4444, 0.95);
-    g.fillRect(-58, -6, 4, 6); // red LED taillight
-
-    // Alloy Wheels with brake caliper detail
-    const wheelY = 12;
-    [-34, 34].forEach(wx => {
-      g.fillStyle(0x0f172a, 1);
-      g.fillCircle(wx, wheelY, 13); // tire
-      g.fillStyle(0x94a3b8, 1);
-      g.fillCircle(wx, wheelY, 8);  // alloy rim
-      g.fillStyle(0xd97706, 1);
-      g.fillRect(wx - 5, wheelY - 5, 4, 7); // brake caliper
-      g.fillStyle(0x0284c7, 1);
-      g.fillCircle(wx, wheelY, 3);  // center lug
-    });
-
-    this.carVisual.add(g);
+    const style = getCarStyleForId(carId);
+    const texKey = createPixelCarTexture(this.scene, style, color, 3);
+    if (texKey) {
+      const sprite = this.scene.add.image(0, -2, texKey).setOrigin(0.5);
+      this.carVisual.add(sprite);
+    }
   }
 
   updateCar(carId, customPaint = null) {
@@ -203,7 +176,11 @@ export class GarageWorkshop {
       0x64748b, // Silver Slate
       0xec4899, // Fuchsia
       0xffffff, // Alpine White
-      0x18181b  // Midnight Black
+      0x18181b, // Midnight Black
+      0x2563eb, // Apex Blue
+      0xb91c1c, // Hellhound Red
+      0x14b8a6, // Valkyrie Teal
+      0xfacc15  // Pro-Mod Gold
     ];
     let color = colors[(carId - 1) % colors.length] || 0xd97706;
     if (typeof customPaint === 'string' && customPaint.startsWith('#')) {
@@ -211,12 +188,12 @@ export class GarageWorkshop {
     } else if (typeof customPaint === 'number') {
       color = customPaint;
     }
-    this.renderCarVisual(color);
+    this.renderCarVisual(color, carId);
   }
 
   destroy() {
     if (this.container) {
-      this.container.destroy();
+      this.container.destroy(true);
       this.container = null;
     }
   }
