@@ -82,20 +82,21 @@ export default class MenuScene extends Phaser.Scene {
     this.menuHorizonY = horizonY;
     this.menuGridOffset = 0;
 
-    // 2. Game Title Banner (Slanted Motorsport Display)
-    const titleY = Math.max(32, height * 0.06);
+    // 2. Game Title Banner (Slanted Motorsport Display with layered glow)
+    const titleY = Math.max(36, height * 0.055);
+    const titleSize = width < 560 ? '36px' : '46px';
     this.add.text(cx + 3, titleY + 3, 'STREET RACING: DRAG', {
-      fontSize: width < 640 ? '28px' : '44px',
+      fontSize: titleSize,
       fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
       color: '#78350f'
     }).setOrigin(0.5);
 
     this.add.text(cx, titleY, 'STREET RACING: DRAG', {
-      fontSize: width < 640 ? '28px' : '44px',
+      fontSize: titleSize,
       fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
       color: '#facc15',
       stroke: '#060913',
-      strokeThickness: 4
+      strokeThickness: 5
     }).setOrigin(0.5);
 
     // Status Pill Bar + Live Current Pixel Car Showcase
@@ -108,23 +109,26 @@ export default class MenuScene extends Phaser.Scene {
     const spoilerId = save.getCarSpoiler(curCarId);
     const underglowHex = getUnderglowById(save.getCarUnderglow(curCarId)).hex;
 
-    const isNarrow = width < 460;
-    const stripY = titleY + (isNarrow ? 38 : 42);
-    const pillW = Math.min(540, width - 24);
+    const isNarrow = width < 560;
+    const stripY = titleY + (isNarrow ? 44 : 44);
+    const pillW = Math.min(540, width - 28);
     const pillLeft = cx - pillW / 2;
     const pillRight = cx + pillW / 2;
     const stripBg = this.add.graphics();
-    stripBg.fillStyle(0x090f20, 0.9);
-    stripBg.fillRoundedRect(pillLeft, stripY - 19, pillW, 38, 19);
-    stripBg.lineStyle(1, 0x38bdf8, 0.6);
-    stripBg.strokeRoundedRect(pillLeft, stripY - 19, pillW, 38, 19);
+    stripBg.fillGradientStyle(0x111c36, 0x111c36, 0x070d1d, 0x070d1d, 0.94);
+    stripBg.fillRoundedRect(pillLeft, stripY - 22, pillW, 44, 22);
+    stripBg.lineStyle(1.5, 0x38bdf8, 0.7);
+    stripBg.strokeRoundedRect(pillLeft, stripY - 22, pillW, 44, 22);
+    // Subtle glossy top highlight
+    stripBg.lineStyle(1, 0xbae6fd, 0.25);
+    stripBg.lineBetween(pillLeft + 24, stripY - 20, pillRight - 24, stripY - 20);
 
     // Live Pixel-Art Car preview inside status pill (cleanly padded from text)
-    const carX = pillLeft + (isNarrow ? 46 : 62);
-    const carScale = isNarrow ? 0.72 : 0.88;
+    const carX = pillLeft + (isNarrow ? 54 : 64);
+    const carScale = isNarrow ? 0.86 : 0.92;
     if (underglowHex !== null) {
-      stripBg.fillStyle(underglowHex, 0.45);
-      stripBg.fillEllipse(carX, stripY + 10, isNarrow ? 62 : 76, 7);
+      stripBg.fillStyle(underglowHex, 0.5);
+      stripBg.fillEllipse(carX, stripY + 12, isNarrow ? 70 : 80, 8);
     }
     const heroKey = createPixelCarTexture(this, carStyle, carPaint, 2, wheelColor, spoilerId);
     if (heroKey) {
@@ -135,33 +139,33 @@ export default class MenuScene extends Phaser.Scene {
     const carLabel = curCarDef ? curCarDef.name.toUpperCase() : 'CAR';
     const formatBanner = () => (
       isNarrow
-        ? `${carLabel} | $${save.getMoney().toLocaleString()} | REP ${save.getReputation()}`
+        ? `${carLabel}  |  $${save.getMoney().toLocaleString()}  |  REP ${save.getReputation()}`
         : `${carLabel}   |   $${save.getMoney().toLocaleString()}   |   REP ${save.getReputation()}`
     );
-    const textCenterX = ((carX + (isNarrow ? 40 : 50)) + (pillRight - 14)) / 2;
+    const textCenterX = ((carX + (isNarrow ? 46 : 52)) + (pillRight - 14)) / 2;
     this.statusBanner = this.add.text(textCenterX, stripY, formatBanner(), {
-      fontSize: isNarrow ? '10px' : '13px',
+      fontSize: isNarrow ? '13px' : '14px',
       fontFamily: '"JetBrains Mono", "Chakra Petch", monospace',
       fontStyle: 'bold',
-      color: '#e2e8f0'
+      color: '#f1f5f9'
     }).setOrigin(0.5);
 
-    // Daily Login Bonus button (top-right on desktop, compact pill below status bar on narrow mobile)
+    // Daily Login Bonus button (top-right on desktop, glowing pill below status bar on mobile)
     const isMobile = width < 760;
     let extraTopOffset = 0;
     if (save.canClaimDailyBonus()) {
       const nextStreak = save.getDailyStreak() + 1;
       const bonusAmt = getDailyBonusReward(nextStreak);
       const bx = isMobile ? cx : width - 16;
-      const by = isMobile ? stripY + 32 : 22;
-      if (isMobile) extraTopOffset = 24;
+      const by = isMobile ? stripY + 38 : 22;
+      if (isMobile) extraTopOffset = 30;
       const dailyBtn = this.add.text(bx, by, `DAILY BONUS +$${bonusAmt.toLocaleString()}`, {
-        fontSize: '11px',
+        fontSize: isMobile ? '13px' : '12px',
         fontFamily: '"Chakra Petch", sans-serif',
         fontStyle: 'bold',
-        color: '#060913',
+        color: '#04120a',
         backgroundColor: '#22c55e',
-        padding: { x: 10, y: 4 }
+        padding: { x: 14, y: 6 }
       }).setOrigin(isMobile ? 0.5 : 1, 0.5).setInteractive({ useHandCursor: true });
 
       dailyBtn.on('pointerdown', () => {
@@ -174,7 +178,7 @@ export default class MenuScene extends Phaser.Scene {
       });
     } else if (!isMobile) {
       this.add.text(width - 16, 22, `DAY ${Math.max(1, save.getDailyStreak())} STREAK`, {
-        fontSize: '11px',
+        fontSize: '12px',
         fontFamily: '"JetBrains Mono", monospace',
         color: '#64748b'
       }).setOrigin(1, 0.5);
@@ -205,14 +209,15 @@ export default class MenuScene extends Phaser.Scene {
     const twoCol = !isMobile;
     const modeColX = twoCol ? cx - 185 : cx;
     const navColX = twoCol ? cx + 185 : cx;
-    const startY = Math.max(128, stripY + 38 + extraTopOffset);
-    const cardW = twoCol ? 330 : Math.floor((Math.min(440, width - 24) - 8) / 2);
-    const cardH = isMobile ? 36 : 36;
+    const startY = Math.max(146, stripY + 46 + extraTopOffset);
+    const cardW = twoCol ? 330 : Math.floor((Math.min(472, width - 28) - 10) / 2);
+    const cardH = isMobile ? 46 : 36;
+    const cardGap = isMobile ? 9 : 7;
 
     // Column Header: RACE EVENTS
-    const eventHeaderX = twoCol ? (modeColX - cardW / 2 + 4) : (cx - (cardW * 2 + 8) / 2 + 2);
-    this.add.text(eventHeaderX, startY - 16, 'RACE EVENTS', {
-      fontSize: '11px',
+    const eventHeaderX = twoCol ? (modeColX - cardW / 2 + 4) : (cx - (cardW * 2 + 10) / 2 + 2);
+    this.add.text(eventHeaderX, startY - 18, 'RACE EVENTS', {
+      fontSize: isMobile ? '13px' : '12px',
       fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
@@ -224,8 +229,8 @@ export default class MenuScene extends Phaser.Scene {
       const mRow = twoCol ? idx : Math.floor(idx / 2);
       const cardLeftX = twoCol
         ? modeColX - cardW / 2
-        : cx - (cardW * 2 + 8) / 2 + mCol * (cardW + 8);
-      const my = startY + mRow * (cardH + 7);
+        : cx - (cardW * 2 + 10) / 2 + mCol * (cardW + 10);
+      const my = startY + mRow * (cardH + cardGap);
       const isSelected = mode.key === this.selectedMode;
 
       const cardBg = this.add.graphics();
@@ -234,20 +239,20 @@ export default class MenuScene extends Phaser.Scene {
       const hitZone = this.add.rectangle(cardLeftX + cardW / 2, my + cardH / 2, cardW, cardH, 0x000000, 0)
         .setInteractive({ useHandCursor: true });
 
-      const txt = this.add.text(cardLeftX + 12, my + cardH / 2, mode.label, {
-        fontSize: isMobile ? '11px' : '13px',
+      const txt = this.add.text(cardLeftX + 14, my + cardH / 2, mode.label, {
+        fontSize: isMobile ? '14px' : '13px',
         fontFamily: '"Chakra Petch", sans-serif',
         fontStyle: 'bold',
-        color: isSelected ? '#ffffff' : (mode.special ? '#facc15' : '#cbd5e1')
+        color: isSelected ? '#ffffff' : (mode.special ? '#facc15' : '#e2e8f0')
       }).setOrigin(0, 0.5);
 
-      const badge = this.add.text(cardLeftX + cardW - 8, my + cardH / 2, mode.sub, {
-        fontSize: '9px',
+      const badge = this.add.text(cardLeftX + cardW - 10, my + cardH / 2, mode.sub, {
+        fontSize: isMobile ? '11px' : '10px',
         fontFamily: '"JetBrains Mono", monospace',
         fontStyle: 'bold',
-        color: isSelected ? '#060913' : '#64748b',
+        color: isSelected ? '#060913' : '#94a3b8',
         backgroundColor: isSelected ? '#facc15' : '#0f172a',
-        padding: { x: 5, y: 2 }
+        padding: { x: 6, y: 3 }
       }).setOrigin(1, 0.5);
 
       hitZone.on('pointerdown', () => {
@@ -257,9 +262,9 @@ export default class MenuScene extends Phaser.Scene {
         this.modeButtons.forEach((b) => {
           const sel = b.key === mode.key;
           this.drawModeCard(b.cardBg, b.cardLeftX, b.my, cardW, cardH, sel, b.special);
-          b.txt.setStyle({ color: sel ? '#ffffff' : (b.special ? '#facc15' : '#cbd5e1') });
+          b.txt.setStyle({ color: sel ? '#ffffff' : (b.special ? '#facc15' : '#e2e8f0') });
           b.badge.setStyle({
-            color: sel ? '#060913' : '#64748b',
+            color: sel ? '#060913' : '#94a3b8',
             backgroundColor: sel ? '#facc15' : '#0f172a',
           });
         });
@@ -269,9 +274,9 @@ export default class MenuScene extends Phaser.Scene {
     });
 
     // 4. Primary Navigation Buttons + Cash Wager Selector
-    const modesHeight = (twoCol ? modes.length : Math.ceil(modes.length / 2)) * (cardH + 7);
-    const btnStartY = twoCol ? startY : startY + modesHeight + 30;
-    const navW = twoCol ? 290 : Math.min(440, width - 24);
+    const modesHeight = (twoCol ? modes.length : Math.ceil(modes.length / 2)) * (cardH + cardGap);
+    const btnStartY = twoCol ? startY : startY + modesHeight + 42;
+    const navW = twoCol ? 290 : Math.min(472, width - 28);
     const step = 36;
 
     const wagerOptions = [
@@ -284,22 +289,22 @@ export default class MenuScene extends Phaser.Scene {
     const playerMoney = save.getMoney();
     if (this.selectedWager > playerMoney) this.selectedWager = 0;
 
-    const wagerY = btnStartY - 18;
-    const wagerPillW = Math.floor((navW - 18) / 4);
+    const wagerY = btnStartY - 22;
+    const wagerPillW = Math.floor((navW - 24) / 4);
     const wagerStartX = navColX - navW / 2;
     this.wagerPills = [];
 
     wagerOptions.forEach((opt, i) => {
-      const px = wagerStartX + i * (wagerPillW + 6) + wagerPillW / 2;
+      const px = wagerStartX + i * (wagerPillW + 8) + wagerPillW / 2;
       const canAfford = playerMoney >= opt.amount;
       const isSel = this.selectedWager === opt.amount;
       const pill = this.add.text(px, wagerY, opt.label, {
-        fontSize: '11px',
+        fontSize: isMobile ? '13px' : '11px',
         fontFamily: '"JetBrains Mono", monospace',
         fontStyle: 'bold',
         color: !canAfford ? '#475569' : isSel ? '#060913' : '#facc15',
         backgroundColor: isSel ? '#facc15' : '#0f172a',
-        padding: { x: 7, y: 4 }
+        padding: isMobile ? { x: 10, y: 5 } : { x: 7, y: 4 }
       }).setOrigin(0.5);
 
       if (canAfford) {
@@ -337,7 +342,7 @@ export default class MenuScene extends Phaser.Scene {
         this.registry.set('raceMode', this.selectedMode);
         this.scene.start('RaceScene');
       }
-    }, navW, isMobile ? 42 : 38, '16px', true);
+    }, navW, isMobile ? 54 : 40, isMobile ? '22px' : '17px', true);
 
     const bossesDone = save.getDefeatedBosses().length;
     const activeSponsor = save.getActiveSponsor();
@@ -349,7 +354,7 @@ export default class MenuScene extends Phaser.Scene {
 
       if (!bestReplay) {
         const msg = this.add.text(width / 2, height / 2, 'No replays yet!\nComplete a race first.', {
-          fontSize: '16px',
+          fontSize: '18px',
           fontFamily: '"Chakra Petch", sans-serif',
           fontStyle: 'bold',
           color: '#ef4444',
@@ -369,71 +374,71 @@ export default class MenuScene extends Phaser.Scene {
       this.scene.start('RaceScene');
     };
 
-    let contentBottomY = btnStartY + 50;
+    let contentBottomY = btnStartY + 64;
 
     if (isMobile) {
-      // Compact 2-column touch-friendly grid on mobile phones
+      // Crisp 2-column touch-friendly grid on HD mobile phones
       const gridItems = [
-        { label: 'GARAGE', color: '#facc15', bg: 0x0b1326, accent: 0xfacc15, fn: () => this.scene.start('GarageScene') },
-        { label: `BOSSES (${bossesDone}/5)`, color: '#f87171', bg: 0x0b1326, accent: 0xef4444, fn: () => this.scene.start('PinkSlipScene') },
+        { label: 'GARAGE', color: '#facc15', bg: 0x0c152b, accent: 0xfacc15, fn: () => this.scene.start('GarageScene') },
+        { label: `BOSSES (${bossesDone}/5)`, color: '#f87171', bg: 0x0c152b, accent: 0xef4444, fn: () => this.scene.start('PinkSlipScene') },
         { label: 'CRATES', color: '#fbbf24', bg: 0x161233, accent: 0xf59e0b, fn: () => this.scene.start('CrateScene') },
-        { label: activeSponsor ? 'SPONSORS *' : 'SPONSORS', color: '#fb923c', bg: 0x0b1326, accent: 0xf97316, fn: () => this.scene.start('SponsorScene') },
-        { label: 'TOURNAMENT', color: '#c084fc', bg: 0x0b1326, accent: 0xa855f7, fn: () => this.scene.start('TournamentScene') },
-        { label: 'RACE GHOST', color: '#38bdf8', bg: 0x0b1326, accent: 0x06b6d4, fn: startGhostRace },
-        { label: 'STATISTICS', color: '#4ade80', bg: 0x0b1326, accent: 0x22c55e, fn: () => this.scene.start('StatisticsScene') },
-        { label: settingsLabel, color: '#cbd5e1', bg: 0x0b1326, accent: 0x64748b, fn: () => this.scene.start('SettingsScene') },
+        { label: activeSponsor ? 'SPONSORS *' : 'SPONSORS', color: '#fb923c', bg: 0x0c152b, accent: 0xf97316, fn: () => this.scene.start('SponsorScene') },
+        { label: 'TOURNAMENT', color: '#c084fc', bg: 0x0c152b, accent: 0xa855f7, fn: () => this.scene.start('TournamentScene') },
+        { label: 'RACE GHOST', color: '#38bdf8', bg: 0x0c152b, accent: 0x06b6d4, fn: startGhostRace },
+        { label: 'STATISTICS', color: '#4ade80', bg: 0x0c152b, accent: 0x22c55e, fn: () => this.scene.start('StatisticsScene') },
+        { label: settingsLabel, color: '#e2e8f0', bg: 0x0c152b, accent: 0x64748b, fn: () => this.scene.start('SettingsScene') },
       ];
-      const cellW = Math.floor((navW - 8) / 2);
-      const cellH = 38;
+      const cellW = Math.floor((navW - 10) / 2);
+      const cellH = 48;
       gridItems.forEach((item, i) => {
         const col = i % 2;
         const row = Math.floor(i / 2);
-        const ix = navColX - navW / 2 + col * (cellW + 8) + cellW / 2;
-        const iy = btnStartY + 50 + row * (cellH + 8);
-        this.createNavButton(ix, iy, item.label, item.color, item.bg, item.accent, item.fn, cellW, cellH, '12px');
-        contentBottomY = Math.max(contentBottomY, iy + cellH + 10);
+        const ix = navColX - navW / 2 + col * (cellW + 10) + cellW / 2;
+        const iy = btnStartY + 64 + row * (cellH + 10);
+        this.createNavButton(ix, iy, item.label, item.color, item.bg, item.accent, item.fn, cellW, cellH, '15px');
+        contentBottomY = Math.max(contentBottomY, iy + cellH + 12);
       });
-      this.createNavButton(navColX, contentBottomY, 'SAVE SLOTS', '#cbd5e1', 0x0b1326, 0x64748b, () => {
+      this.createNavButton(navColX, contentBottomY, 'SAVE SLOTS', '#e2e8f0', 0x0c152b, 0x64748b, () => {
         this.scene.start('SaveSelectScene');
-      }, navW, 34, '12px');
-      contentBottomY += 54;
+      }, navW, 44, '14px');
+      contentBottomY += 64;
     } else {
       // Desktop right column
-      this.createNavButton(navColX, btnStartY + step * 1 + 6, garageLabel, '#facc15', 0x0b1326, 0xfacc15, () => {
+      this.createNavButton(navColX, btnStartY + step * 1 + 8, garageLabel, '#facc15', 0x0c152b, 0xfacc15, () => {
         this.scene.start('GarageScene');
-      }, navW, 32, '13px');
+      }, navW, 33, '13px');
 
-      this.createNavButton(navColX, btnStartY + step * 2 + 6, `PINK SLIP BOSSES (${bossesDone}/5)`, '#f87171', 0x0b1326, 0xef4444, () => {
+      this.createNavButton(navColX, btnStartY + step * 2 + 8, `PINK SLIP BOSSES (${bossesDone}/5)`, '#f87171', 0x0c152b, 0xef4444, () => {
         this.scene.start('PinkSlipScene');
-      }, navW, 32, '13px');
+      }, navW, 33, '13px');
 
-      this.createNavButton(navColX, btnStartY + step * 3 + 6, 'ENGINE & TURBO CRATES', '#fbbf24', 0x161233, 0xf59e0b, () => {
+      this.createNavButton(navColX, btnStartY + step * 3 + 8, 'ENGINE & TURBO CRATES', '#fbbf24', 0x161233, 0xf59e0b, () => {
         this.scene.start('CrateScene');
-      }, navW, 32, '13px');
+      }, navW, 33, '13px');
 
-      this.createNavButton(navColX, btnStartY + step * 4 + 6, activeSponsor ? 'SPONSORS (ACTIVE)' : 'SPONSOR CONTRACTS', '#fb923c', 0x0b1326, 0xf97316, () => {
+      this.createNavButton(navColX, btnStartY + step * 4 + 8, activeSponsor ? 'SPONSORS (ACTIVE)' : 'SPONSOR CONTRACTS', '#fb923c', 0x0c152b, 0xf97316, () => {
         this.scene.start('SponsorScene');
-      }, navW, 32, '13px');
+      }, navW, 33, '13px');
 
-      this.createNavButton(navColX, btnStartY + step * 5 + 6, 'TOURNAMENT', '#c084fc', 0x0b1326, 0xa855f7, () => {
+      this.createNavButton(navColX, btnStartY + step * 5 + 8, 'TOURNAMENT', '#c084fc', 0x0c152b, 0xa855f7, () => {
         this.scene.start('TournamentScene');
-      }, navW, 32, '13px');
+      }, navW, 33, '13px');
 
-      this.createNavButton(navColX, btnStartY + step * 6 + 6, 'RACE YOUR GHOST', '#38bdf8', 0x0b1326, 0x06b6d4, startGhostRace, navW, 32, '13px');
+      this.createNavButton(navColX, btnStartY + step * 6 + 8, 'RACE YOUR GHOST', '#38bdf8', 0x0c152b, 0x06b6d4, startGhostRace, navW, 33, '13px');
 
-      this.createNavButton(navColX, btnStartY + step * 7 + 6, 'STATISTICS', '#4ade80', 0x0b1326, 0x22c55e, () => {
+      this.createNavButton(navColX, btnStartY + step * 7 + 8, 'STATISTICS', '#4ade80', 0x0c152b, 0x22c55e, () => {
         this.scene.start('StatisticsScene');
-      }, navW, 32, '13px');
+      }, navW, 33, '13px');
 
       const halfW = Math.floor((navW - 8) / 2);
-      this.createNavButton(navColX - halfW / 2 - 4, btnStartY + step * 8 + 6, settingsLabel, '#cbd5e1', 0x0b1326, 0x64748b, () => {
+      this.createNavButton(navColX - halfW / 2 - 4, btnStartY + step * 8 + 8, settingsLabel, '#e2e8f0', 0x0c152b, 0x64748b, () => {
         this.scene.start('SettingsScene');
-      }, halfW, 32, '12px');
+      }, halfW, 33, '12px');
 
-      this.createNavButton(navColX + halfW / 2 + 4, btnStartY + step * 8 + 6, 'SAVE SLOTS', '#cbd5e1', 0x0b1326, 0x64748b, () => {
+      this.createNavButton(navColX + halfW / 2 + 4, btnStartY + step * 8 + 8, 'SAVE SLOTS', '#e2e8f0', 0x0c152b, 0x64748b, () => {
         this.scene.start('SaveSelectScene');
-      }, halfW, 32, '12px');
-      contentBottomY = btnStartY + step * 9 + 20;
+      }, halfW, 33, '12px');
+      contentBottomY = btnStartY + step * 9 + 24;
     }
 
     // Smooth touch-drag + mouse-wheel vertical scroll when viewport is shorter than menu
@@ -484,27 +489,48 @@ export default class MenuScene extends Phaser.Scene {
 
   drawModeCard(graphics, x, y, w, h, isSelected, isSpecial = false) {
     graphics.clear();
-    graphics.fillStyle(isSelected ? 0x0c2d4d : 0x090f1f, isSelected ? 0.96 : 0.84);
-    graphics.fillRoundedRect(x, y, w, h, 7);
+    if (isSelected) {
+      graphics.fillGradientStyle(0x113a63, 0x113a63, 0x08203a, 0x08203a, 0.96);
+    } else {
+      graphics.fillGradientStyle(0x111a33, 0x111a33, 0x080e1f, 0x080e1f, 0.88);
+    }
+    graphics.fillRoundedRect(x, y, w, h, 9);
+    // Subtle glossy top highlight
+    graphics.lineStyle(1, isSelected ? 0x7dd3fc : 0x334155, isSelected ? 0.55 : 0.35);
+    graphics.lineBetween(x + 10, y + 1, x + w - 10, y + 1);
     // Crisp motorsport left accent stripe
     graphics.fillStyle(isSelected ? 0xfacc15 : (isSpecial ? 0xf59e0b : 0x334155), 1);
-    graphics.fillRoundedRect(x, y + 3, 4, h - 6, 2);
+    graphics.fillRoundedRect(x + 1, y + 4, 4, h - 8, 2);
     graphics.lineStyle(isSelected ? 2 : 1, isSelected ? 0x38bdf8 : 0x1e293b, 1);
-    graphics.strokeRoundedRect(x, y, w, h, 7);
+    graphics.strokeRoundedRect(x, y, w, h, 9);
   }
 
   createNavButton(x, y, text, textColor, bgHex, accentHex, onClick, w = 280, h = 34, fontSize = '13px', isHero = false) {
     const bg = this.add.graphics();
     const draw = (hovered) => {
       bg.clear();
-      bg.fillStyle(hovered ? (isHero ? 0x0ea5e9 : 0x15223d) : bgHex, isHero ? 0.98 : 0.9);
-      bg.fillRoundedRect(x - w / 2, y, w, h, 7);
-      if (!isHero) {
-        bg.fillStyle(accentHex, hovered ? 1 : 0.75);
-        bg.fillRoundedRect(x - w / 2, y + 4, 4, h - 8, 2);
+      // Subtle 3D drop shadow
+      bg.fillStyle(0x02040a, 0.55);
+      bg.fillRoundedRect(x - w / 2, y + 3, w, h, 9);
+
+      if (isHero) {
+        bg.fillGradientStyle(hovered ? 0x38bdf8 : 0x0ea5e9, hovered ? 0x38bdf8 : 0x0ea5e9, 0x0369a1, 0x0369a1, 1);
+        bg.fillRoundedRect(x - w / 2, y, w, h, 9);
+        // Glossy top specular edge
+        bg.fillStyle(0xe0f2fe, 0.28);
+        bg.fillRoundedRect(x - w / 2 + 4, y + 2, w - 8, Math.floor(h * 0.32), 6);
+        bg.lineStyle(2, hovered ? 0xe0f2fe : 0x7dd3fc, 1);
+        bg.strokeRoundedRect(x - w / 2, y, w, h, 9);
+      } else {
+        bg.fillGradientStyle(hovered ? 0x1a2a4d : bgHex, hovered ? 0x1a2a4d : bgHex, 0x070d1c, 0x070d1c, 0.94);
+        bg.fillRoundedRect(x - w / 2, y, w, h, 9);
+        bg.lineStyle(1, 0x334155, 0.45);
+        bg.lineBetween(x - w / 2 + 10, y + 1, x + w / 2 - 10, y + 1);
+        bg.fillStyle(accentHex, hovered ? 1 : 0.82);
+        bg.fillRoundedRect(x - w / 2 + 1, y + 5, 4, h - 10, 2);
+        bg.lineStyle(hovered ? 2 : 1, hovered ? accentHex : 0x1e293b, 1);
+        bg.strokeRoundedRect(x - w / 2, y, w, h, 9);
       }
-      bg.lineStyle(hovered || isHero ? 2 : 1, hovered ? accentHex : (isHero ? 0x7dd3fc : 0x1e293b), 1);
-      bg.strokeRoundedRect(x - w / 2, y, w, h, 7);
     };
     draw(false);
 
@@ -514,7 +540,7 @@ export default class MenuScene extends Phaser.Scene {
       fontFamily: isHero ? '"Racing Sans One", "Chakra Petch", sans-serif' : '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: textColor,
-      letterSpacing: isHero ? 1 : 0
+      letterSpacing: isHero ? 1.5 : 0.5
     }).setOrigin(0.5);
 
     hit.on('pointerdown', () => {

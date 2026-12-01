@@ -222,6 +222,31 @@ function warmPreloadScenes(game) {
   }
 }
 
+function installHiDpiTextPatch() {
+  const FactoryProto = Phaser?.GameObjects?.GameObjectFactory?.prototype;
+  if (!FactoryProto || FactoryProto.__hiDpiTextPatched) return;
+  const origText = FactoryProto.text;
+  const textRes = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
+  FactoryProto.text = function patchedText(x, y, text, style) {
+    const enhancedStyle = style ? { resolution: textRes, ...style } : { resolution: textRes };
+    return origText.call(this, x, y, text, enhancedStyle);
+  };
+  FactoryProto.__hiDpiTextPatched = true;
+}
+
+function getSharpGameDimensions() {
+  const cssW = window.visualViewport ? Math.round(window.visualViewport.width) : window.innerWidth;
+  const cssH = window.visualViewport ? Math.round(window.visualViewport.height) : window.innerHeight;
+  const safeW = Math.max(320, cssW || 390);
+  const safeH = Math.max(320, cssH || 740);
+  // Guarantee at least 500px logical width on narrow phones (exact aspect match = zero black bars, ~2x sharper!)
+  if (safeW < 500) {
+    const scale = 500 / safeW;
+    return { width: 500, height: Math.round(safeH * scale) };
+  }
+  return { width: safeW, height: safeH };
+}
+
 async function startGame() {
   try {
     if (window.updateLoadingProgress) window.updateLoadingProgress(10);
@@ -254,16 +279,24 @@ async function startGame() {
     }
   }
 
+  installHiDpiTextPatch();
+  const dims = getSharpGameDimensions();
+
   const config = {
     type: Phaser.AUTO,
-    width: window.innerWidth,
-    height: window.innerHeight,
+    width: dims.width,
+    height: dims.height,
     backgroundColor: 0x060913,
+    render: {
+      antialias: true,
+      pixelArt: false,
+      roundPixels: false,
+    },
     input: {
       activePointers: 4,
     },
     scale: {
-      mode: Phaser.Scale.RESIZE,
+      mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH
     },
     scene: [BootScene, MenuScene]
@@ -276,9 +309,9 @@ async function startGame() {
 
   // Resize the game canvas smoothly on window resize or mobile orientation change
   const handleViewportChange = () => {
-    const w = window.visualViewport ? Math.round(window.visualViewport.width) : window.innerWidth;
-    const h = window.visualViewport ? Math.round(window.visualViewport.height) : window.innerHeight;
-    game.scale.resize(w, h);
+    const next = getSharpGameDimensions();
+    game.scale.setGameSize(next.width, next.height);
+    game.scale.refresh();
   };
   window.addEventListener('resize', handleViewportChange);
   window.addEventListener('orientationchange', () => setTimeout(handleViewportChange, 150));

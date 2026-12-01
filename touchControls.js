@@ -98,11 +98,27 @@ class TouchControls {
   createButton(key, x, y, width, height, label, bgColor, hoverColor, fontSize = '14px') {
     const scene = this.scene;
 
-    const bg = scene.add.rectangle(x, y, width, height, bgColor, 0.82);
-    bg.setStrokeStyle(2, hoverColor, 0.95);
-    bg.setInteractive({ useHandCursor: true });
+    const btnContainer = scene.add.container(x, y);
+    const gfx = scene.add.graphics();
+    const drawPedal = (pressed) => {
+      gfx.clear();
+      // 3D depth shadow
+      gfx.fillStyle(0x02040a, 0.55);
+      gfx.fillRoundedRect(-width / 2, -height / 2 + (pressed ? 1 : 4), width, height, 11);
+      // Main rounded pedal fill
+      gfx.fillStyle(bgColor, pressed ? 1 : 0.88);
+      gfx.fillRoundedRect(-width / 2, -height / 2, width, height, 11);
+      // Glossy top specular sheen
+      gfx.fillStyle(0xffffff, pressed ? 0.22 : 0.14);
+      gfx.fillRoundedRect(-width / 2 + 4, -height / 2 + 3, width - 8, Math.max(8, Math.floor(height * 0.28)), 7);
+      // Glowing accent border
+      gfx.lineStyle(2, hoverColor, pressed ? 1 : 0.9);
+      gfx.strokeRoundedRect(-width / 2, -height / 2, width, height, 11);
+    };
+    drawPedal(false);
 
-    const text = scene.add.text(x, y, label, {
+    const hit = scene.add.rectangle(0, 0, width, height, 0x000000, 0).setInteractive({ useHandCursor: true });
+    const text = scene.add.text(0, 0, label, {
       fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       fontSize,
@@ -110,17 +126,18 @@ class TouchControls {
       align: 'center'
     }).setOrigin(0.5);
 
-    this.container.add([bg, text]);
-    this.buttons[key] = { bg, text, bgColor, hoverColor, pressed: false };
+    btnContainer.add([gfx, hit, text]);
+    this.container.add(btnContainer);
+    this.buttons[key] = { bg: btnContainer, gfx, drawPedal, text, bgColor, hoverColor, pressed: false };
 
-    bg.on('pointerdown', () => this.onButtonDown(key));
-    bg.on('pointerup', () => this.onButtonUp(key));
-    bg.on('pointerout', () => {
+    hit.on('pointerdown', () => this.onButtonDown(key));
+    hit.on('pointerup', () => this.onButtonUp(key));
+    hit.on('pointerout', () => {
       if (this.buttons[key]?.pressed) {
         this.onButtonUp(key);
       }
     });
-    bg.on('context', (pointer) => {
+    hit.on('context', (pointer) => {
       if (pointer?.event) pointer.event.preventDefault();
     });
   }
@@ -130,8 +147,8 @@ class TouchControls {
     if (!btn) return;
 
     btn.pressed = true;
-    btn.bg.setAlpha(1);
-    btn.bg.setScale(0.94);
+    if (btn.drawPedal) btn.drawPedal(true);
+    btn.bg.setScale(0.95);
 
     if (key === 'throttle') {
       this.throttlePressed = true;
@@ -162,7 +179,7 @@ class TouchControls {
     if (!btn) return;
 
     btn.pressed = false;
-    btn.bg.setAlpha(0.82);
+    if (btn.drawPedal) btn.drawPedal(false);
     btn.bg.setScale(1);
 
     if (key === 'throttle') {
