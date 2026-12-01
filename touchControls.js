@@ -71,9 +71,9 @@ class TouchControls {
       this.createButton('twoStep', padX, bottomY - (isLandscapeMobile ? 104 : 114), btnW, 34, '2-STEP [L]', 0x991b1b, 0xef4444, '10px');
 
       const rightX = width - padX;
-      this.createButton('shiftUp', rightX, bottomY - (isLandscapeMobile ? 48 : 64), btnW, isLandscapeMobile ? 52 : 58, 'SHIFT +', 0x047857, 0x22c55e, isLandscapeMobile ? '13px' : '14px');
-      this.createButton('shiftDown', rightX, bottomY + (isLandscapeMobile ? 10 : 10), btnW, isLandscapeMobile ? 44 : 50, 'SHIFT -', 0x92400e, 0xf59e0b, '12px');
-      this.createButton('nitrous', rightX - (isLandscapeMobile ? 92 : 114), bottomY - 18, isLandscapeMobile ? 74 : 84, isLandscapeMobile ? 58 : 68, 'NOS', 0xb91c1c, 0xef4444, isLandscapeMobile ? '13px' : '15px');
+      this.createButton('nitrous', rightX, bottomY - (isLandscapeMobile ? 104 : 114), btnW, 38, 'NOS [N]', 0xb91c1c, 0xef4444, isLandscapeMobile ? '11px' : '12px');
+      this.createButton('shiftUp', rightX, bottomY - (isLandscapeMobile ? 52 : 60), btnW, isLandscapeMobile ? 50 : 56, 'SHIFT +', 0x047857, 0x22c55e, isLandscapeMobile ? '13px' : '14px');
+      this.createButton('shiftDown', rightX, bottomY + (isLandscapeMobile ? 4 : 6), btnW, isLandscapeMobile ? 42 : 48, 'SHIFT -', 0x92400e, 0xf59e0b, '12px');
     }
 
     // Compact toggle button to hide/show on-screen pedals (desktop & landscape)

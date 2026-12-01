@@ -595,10 +595,12 @@ export default class RaceScene extends Phaser.Scene {
   }
 
   updateFinishDistance() {
-    const isDistanceRace = this.raceConfig && this.raceConfig.distance_km;
+    const isDistanceRace = this.raceConfig && (this.raceConfig.distance_km || this.raceConfig.distance_m);
     if (isDistanceRace) {
-      const pixelPerKm = this.cameras.main.width / 1.609;
-      this.finishDistance = this.startDistance + this.raceConfig.distance_km * pixelPerKm;
+      this.finishDistance = Math.max(220, this.cameras.main.width - 70);
+      this.pixelsPerMeter = (this.finishDistance - this.startDistance) / Math.max(50, this.targetDistanceMeters || 402.3);
+      if (this.physicsScene) this.physicsScene.pixelsPerMeter = this.pixelsPerMeter;
+      if (this.aiPhysics) this.aiPhysics.pixelsPerMeter = this.pixelsPerMeter;
     } else {
       this.finishDistance = Infinity;
     }
