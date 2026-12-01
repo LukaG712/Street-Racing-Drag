@@ -1,800 +1,2036 @@
 // GarageScene.js
-// Modern automotive workshop & showroom UI where players manage cars, engines, turbos, and upgrades.
-// Uses global Phaser from the script tag and save.js for persistence.
+// AAA Tabbed Automotive Workshop, Live Showroom & Performance Shop
+// Unified mobile-first & desktop 2-column layout with real buildCar()/dyno telemetry,
+// drag-vs-tap touch scrolling, clipped viewport rendering, and live turntable previews.
 
 import * as save from '../save.js';
 import { getCurrentCarId, setCurrentCarId } from '../save.js';
 import { GarageWorkshop } from '../garageWorkshop.js';
 import { buildCar } from '../carBuilder.js';
-import { registerCorePixelArt, getEngineSpriteKey, getTurboSpriteKey, createPixelCarTexture, getCarStyleForId } from '../pixelArt.js';
+import { simulateQuarterMile } from '../dyno.js';
+import {
+  registerCorePixelArt,
+  getEngineSpriteKey,
+  getTurboSpriteKey,
+  createPixelCarTexture,
+  getCarStyleForId,
+} from '../pixelArt.js';
 import { CHASSIS_UPGRADES, BODY_STYLES } from '../chassis.js';
 import { WHEEL_STYLES, getWheelById } from '../pinkSlip.js';
 import { SPOILER_STYLES, UNDERGLOW_COLORS, getUnderglowById } from '../cosmetics.js';
 import SFX from '../sfx.js';
+
+const ALL_SLOTS = [
+  'intake', 'exhaust', 'ECU', 'engineInternal', 'forcedInduction',
+  'fuelSystem', 'engineManagement', 'flywheel', 'transmission', 'tires',
+  'weight', 'suspension', 'aero', 'brakes', 'finalDrive', 'nitrous',
+];
+
+const SLOT_META = {
+  intake:           { label: 'Intake',           group: 'engine',     accent: '#38bdf8' },
+  exhaust:          { label: 'Exhaust',          group: 'engine',     accent: '#f97316' },
+  ECU:              { label: 'ECU Flash',        group: 'engine',     accent: '#a855f7' },
+  engineInternal:   { label: 'Internals',        group: 'engine',     accent: '#facc15' },
+  forcedInduction:  { label: 'Boost Kit',        group: 'engine',     accent: '#ec4899' },
+  fuelSystem:       { label: 'Fuel System',      group: 'engine',     accent: '#ef4444' },
+  engineManagement: { label: 'Engine Mgmt',      group: 'engine',     accent: '#c084fc' },
+  flywheel:         { label: 'Flywheel',         group: 'drivetrain', accent: '#38bdf8' },
+  transmission:     { label: 'Transmission',     group: 'drivetrain', accent: '#22c55e' },
+  finalDrive:       { label: 'Final Drive',      group: 'drivetrain', accent: '#f59e0b' },
+  tires:            { label: 'Drag Tires',       group: 'chassis',    accent: '#22c55e' },
+  weight:           { label: 'Weight Reduction', group: 'chassis',    accent: '#38bdf8' },
+  suspension:       { label: 'Suspension',       group: 'chassis',    accent: '#f59e0b' },
+  aero:             { label: 'Aero Kit',         group: 'chassis',    accent: '#a855f7' },
+  brakes:           { label: 'Brakes',           group: 'chassis',    accent: '#ef4444' },
+  nitrous:          { label: 'Nitrous (NOS)',    group: 'chassis',    accent: '#38bdf8' },
+};
+
+const PAINT_SWATCHES = [
+  { name: 'Amber Gold',     color: 0xd97706 },
+  { name: 'Sky Cyan',       color: 0x0284c7 },
+  { name: 'Crimson Red',    color: 0xdc2626 },
+  { name: 'Emerald',        color: 0x10b981 },
+  { name: 'Hyper Violet',   color: 0x8b5cf6 },
+  { name: 'Sunset Orange',  color: 0xea580c },
+  { name: 'Neon Magenta',   color: 0xdb2777 },
+  { name: 'Steel Silver',   color: 0x94a3b8 },
+  { name: 'Midnight Black', color: 0x18181b },
+  { name: 'Alpine White',   color: 0xf8fafc },
+];
+
+const LIVERY_STYLES = [
+  { id: 'stock',   label: 'STOCK' },
+  { id: 'racing',  label: 'RACING' },
+  { id: 'sponsor', label: 'PRO TEAM' },
+  { id: 'matte',   label: 'MATTE' },
+  { id: 'chrome',  label: 'CHROME' },
+];
 
 export default class GarageScene extends Phaser.Scene {
   constructor() {
     super({ key: 'GarageScene' });
   }
 
-  refreshWorkshopCar(carId) {
+  create() {
+    this.cameras.main.fadeIn(200, 4, 7, 17);
+    this.parts = this.registry.get('parts');
+    registerCorePixelArt(this, this.parts);
+
+    // Reset per-visit instance state cleanly (Phaser reuses Scene instances)
+    this.activeTab = this.activeTab || 'parts';
+    this.subTab = this.subTab || {
+      parts: 'all',
+      power: 'engines',
+      cars: 'all',
+      style: 'paint',
+      market: 'used',
+    };
+    this.scrollY = 0;
+    this.maxScrollY = 0;
+    this.isPointerDragging = false;
+    this.wasDrag = false;
+    this.dragStartY = null;
+    this.dragStartScroll = 0;
+    this.confirmModal = null;
+    this.notifContainer = null;
+    this.notifTimer = null;
+    this.usedDeals = null;
+    this.compareCar1 = null;
+    this.compareCar2 = null;
+
+    // Ensure valid current car is selected
+    const owned = save.getOwnedCarIds();
+    let currentCar = getCurrentCarId();
+    if (!currentCar || !owned.includes(currentCar)) {
+      currentCar = owned[0] || this.parts.cars[0].id;
+      setCurrentCarId(currentCar);
+    }
+
+    // Initialize SFX
+    this.sfx = new SFX();
+    this.sfx.init();
+    this.sfx.setVolume(save.getVolume() / 100);
+    this.sfx.setSfxVolume(save.getSfxVolume() / 100);
+    this.sfx.setUiVolume(save.getUiVolume() / 100);
+
+    // Compute responsive layout geometry
+    this.layout = this.computeLayout();
+
+    // Base dark canvas backdrop
+    const { width, height } = this.cameras.main;
+    this.add.rectangle(width / 2, height / 2, width, height, 0x050812, 1).setDepth(0);
+
+    // 1. Live Showroom Workshop Stage
+    this.workshop = new GarageWorkshop(this);
+    this.workshop.create(this.layout.stage);
+    this.workshop.container.setDepth(50);
+
+    // 2. Build Static Chrome Layers (all above depth 50 so scroll content at depth 20 clips cleanly!)
+    this.createHeader();
+    this.createShowroomOverlay();
+    this.createTelemetryPanel();
+    this.createTabBar();
+    this.createSubTabBar();
+    this.createBottomDock();
+
+    // 3. Scrollable Content Layer (depth 20) + Scrollbar Indicator (depth 70)
+    this.scrollContainer = this.add.container(0, 0).setDepth(20);
+    this.scrollbarGfx = this.add.graphics().setDepth(70);
+
+    // 4. Input handlers (mouse wheel + touch drag with 10px tap protection)
+    this.setupScrollInput();
+
+    // 5. Render initial data
+    this.refreshAllDisplays(false);
+    this.renderActiveTabContent(true);
+
+    // Handle viewport resize / mobile orientation changes cleanly
+    this.handleResize = () => {
+      if (this.scene.isActive('GarageScene')) {
+        this.scene.restart();
+      }
+    };
+    this.scale.on('resize', this.handleResize, this);
+
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', this.handleResize, this);
+      if (this.workshop) {
+        this.workshop.destroy();
+        this.workshop = null;
+      }
+      if (this.confirmModal) {
+        this.confirmModal.destroy(true);
+        this.confirmModal = null;
+      }
+      if (this.notifTimer) {
+        this.notifTimer.remove();
+        this.notifTimer = null;
+      }
+      if (this.notifContainer) {
+        this.notifContainer.destroy(true);
+        this.notifContainer = null;
+      }
+    });
+  }
+
+  computeLayout() {
+    const { width, height } = this.cameras.main;
+    const isMobile = width < 820;
+    const headerH = 52;
+    const dockH = isMobile ? 64 : 60;
+
+    if (isMobile) {
+      const stageH = height < 760 ? 154 : 176;
+      const teleH = 62;
+      const tabBarH = 44;
+      const subBarH = 38;
+      const stageY = headerH;
+      const teleY = stageY + stageH;
+      const tabY = teleY + teleH;
+      const subY = tabY + tabBarH;
+      const viewY = subY + subBarH;
+      const viewBottom = height - dockH;
+      return {
+        isMobile: true,
+        width,
+        height,
+        headerH,
+        dockH,
+        stage: {
+          stageX: 0,
+          stageY,
+          stageW: width,
+          stageH,
+          wallHeight: Math.round(stageH * 0.62),
+          pedestalY: stageY + Math.round(stageH * 0.72),
+          carScale: height < 760 ? 2.25 : 2.55,
+        },
+        tele: { x: 0, y: teleY, w: width, h: teleH },
+        tabs: { x: 0, y: tabY, w: width, h: tabBarH },
+        subTabs: { x: 0, y: subY, w: width, h: subBarH },
+        viewport: { x: 0, y: viewY, w: width, h: Math.max(120, viewBottom - viewY), bottom: viewBottom },
+      };
+    }
+
+    // Desktop / wide landscape 2-column AAA Workshop layout
+    const leftW = Math.round(Phaser.Math.Clamp(width * 0.39, 340, 440));
+    const rightX = leftW;
+    const rightW = width - leftW;
+    const stageH = Math.min(276, Math.round((height - headerH - dockH) * 0.44));
+    const stageY = headerH;
+    const teleY = stageY + stageH;
+    const teleH = height - dockH - teleY;
+    const tabBarH = 46;
+    const subBarH = 40;
+    const viewY = headerH + tabBarH + subBarH;
+    const viewBottom = height - dockH;
+
+    return {
+      isMobile: false,
+      width,
+      height,
+      headerH,
+      dockH,
+      stage: {
+        stageX: 0,
+        stageY,
+        stageW: leftW,
+        stageH,
+        wallHeight: Math.round(stageH * 0.62),
+        pedestalY: stageY + Math.round(stageH * 0.72),
+        carScale: 3,
+      },
+      tele: { x: 0, y: teleY, w: leftW, h: teleH },
+      tabs: { x: rightX, y: headerH, w: rightW, h: tabBarH },
+      subTabs: { x: rightX, y: headerH + tabBarH, w: rightW, h: subBarH },
+      viewport: { x: rightX, y: viewY, w: rightW, h: Math.max(160, viewBottom - viewY), bottom: viewBottom },
+    };
+  }
+
+  // =========================================================================
+  // REAL VEHICLE TELEMETRY & STATS CALCULATOR
+  // =========================================================================
+  getInstalledUpgradesList(carId) {
+    const list = [];
+    for (const slot of ALL_SLOTS) {
+      const uid = save.getInstalledUpgradeForCar(carId, slot);
+      if (uid) {
+        const up = this.parts.upgrades.find((u) => u.id === uid);
+        if (up) list.push(up);
+      }
+    }
+    return list;
+  }
+
+  computeVehicleMetrics(carId) {
+    const carDef = this.parts.cars.find((c) => c.id === carId) || this.parts.cars[0];
+    const engineId = save.getInstalledEngineForCar(carId) || carDef.defaultEngine;
+    const engine = this.parts.engines.find((e) => e.id === engineId)
+      || this.parts.engines.find((e) => e.id === carDef.defaultEngine)
+      || this.parts.engines[0];
+    const turboId = save.getInstalledTurboForCar(carId);
+    const turbo = this.parts.turbos.find((t) => t.id === turboId) || null;
+    const upgrades = this.getInstalledUpgradesList(carId);
+    const health = save.getEngineHealth(carId);
+    const tuning = save.getCarTuning(carId);
+    const chassisId = save.getCarChassis(carId);
+
+    const stats = buildCar(this.parts, carDef.id, engine.id, upgrades, tuning, health, chassisId);
+    stats.turbo = turbo;
+
+    const turboMult = turbo ? turbo.powerMultiplier : 1;
+    const effectiveHp = Math.round(stats.power * turboMult);
+    const effectiveTorque = Math.round(stats.torque * turboMult);
+    const weightKg = Math.round(stats.weight);
+    const pwrToWeight = effectiveHp / Math.max(400, weightKg);
+
+    let perfClass = 'D';
+    let classColor = '#94a3b8';
+    if (pwrToWeight >= 0.85) { perfClass = 'S+'; classColor = '#ec4899'; }
+    else if (pwrToWeight >= 0.55) { perfClass = 'S'; classColor = '#facc15'; }
+    else if (pwrToWeight >= 0.38) { perfClass = 'A'; classColor = '#38bdf8'; }
+    else if (pwrToWeight >= 0.26) { perfClass = 'B'; classColor = '#22c55e'; }
+    else if (pwrToWeight >= 0.18) { perfClass = 'C'; classColor = '#f59e0b'; }
+
+    const sim = simulateQuarterMile(stats, false);
+
+    return {
+      carDef,
+      engine,
+      turbo,
+      upgrades,
+      health,
+      stats,
+      effectiveHp,
+      effectiveTorque,
+      weightKg,
+      traction: stats.traction,
+      perfClass,
+      classColor,
+      quarterTimeSec: sim.quarterTimeSec,
+      trapSpeedKmh: sim.trapSpeedKmh,
+    };
+  }
+
+  getEffectiveCarPaint(carId) {
+    const custom = save.getCarPaint(carId);
+    if (typeof custom === 'string' && custom.startsWith('#')) {
+      return parseInt(custom.slice(1), 16);
+    }
+    if (typeof custom === 'number') return custom;
+    const defaultPalette = [
+      0xd97706, 0x0284c7, 0xdc2626, 0x10b981, 0x8b5cf6,
+      0xf59e0b, 0x06b6d4, 0x64748b, 0xec4899, 0xffffff,
+      0x18181b, 0x2563eb, 0xb91c1c, 0x14b8a6, 0xfacc15,
+    ];
+    return defaultPalette[((carId || 1) - 1) % defaultPalette.length] || 0xd97706;
+  }
+
+  formatModifierBadges(upgrade) {
+    const m = upgrade?.modifiers || {};
+    const badges = [];
+    if (m.power) badges.push(`+${Math.round(m.power * 100)}% HP`);
+    if (m.torque) badges.push(`+${Math.round(m.torque * 100)}% TQ`);
+    if (m.redline) {
+      badges.push(Math.abs(m.redline) <= 2 ? `+${Math.round(m.redline * 100)}% RPM` : `+${m.redline} RPM`);
+    }
+    if (m.traction) badges.push(`+${Math.round(m.traction * 100)}% GRIP`);
+    if (m.weight) badges.push(`${m.weight > 0 ? '+' : ''}${m.weight} KG`);
+    if (m.gearRatio) badges.push(`${m.gearRatio > 0 ? '+' : ''}${Math.round(m.gearRatio * 100)}% GEARING`);
+    if (m.powerMultiplier) {
+      badges.push(m.duration ? `${m.powerMultiplier}x BOOST (${m.duration}s)` : `${m.powerMultiplier}x BOOST`);
+    }
+    if (upgrade?.nitrous && !m.powerMultiplier) {
+      const n = upgrade.nitrous;
+      badges.push(n.powerMultiplier ? `${n.powerMultiplier}x NOS (${n.duration}s)` : 'NOS BOOST');
+    }
+    return badges.length > 0 ? badges.join('  •  ') : 'Performance Upgrade';
+  }
+
+  // =========================================================================
+  // PINNED HEADER, SHOWROOM CONTROLS & TELEMETRY PANEL
+  // =========================================================================
+  createHeader() {
+    const { width, headerH } = this.layout;
+    const bar = this.add.graphics().setDepth(90);
+    bar.fillGradientStyle(0x091020, 0x091020, 0x050914, 0x050914, 0.98);
+    bar.fillRect(0, 0, width, headerH);
+    bar.lineStyle(1.5, 0x1e293b, 1);
+    bar.lineBetween(0, headerH, width, headerH);
+
+    // Menu button (glossy 3D pill)
+    this.makePillButton(12, 9, 92, 34, '◀ MENU', '#38bdf8', 0x0f172a, 0x38bdf8, () => {
+      if (this.sfx) this.sfx.click();
+      this.scene.start('MenuScene');
+    }, 95, '12px');
+
+    // Center Garage title on desktop
+    if (!this.layout.isMobile) {
+      this.add.text(width / 2, headerH / 2, 'GARAGE & PERFORMANCE SHOP', {
+        fontSize: '18px',
+        fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
+        color: '#facc15',
+      }).setOrigin(0.5).setDepth(95);
+    }
+
+    // Bankroll & Rep badges on right
+    this.moneyText = this.add.text(width - 14, 17, '$0', {
+      fontSize: '15px',
+      fontFamily: '"JetBrains Mono", monospace',
+      fontStyle: 'bold',
+      color: '#facc15',
+    }).setOrigin(1, 0.5).setDepth(95);
+
+    this.repText = this.add.text(width - 14, 37, '0 REP', {
+      fontSize: '10px',
+      fontFamily: '"Chakra Petch", sans-serif',
+      fontStyle: 'bold',
+      color: '#38bdf8',
+    }).setOrigin(1, 0.5).setDepth(95);
+  }
+
+  createShowroomOverlay() {
+    const { stage, isMobile } = this.layout;
+    const cx = stage.stageX + stage.stageW / 2;
+
+    // Active Car Name + Class Pill at top of showroom stage
+    this.stageCarTitle = this.add.text(cx, stage.stageY + 18, '', {
+      fontSize: isMobile ? '17px' : '19px',
+      fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
+      color: '#ffffff',
+      stroke: '#040711',
+      strokeThickness: 4,
+    }).setOrigin(0.5).setDepth(58);
+
+    this.stageClassBadge = this.add.text(stage.stageX + stage.stageW - 12, stage.stageY + 18, '', {
+      fontSize: '11px',
+      fontFamily: '"Chakra Petch", sans-serif',
+      fontStyle: 'bold',
+      color: '#040711',
+      backgroundColor: '#facc15',
+      padding: { x: 7, y: 3 },
+    }).setOrigin(1, 0.5).setDepth(58);
+
+    this.stageGarageCount = this.add.text(stage.stageX + 12, stage.stageY + 18, '', {
+      fontSize: '10px',
+      fontFamily: '"JetBrains Mono", monospace',
+      fontStyle: 'bold',
+      color: '#94a3b8',
+      backgroundColor: '#091020',
+      padding: { x: 6, y: 3 },
+    }).setOrigin(0, 0.5).setDepth(58);
+
+    // Quick Prev / Next Car Switcher Arrows flanking the turntable (big 42x42 touch hit boxes!)
+    const arrowY = stage.pedestalY - 6;
+    this.prevCarBtn = this.makePillButton(stage.stageX + 10, arrowY - 21, 40, 42, '◀', '#e2e8f0', 0x0b1326, 0x334155, () => {
+      this.switchCar(-1);
+    }, 58, '15px');
+    this.nextCarBtn = this.makePillButton(stage.stageX + stage.stageW - 50, arrowY - 21, 40, 42, '▶', '#e2e8f0', 0x0b1326, 0x334155, () => {
+      this.switchCar(1);
+    }, 58, '15px');
+  }
+
+  createTelemetryPanel() {
+    const { tele, isMobile } = this.layout;
+    this.teleContainer = this.add.container(0, 0).setDepth(56);
+    this.teleBg = this.add.graphics().setDepth(55);
+    this.teleBg.fillStyle(0x070c18, 0.98);
+    this.teleBg.fillRect(tele.x, tele.y, tele.w, tele.h);
+    this.teleBg.lineStyle(1, 0x1e293b, 1);
+    this.teleBg.lineBetween(tele.x, tele.y + tele.h, tele.x + tele.w, tele.y + tele.h);
+    if (!isMobile) {
+      // Vertical divider between left showroom column & right shop column
+      this.teleBg.lineBetween(tele.x + tele.w, this.layout.headerH, tele.x + tele.w, this.layout.height - this.layout.dockH);
+    }
+  }
+
+  refreshTelemetryPanel() {
+    this.teleContainer.removeAll(true);
+    const carId = getCurrentCarId();
+    const m = this.computeVehicleMetrics(carId);
+    const { tele, isMobile } = this.layout;
+
+    // Update showroom header badges
+    const owned = save.getOwnedCarIds();
+    const idx = Math.max(0, owned.indexOf(carId));
+    this.stageCarTitle.setText(m.carDef.name.toUpperCase());
+    this.stageClassBadge.setText(`${m.perfClass} CLASS`).setStyle({ backgroundColor: m.classColor, color: '#040711' });
+    this.stageGarageCount.setText(`CAR ${idx + 1}/${owned.length}`);
+    const multiCar = owned.length > 1;
+    this.prevCarBtn.setVisible(multiCar);
+    this.nextCarBtn.setVisible(multiCar);
+
+    if (isMobile) {
+      // 4 sleek live stat tiles in a crisp single row
+      const pad = 8;
+      const gap = 6;
+      const tileW = Math.floor((tele.w - pad * 2 - gap * 3) / 4);
+      const tileH = tele.h - 12;
+      const tileY = tele.y + 6;
+
+      const healthColor = m.health > 70 ? '#22c55e' : m.health > 35 ? '#facc15' : '#ef4444';
+      const tiles = [
+        { label: 'POWER',    val: `${m.effectiveHp} HP`,     sub: m.turbo ? `x${m.turbo.powerMultiplier} TURBO` : m.engine.type || 'N/A', color: '#38bdf8' },
+        { label: 'WEIGHT',   val: `${m.weightKg} KG`,        sub: `GRIP ${Math.round(m.traction * 100)}%`,                                 color: '#facc15' },
+        { label: '1/4 MILE', val: `${m.quarterTimeSec}s`,    sub: `${m.trapSpeedKmh} KM/H`,                                               color: '#a855f7' },
+        { label: 'HEALTH',   val: `${m.health}%`,            sub: m.health < 45 ? 'REPAIR!' : `${m.upgrades.length}/16 MODS`,             color: healthColor },
+      ];
+
+      tiles.forEach((t, i) => {
+        const tx = tele.x + pad + i * (tileW + gap);
+        const g = this.add.graphics();
+        g.fillStyle(0x0c1428, 0.96);
+        g.fillRoundedRect(tx, tileY, tileW, tileH, 7);
+        g.lineStyle(1, 0x1e293b, 1);
+        g.strokeRoundedRect(tx, tileY, tileW, tileH, 7);
+        this.teleContainer.add(g);
+
+        this.teleContainer.add(this.add.text(tx + tileW / 2, tileY + 10, t.label, {
+          fontSize: '9px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#64748b',
+        }).setOrigin(0.5));
+        this.teleContainer.add(this.add.text(tx + tileW / 2, tileY + 26, t.val, {
+          fontSize: '13px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold', color: t.color,
+        }).setOrigin(0.5));
+        this.teleContainer.add(this.add.text(tx + tileW / 2, tileY + 41, t.sub, {
+          fontSize: '8.5px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#94a3b8',
+        }).setOrigin(0.5));
+      });
+      return;
+    }
+
+    // Desktop Left-Column Rich Telemetry Spec Sheet with progress bars
+    const pad = 16;
+    const innerW = tele.w - pad * 2;
+    let y = tele.y + 14;
+
+    // Engine + Turbo Summary Chip
+    const chipBg = this.add.graphics();
+    chipBg.fillStyle(0x0c1428, 0.96);
+    chipBg.fillRoundedRect(tele.x + pad, y, innerW, 56, 8);
+    chipBg.lineStyle(1, 0x1e293b, 1);
+    chipBg.strokeRoundedRect(tele.x + pad, y, innerW, 56, 8);
+    this.teleContainer.add(chipBg);
+
+    this.teleContainer.add(this.add.text(tele.x + pad + 12, y + 16, `ENGINE: ${m.engine.name}`, {
+      fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15',
+    }).setOrigin(0, 0.5));
+
+    this.teleContainer.add(this.add.text(tele.x + pad + 12, y + 38, `TURBO: ${m.turbo ? `${m.turbo.name} (x${m.turbo.powerMultiplier})` : 'Naturally Aspirated'}`, {
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#c084fc',
+    }).setOrigin(0, 0.5));
+    y += 68;
+
+    // Live 1/4 Mile & Trap Speed Strip
+    const etBg = this.add.graphics();
+    etBg.fillStyle(0x0f1d38, 0.95);
+    etBg.fillRoundedRect(tele.x + pad, y, innerW, 44, 8);
+    etBg.lineStyle(1, 0x38bdf8, 0.5);
+    etBg.strokeRoundedRect(tele.x + pad, y, innerW, 44, 8);
+    this.teleContainer.add(etBg);
+
+    this.teleContainer.add(this.add.text(tele.x + pad + 12, y + 22, `EST. 1/4 MILE: ${m.quarterTimeSec}s`, {
+      fontSize: '13px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold', color: '#38bdf8',
+    }).setOrigin(0, 0.5));
+    this.teleContainer.add(this.add.text(tele.x + pad + innerW - 12, y + 22, `${m.trapSpeedKmh} KM/H`, {
+      fontSize: '12px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold', color: '#facc15',
+    }).setOrigin(1, 0.5));
+    y += 56;
+
+    // Visual Stat Bars
+    const healthColor = m.health > 70 ? 0x22c55e : m.health > 35 ? 0xfacc15 : 0xef4444;
+    const bars = [
+      { label: 'POWER',  valText: `${m.effectiveHp} HP`,                  ratio: Math.min(1, m.effectiveHp / 1500),     color: 0x38bdf8 },
+      { label: 'TORQUE', valText: `${m.effectiveTorque} Nm`,              ratio: Math.min(1, m.effectiveTorque / 1600), color: 0xa855f7 },
+      { label: 'GRIP',   valText: `${Math.round(m.traction * 100)}%`,     ratio: Math.min(1, m.traction / 1.5),         color: 0x22c55e },
+      { label: 'WEIGHT', valText: `${m.weightKg} kg`,                     ratio: Math.max(0.12, 1 - (m.weightKg - 700) / 1400), color: 0xf59e0b },
+      { label: 'HEALTH', valText: `${m.health}%`,                         ratio: m.health / 100,                        color: healthColor },
+    ];
+
+    const rowGap = Math.min(34, Math.max(24, Math.floor((tele.y + tele.h - y - 28) / bars.length)));
+    bars.forEach((b) => {
+      this.teleContainer.add(this.add.text(tele.x + pad, y, b.label, {
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#94a3b8',
+      }));
+      this.teleContainer.add(this.add.text(tele.x + pad + innerW, y, b.valText, {
+        fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold', color: '#e2e8f0',
+      }).setOrigin(1, 0));
+
+      const barG = this.add.graphics();
+      barG.fillStyle(0x111a2e, 1);
+      barG.fillRoundedRect(tele.x + pad, y + 14, innerW, 7, 3);
+      barG.fillStyle(b.color, 0.95);
+      barG.fillRoundedRect(tele.x + pad, y + 14, Math.max(6, Math.round(innerW * b.ratio)), 7, 3);
+      this.teleContainer.add(barG);
+      y += rowGap;
+    });
+
+    this.teleContainer.add(this.add.text(tele.x + pad, Math.min(y + 4, tele.y + tele.h - 20), `INSTALLED UPGRADES: ${m.upgrades.length} / ${ALL_SLOTS.length} SLOTS`, {
+      fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#64748b',
+    }));
+  }
+
+  // =========================================================================
+  // CATEGORY TAB BAR + SUB-FILTER BAR
+  // =========================================================================
+  createTabBar() {
+    this.tabContainer = this.add.container(0, 0).setDepth(65);
+    this.renderTabBar();
+  }
+
+  renderTabBar() {
+    this.tabContainer.removeAll(true);
+    const { tabs } = this.layout;
+
+    const bg = this.add.graphics();
+    bg.fillStyle(0x060b16, 0.98);
+    bg.fillRect(tabs.x, tabs.y, tabs.w, tabs.h);
+    bg.lineStyle(1, 0x1e293b, 1);
+    bg.lineBetween(tabs.x, tabs.y + tabs.h, tabs.x + tabs.w, tabs.y + tabs.h);
+    this.tabContainer.add(bg);
+
+    const items = [
+      { id: 'parts',  label: 'PARTS',   accent: 0x38bdf8, textColor: '#38bdf8' },
+      { id: 'power',  label: 'ENGINES', accent: 0xfacc15, textColor: '#facc15' },
+      { id: 'cars',   label: 'CARS',    accent: 0x22c55e, textColor: '#22c55e' },
+      { id: 'style',  label: 'STYLE',   accent: 0xec4899, textColor: '#ec4899' },
+      { id: 'market', label: 'MARKET',  accent: 0xa855f7, textColor: '#a855f7' },
+    ];
+
+    const pad = 8;
+    const gap = 6;
+    const btnW = Math.floor((tabs.w - pad * 2 - gap * (items.length - 1)) / items.length);
+    const btnH = tabs.h - 10;
+    const btnY = tabs.y + 5;
+
+    items.forEach((item, idx) => {
+      const bx = tabs.x + pad + idx * (btnW + gap);
+      const isActive = this.activeTab === item.id;
+
+      const g = this.add.graphics();
+      g.fillStyle(isActive ? item.accent : 0x0e172c, isActive ? 0.96 : 0.95);
+      g.fillRoundedRect(bx, btnY, btnW, btnH, 8);
+      if (isActive) {
+        g.fillStyle(0xffffff, 0.2);
+        g.fillRoundedRect(bx + 3, btnY + 2, btnW - 6, 9, 5);
+      } else {
+        g.lineStyle(1, 0x1e293b, 1);
+        g.strokeRoundedRect(bx, btnY, btnW, btnH, 8);
+      }
+
+      const hit = this.add.rectangle(bx + btnW / 2, btnY + btnH / 2, btnW, btnH, 0x000000, 0)
+        .setInteractive({ useHandCursor: true });
+      const txt = this.add.text(bx + btnW / 2, btnY + btnH / 2, item.label, {
+        fontSize: this.layout.isMobile ? '11px' : '12px',
+        fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
+        color: isActive ? '#050812' : item.textColor,
+      }).setOrigin(0.5);
+
+      hit.on('pointerdown', () => {
+        if (this.activeTab === item.id) return;
+        if (this.sfx) this.sfx.click();
+        this.activeTab = item.id;
+        this.renderTabBar();
+        this.renderSubTabBar();
+        this.renderActiveTabContent(true);
+      });
+
+      this.tabContainer.add([g, hit, txt]);
+    });
+  }
+
+  createSubTabBar() {
+    this.subTabContainer = this.add.container(0, 0).setDepth(65);
+    this.renderSubTabBar();
+  }
+
+  getSubTabOptions(tabId) {
+    if (tabId === 'parts') {
+      return [
+        { id: 'all',        label: 'ALL (16)' },
+        { id: 'engine',     label: 'ENGINE' },
+        { id: 'drivetrain', label: 'DRIVETRAIN' },
+        { id: 'chassis',    label: 'GRIP & NOS' },
+      ];
+    }
+    if (tabId === 'power') {
+      return [
+        { id: 'engines', label: 'ENGINES' },
+        { id: 'owned',   label: 'MY ENGINES' },
+        { id: 'turbos',  label: 'TURBOS (6)' },
+      ];
+    }
+    if (tabId === 'cars') {
+      const ownedCount = save.getOwnedCarIds().length;
+      return [
+        { id: 'all',   label: `SHOWROOM (${this.parts.cars.length})` },
+        { id: 'owned', label: `MY GARAGE (${ownedCount})` },
+      ];
+    }
+    if (tabId === 'style') {
+      return [
+        { id: 'paint',   label: 'PAINT' },
+        { id: 'chassis', label: 'CHASSIS' },
+        { id: 'bodies',  label: 'BODIES' },
+        { id: 'wheels',  label: 'WHEELS' },
+        { id: 'aero',    label: 'AERO' },
+      ];
+    }
+    return [
+      { id: 'used',    label: 'USED PARTS' },
+      { id: 'auction', label: 'AUCTIONS' },
+      { id: 'compare', label: 'COMPARE' },
+      { id: 'presets', label: 'PRESETS' },
+    ];
+  }
+
+  renderSubTabBar() {
+    this.subTabContainer.removeAll(true);
+    const { subTabs } = this.layout;
+
+    const bg = this.add.graphics();
+    bg.fillStyle(0x091020, 0.98);
+    bg.fillRect(subTabs.x, subTabs.y, subTabs.w, subTabs.h);
+    bg.lineStyle(1, 0x1e293b, 1);
+    bg.lineBetween(subTabs.x, subTabs.y + subTabs.h, subTabs.x + subTabs.w, subTabs.y + subTabs.h);
+    this.subTabContainer.add(bg);
+
+    const opts = this.getSubTabOptions(this.activeTab);
+    const activeSub = this.subTab[this.activeTab] || opts[0].id;
+    const pad = 8;
+    const gap = 6;
+    const btnW = Math.floor((subTabs.w - pad * 2 - gap * (opts.length - 1)) / opts.length);
+    const btnH = subTabs.h - 10;
+    const btnY = subTabs.y + 5;
+
+    opts.forEach((opt, idx) => {
+      const bx = subTabs.x + pad + idx * (btnW + gap);
+      const selected = activeSub === opt.id;
+      const g = this.add.graphics();
+      g.fillStyle(selected ? 0x17294a : 0x0b1222, 1);
+      g.fillRoundedRect(bx, btnY, btnW, btnH, 6);
+      g.lineStyle(1.5, selected ? 0x38bdf8 : 0x1e293b, 1);
+      g.strokeRoundedRect(bx, btnY, btnW, btnH, 6);
+
+      const hit = this.add.rectangle(bx + btnW / 2, btnY + btnH / 2, btnW, btnH, 0x000000, 0)
+        .setInteractive({ useHandCursor: true });
+      const txt = this.add.text(bx + btnW / 2, btnY + btnH / 2, opt.label, {
+        fontSize: this.layout.isMobile ? '10px' : '11px',
+        fontFamily: '"Chakra Petch", sans-serif',
+        fontStyle: 'bold',
+        color: selected ? '#ffffff' : '#94a3b8',
+      }).setOrigin(0.5);
+
+      hit.on('pointerdown', () => {
+        if (this.sfx) this.sfx.click();
+        this.subTab[this.activeTab] = opt.id;
+        this.renderSubTabBar();
+        this.renderActiveTabContent(true);
+      });
+
+      this.subTabContainer.add([g, hit, txt]);
+    });
+  }
+
+  // =========================================================================
+  // PINNED BOTTOM ACTION DOCK
+  // =========================================================================
+  createBottomDock() {
+    const { width, height, dockH, isMobile } = this.layout;
+    const dockTop = height - dockH;
+    const bg = this.add.graphics().setDepth(90);
+    bg.fillGradientStyle(0x080f20, 0x080f20, 0x040711, 0x040711, 0.98);
+    bg.fillRect(0, dockTop, width, dockH);
+    bg.lineStyle(1.5, 0x1e293b, 1);
+    bg.lineBetween(0, dockTop, width, dockTop);
+
+    const actions = [
+      { key: 'race',   label: '🏁 RACE',   color: '#ffffff', fill: 0x0284c7, border: 0x38bdf8, weight: 1.45, fn: () => { if (this.sfx) this.sfx.click(); this.scene.start('RaceScene'); } },
+      { key: 'tune',   label: 'TUNE',      color: '#facc15', fill: 0x111a33, border: 0x334155, weight: 1,    fn: () => { if (this.sfx) this.sfx.click(); this.startTuningScene(getCurrentCarId()); } },
+      { key: 'dyno',   label: 'DYNO',      color: '#22c55e', fill: 0x111a33, border: 0x334155, weight: 1,    fn: () => { if (this.sfx) this.sfx.click(); this.scene.start('DynoScene', { carId: getCurrentCarId() }); } },
+      { key: 'crates', label: 'CRATES',    color: '#c084fc', fill: 0x1d1642, border: 0x6366f1, weight: 1.05, fn: () => { if (this.sfx) this.sfx.click(); this.scene.start('CrateScene'); } },
+      { key: 'repair', label: 'REPAIR',    color: '#ef4444', fill: 0x111a33, border: 0x334155, weight: 1.05, fn: () => { const c = getCurrentCarId(); if (c) this.repairEngine(c); } },
+    ];
+
+    const pad = 10;
+    const gap = 8;
+    const totalWeight = actions.reduce((s, a) => s + a.weight, 0);
+    const availW = width - pad * 2 - gap * (actions.length - 1);
+    const btnH = dockH - 16;
+    const btnY = dockTop + 8;
+
+    let curX = pad;
+    this.dockRepairLabel = null;
+    actions.forEach((act) => {
+      const bw = Math.floor((availW * act.weight) / totalWeight);
+      const btn = this.makePillButton(
+        curX,
+        btnY,
+        bw,
+        btnH,
+        act.label,
+        act.color,
+        act.fill,
+        act.border,
+        act.fn,
+        95,
+        act.key === 'race' ? (isMobile ? '13px' : '15px') : (isMobile ? '11px' : '12px')
+      );
+      if (act.key === 'repair') {
+        this.dockRepairLabel = btn.getAt(2);
+      }
+      curX += bw + gap;
+    });
+  }
+
+  // =========================================================================
+  // TOUCH-SAFE SCROLLING ENGINE (WHEEL + DRAG WITH 10px TAP THRESHOLD)
+  // =========================================================================
+  setupScrollInput() {
+    this.input.on('wheel', (pointer, _objs, _dx, dy) => {
+      if (this.confirmModal) return;
+      if (!this.isInsideViewport(pointer.x, pointer.y)) return;
+      this.setScrollY(this.scrollY + dy * 0.55);
+    });
+
+    this.input.on('pointerdown', (pointer) => {
+      if (this.confirmModal) return;
+      this.wasDrag = false;
+      if (this.isInsideViewport(pointer.x, pointer.y)) {
+        this.isPointerDragging = true;
+        this.dragStartY = pointer.y;
+        this.dragStartScroll = this.scrollY;
+      } else {
+        this.isPointerDragging = false;
+        this.dragStartY = null;
+      }
+    });
+
+    this.input.on('pointermove', (pointer) => {
+      if (!pointer.isDown || !this.isPointerDragging || this.dragStartY === null) return;
+      const dy = this.dragStartY - pointer.y;
+      if (Math.abs(dy) > 10) {
+        this.wasDrag = true;
+      }
+      if (this.wasDrag) {
+        this.setScrollY(this.dragStartScroll + dy);
+      }
+    });
+
+    this.input.on('pointerup', () => {
+      this.isPointerDragging = false;
+      this.dragStartY = null;
+    });
+  }
+
+  isInsideViewport(x, y) {
+    const vp = this.layout.viewport;
+    return x >= vp.x && x <= vp.x + vp.w && y >= vp.y && y <= vp.bottom;
+  }
+
+  setScrollY(nextY) {
+    this.scrollY = Phaser.Math.Clamp(nextY, 0, this.maxScrollY);
+    if (this.scrollContainer) {
+      this.scrollContainer.setY(-this.scrollY);
+    }
+    this.drawScrollbar();
+  }
+
+  drawScrollbar() {
+    if (!this.scrollbarGfx) return;
+    this.scrollbarGfx.clear();
+    if (this.maxScrollY <= 4) return;
+
+    const vp = this.layout.viewport;
+    const trackX = vp.x + vp.w - 6;
+    const trackY = vp.y + 6;
+    const trackH = vp.h - 12;
+    const totalContentH = vp.h + this.maxScrollY;
+    const thumbH = Math.max(28, Math.round((vp.h / totalContentH) * trackH));
+    const thumbY = trackY + Math.round((this.scrollY / this.maxScrollY) * (trackH - thumbH));
+
+    this.scrollbarGfx.fillStyle(0x1e293b, 0.55);
+    this.scrollbarGfx.fillRoundedRect(trackX, trackY, 4, trackH, 2);
+    this.scrollbarGfx.fillStyle(0x38bdf8, 0.85);
+    this.scrollbarGfx.fillRoundedRect(trackX, thumbY, 4, thumbH, 2);
+  }
+
+  // Tap helper for items inside the scrollable viewport (ignores drags & clicks outside viewport!)
+  bindScrollTap(gameObject, callback) {
+    gameObject.setInteractive({ useHandCursor: true });
+    gameObject.on('pointerup', (pointer) => {
+      if (this.confirmModal) return;
+      if (this.wasDrag) return;
+      if (!this.isInsideViewport(pointer.x, pointer.y)) return;
+      callback();
+    });
+    return gameObject;
+  }
+
+  // =========================================================================
+  // MAIN TAB ROUTER & CONTENT BUILDERS
+  // =========================================================================
+  renderActiveTabContent(resetScroll = false) {
+    const prevScroll = resetScroll ? 0 : this.scrollY;
+    this.scrollContainer.removeAll(true);
+
+    const vp = this.layout.viewport;
+    const padX = 12;
+    const contentX = vp.x + padX;
+    const contentW = vp.w - padX * 2 - 6; // leave clean gutter for scrollbar
+    let endY = vp.y + 10;
+
+    if (this.activeTab === 'parts') {
+      endY = this.renderPartsTab(contentX, endY, contentW);
+    } else if (this.activeTab === 'power') {
+      endY = this.renderPowertrainTab(contentX, endY, contentW);
+    } else if (this.activeTab === 'cars') {
+      endY = this.renderShowroomTab(contentX, endY, contentW);
+    } else if (this.activeTab === 'style') {
+      endY = this.renderStyleTab(contentX, endY, contentW);
+    } else if (this.activeTab === 'market') {
+      endY = this.renderMarketTab(contentX, endY, contentW);
+    }
+
+    const totalH = (endY + 14) - vp.y;
+    this.maxScrollY = Math.max(0, totalH - vp.h);
+    this.setScrollY(prevScroll);
+  }
+
+  // --- TAB 1: PERFORMANCE PARTS SHOP (16 SLOTS, 108 PARTS) ---
+  renderPartsTab(x, startY, w) {
+    const carId = getCurrentCarId();
+    const filter = this.subTab.parts || 'all';
+    const ownedUpgrades = save.getOwnedUpgradeIds();
+    const money = save.getMoney();
+
+    const slots = ALL_SLOTS.filter((slot) => filter === 'all' || SLOT_META[slot]?.group === filter);
+    let y = startY;
+    const cardH = 66;
+    const gap = 8;
+
+    slots.forEach((slot) => {
+      const meta = SLOT_META[slot] || { label: slot, accent: '#38bdf8' };
+      const available = this.parts.upgrades.filter((u) => u.slot === slot).sort((a, b) => a.id - b.id);
+      if (available.length === 0) return;
+
+      const installedId = save.getInstalledUpgradeForCar(carId, slot);
+      const installedIdx = installedId ? available.findIndex((u) => u.id === installedId) : -1;
+      const nextUpgrade = installedIdx + 1 < available.length ? available[installedIdx + 1] : null;
+      const stageNum = installedIdx + 1;
+      const totalStages = available.length;
+
+      // Glossy Card Background
+      const g = this.add.graphics();
+      g.fillStyle(nextUpgrade ? 0x0c1428 : 0x09191a, 0.96);
+      g.fillRoundedRect(x, y, w, cardH, 10);
+      g.lineStyle(1.2, nextUpgrade ? 0x1e293b : 0x14532d, 1);
+      g.strokeRoundedRect(x, y, w, cardH, 10);
+      // Left accent bar
+      g.fillStyle(Phaser.Display.Color.HexStringToColor(meta.accent).color, 0.9);
+      g.fillRoundedRect(x + 2, y + 8, 4, cardH - 16, 2);
+      this.scrollContainer.add(g);
+
+      // Slot Label + Stage Badge
+      const stageText = nextUpgrade ? `STAGE ${stageNum}/${totalStages}` : `MAXED (${totalStages}/${totalStages})`;
+      this.scrollContainer.add(this.add.text(x + 14, y + 14, meta.label.toUpperCase(), {
+        fontSize: '12px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: meta.accent,
+      }).setOrigin(0, 0.5));
+
+      this.scrollContainer.add(this.add.text(x + 14 + meta.label.length * 8 + 14, y + 14, stageText, {
+        fontSize: '9.5px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold',
+        color: nextUpgrade ? '#94a3b8' : '#22c55e',
+      }).setOrigin(0, 0.5));
+
+      const btnW = 114;
+      const textMaxW = w - btnW - 30;
+
+      if (nextUpgrade) {
+        const alreadyOwned = ownedUpgrades.includes(nextUpgrade.id);
+        const cost = alreadyOwned ? 500 : nextUpgrade.price;
+        const canAfford = money >= cost;
+
+        this.scrollContainer.add(this.add.text(x + 14, y + 34, nextUpgrade.name, {
+          fontSize: '13px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ffffff',
+          wordWrap: { width: textMaxW },
+        }).setOrigin(0, 0.5));
+
+        this.scrollContainer.add(this.add.text(x + 14, y + 52, this.formatModifierBadges(nextUpgrade), {
+          fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#38bdf8',
+        }).setOrigin(0, 0.5));
+
+        const actionLabel = alreadyOwned ? `INSTALL\n$${cost}` : `BUY\n$${cost.toLocaleString()}`;
+        const btnFill = canAfford ? (alreadyOwned ? 0x0284c7 : 0x047857) : 0x1e293b;
+        const btnBorder = canAfford ? (alreadyOwned ? 0x38bdf8 : 0x22c55e) : 0x475569;
+        const btnColor = canAfford ? '#ffffff' : '#ef4444';
+
+        this.addScrollActionButton(x + w - btnW - 10, y + 11, btnW, 44, actionLabel, btnColor, btnFill, btnBorder, () => {
+          this.buyUpgrade(carId, slot, nextUpgrade.id);
+        });
+      } else {
+        const topPart = available[available.length - 1];
+        this.scrollContainer.add(this.add.text(x + 14, y + 35, topPart.name, {
+          fontSize: '13px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#86efac',
+        }).setOrigin(0, 0.5));
+        this.scrollContainer.add(this.add.text(x + 14, y + 52, 'TOP TIER INSTALLED', {
+          fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#22c55e',
+        }).setOrigin(0, 0.5));
+
+        const badge = this.add.text(x + w - 18, y + cardH / 2, '✓ MAX', {
+          fontSize: '13px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#22c55e',
+        }).setOrigin(1, 0.5);
+        this.scrollContainer.add(badge);
+      }
+
+      y += cardH + gap;
+    });
+
+    return y;
+  }
+
+  // --- TAB 2: POWERTRAIN (ENGINES & TURBOS) ---
+  renderPowertrainTab(x, startY, w) {
+    const carId = getCurrentCarId();
+    const sub = this.subTab.power || 'engines';
+    const money = save.getMoney();
+    let y = startY;
+
+    if (sub === 'turbos') {
+      const ownedTurbos = save.getOwnedTurboIds();
+      const installedId = save.getInstalledTurboForCar(carId);
+      const turbos = this.parts.turbos || [];
+
+      // Naturally Aspirated (Unequip) option if a turbo is currently installed
+      if (installedId) {
+        const naH = 50;
+        const g = this.add.graphics();
+        g.fillStyle(0x0b1222, 0.96);
+        g.fillRoundedRect(x, y, w, naH, 10);
+        g.lineStyle(1, 0x334155, 1);
+        g.strokeRoundedRect(x, y, w, naH, 10);
+        this.scrollContainer.add(g);
+
+        this.scrollContainer.add(this.add.text(x + 14, y + naH / 2, 'Remove Turbocharger (Naturally Aspirated)', {
+          fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#94a3b8',
+        }).setOrigin(0, 0.5));
+
+        this.addScrollActionButton(x + w - 108, y + 7, 98, 36, 'REMOVE', '#e2e8f0', 0x1e293b, 0x475569, () => {
+          save.setInstalledTurboForCar(carId, null);
+          if (this.sfx) this.sfx.click();
+          this.showNotification('Removed turbocharger (N/A)', '#38bdf8');
+          this.refreshAllDisplays(false);
+          this.renderActiveTabContent(false);
+        });
+        y += naH + 8;
+      }
+
+      turbos.forEach((turbo) => {
+        const cardH = 70;
+        const owned = ownedTurbos.includes(turbo.id);
+        const installed = installedId === turbo.id;
+        const canAfford = owned || money >= turbo.price;
+
+        const g = this.add.graphics();
+        g.fillStyle(installed ? 0x1c1238 : 0x0c1428, 0.96);
+        g.fillRoundedRect(x, y, w, cardH, 10);
+        g.lineStyle(1.5, installed ? 0xc084fc : 0x1e293b, 1);
+        g.strokeRoundedRect(x, y, w, cardH, 10);
+        this.scrollContainer.add(g);
+
+        const tKey = getTurboSpriteKey(turbo);
+        if (this.textures.exists(tKey)) {
+          this.scrollContainer.add(this.add.image(x + 36, y + cardH / 2, tKey).setScale(0.95));
+        }
+
+        this.scrollContainer.add(this.add.text(x + 70, y + 22, turbo.name, {
+          fontSize: '13px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ffffff',
+        }).setOrigin(0, 0.5));
+
+        this.scrollContainer.add(this.add.text(x + 70, y + 44, `${turbo.powerMultiplier}x BOOST   •   ${turbo.lag}s SPOOL LAG`, {
+          fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#c084fc',
+        }).setOrigin(0, 0.5));
+
+        const label = installed ? 'EQUIPPED' : owned ? 'EQUIP\nFREE' : `BUY\n$${turbo.price.toLocaleString()}`;
+        const fill = installed ? 0x1e293b : owned ? 0x0284c7 : canAfford ? 0x7e22ce : 0x1e293b;
+        const border = installed ? 0x475569 : owned ? 0x38bdf8 : canAfford ? 0xc084fc : 0x475569;
+        const color = installed ? '#94a3b8' : canAfford ? '#ffffff' : '#ef4444';
+
+        this.addScrollActionButton(x + w - 118, y + 13, 108, 44, label, color, fill, border, () => {
+          if (installed) return;
+          if (!owned) {
+            if (save.getMoney() < turbo.price) {
+              if (this.sfx) this.sfx.error();
+              this.showNotification(`Need $${turbo.price.toLocaleString()} for ${turbo.name}`, '#ef4444');
+              return;
+            }
+            save.setMoney(save.getMoney() - turbo.price);
+            save.addOwnedTurbo(turbo.id);
+          }
+          save.setInstalledTurboForCar(carId, turbo.id);
+          if (this.sfx) this.sfx.purchase();
+          this.showNotification(`Installed ${turbo.name}!`, '#c084fc');
+          this.refreshAllDisplays(false);
+          this.renderActiveTabContent(false);
+        });
+
+        y += cardH + 8;
+      });
+      return y;
+    }
+
+    // ENGINES (all compatible or owned-only)
+    const ownedEngines = save.getOwnedEngineIds();
+    const installedId = save.getInstalledEngineForCar(carId);
+    let engines = this.parts.engines.filter((e) => !e.compatible_cars || e.compatible_cars.includes(carId));
+    if (sub === 'owned') {
+      engines = engines.filter((e) => ownedEngines.includes(e.id));
+    }
+    engines.sort((a, b) => {
+      if (a.id === installedId) return -1;
+      if (b.id === installedId) return 1;
+      const ao = ownedEngines.includes(a.id) ? 0 : 1;
+      const bo = ownedEngines.includes(b.id) ? 0 : 1;
+      if (ao !== bo) return ao - bo;
+      return a.power - b.power;
+    });
+
+    // Crate Engine Promo Banner
+    const bannerH = 48;
+    const bgB = this.add.graphics();
+    bgB.fillGradientStyle(0x2e1065, 0x1e1b4b, 0x1e1b4b, 0x0f172a, 0.96);
+    bgB.fillRoundedRect(x, y, w, bannerH, 9);
+    bgB.lineStyle(1.2, 0x818cf8, 0.9);
+    bgB.strokeRoundedRect(x, y, w, bannerH, 9);
+    this.scrollContainer.add(bgB);
+
+    this.scrollContainer.add(this.add.text(x + 14, y + bannerH / 2, '📦 CRATE ENGINES — Roll rare Legendary V8 & V12 blocks!', {
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#e0e7ff',
+    }).setOrigin(0, 0.5));
+    this.addScrollActionButton(x + w - 92, y + 7, 82, 34, 'OPEN', '#ffffff', 0x4f46e5, 0xa5b4fc, () => {
+      if (this.sfx) this.sfx.click();
+      this.scene.start('CrateScene');
+    });
+    y += bannerH + 10;
+
+    if (engines.length === 0) {
+      this.scrollContainer.add(this.add.text(x + w / 2, y + 30, 'No compatible engines found for this filter.', {
+        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8',
+      }).setOrigin(0.5));
+      return y + 60;
+    }
+
+    engines.forEach((eng) => {
+      const cardH = 72;
+      const owned = ownedEngines.includes(eng.id);
+      const installed = installedId === eng.id;
+      const cost = owned ? 200 : eng.price;
+      const canAfford = money >= cost;
+
+      const g = this.add.graphics();
+      g.fillStyle(installed ? 0x162238 : 0x0c1428, 0.96);
+      g.fillRoundedRect(x, y, w, cardH, 10);
+      g.lineStyle(1.5, installed ? 0xfacc15 : 0x1e293b, 1);
+      g.strokeRoundedRect(x, y, w, cardH, 10);
+      this.scrollContainer.add(g);
+
+      const iconKey = getEngineSpriteKey(eng);
+      if (this.textures.exists(iconKey)) {
+        this.scrollContainer.add(this.add.image(x + 36, y + cardH / 2, iconKey).setScale(0.92));
+      }
+
+      const typeBadge = eng.type ? `[${eng.type}] ` : '';
+      this.scrollContainer.add(this.add.text(x + 70, y + 21, `${typeBadge}${eng.name}`, {
+        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+        color: installed ? '#facc15' : '#ffffff',
+        wordWrap: { width: w - 196 },
+      }).setOrigin(0, 0.5));
+
+      this.scrollContainer.add(this.add.text(x + 70, y + 48, `${eng.power} HP  •  ${eng.torque} Nm  •  ${eng.redline} RPM`, {
+        fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#94a3b8',
+      }).setOrigin(0, 0.5));
+
+      const label = installed ? 'EQUIPPED' : owned ? 'SWAP\n$200' : `BUY\n$${eng.price.toLocaleString()}`;
+      const fill = installed ? 0x1e293b : owned ? 0x0284c7 : canAfford ? 0x047857 : 0x1e293b;
+      const border = installed ? 0x475569 : owned ? 0x38bdf8 : canAfford ? 0x22c55e : 0x475569;
+      const color = installed ? '#facc15' : canAfford ? '#ffffff' : '#ef4444';
+
+      this.addScrollActionButton(x + w - 116, y + 14, 106, 44, label, color, fill, border, () => {
+        if (installed) return;
+        const curMoney = save.getMoney();
+        if (curMoney < cost) {
+          if (this.sfx) this.sfx.error();
+          this.showNotification(`Need $${cost.toLocaleString()} for ${eng.name}`, '#ef4444');
+          return;
+        }
+        save.setMoney(curMoney - cost);
+        if (!owned) save.addOwnedEngine(eng.id);
+        save.setInstalledEngineForCar(carId, eng.id);
+        if (this.sfx) this.sfx.purchase();
+        this.showNotification(`Installed ${eng.name}!`, '#22c55e');
+        this.refreshAllDisplays(false);
+        this.renderActiveTabContent(false);
+      });
+
+      y += cardH + 8;
+    });
+
+    return y;
+  }
+
+  // --- TAB 3: CAR SHOWROOM & MY GARAGE (15 CARS) ---
+  renderShowroomTab(x, startY, w) {
+    const ownedCars = save.getOwnedCarIds();
+    const activeCarId = getCurrentCarId();
+    const money = save.getMoney();
+    const sub = this.subTab.cars || 'all';
+    const cars = sub === 'owned'
+      ? this.parts.cars.filter((c) => ownedCars.includes(c.id))
+      : this.parts.cars;
+
+    let y = startY;
+    const cardH = 82;
+
+    cars.forEach((car) => {
+      const owned = ownedCars.includes(car.id);
+      const isDriving = car.id === activeCarId;
+      const defEng = this.parts.engines.find((e) => e.id === car.defaultEngine);
+      const canAfford = money >= car.price;
+
+      const g = this.add.graphics();
+      g.fillStyle(isDriving ? 0x112542 : 0x0c1428, 0.96);
+      g.fillRoundedRect(x, y, w, cardH, 10);
+      g.lineStyle(1.5, isDriving ? 0x38bdf8 : owned ? 0x1e3a5f : 0x1e293b, 1);
+      g.strokeRoundedRect(x, y, w, cardH, 10);
+      this.scrollContainer.add(g);
+
+      // Live Pixel-Art Car Thumbnail!
+      const style = owned ? (save.getCarBodyStyle(car.id) || getCarStyleForId(car.id)) : getCarStyleForId(car.id);
+      const defaultPalette = [0xd97706, 0x0284c7, 0xdc2626, 0x10b981, 0x8b5cf6, 0xf59e0b, 0x06b6d4, 0x64748b, 0xec4899, 0xffffff, 0x334155, 0x2563eb, 0xb91c1c, 0x14b8a6, 0xfacc15];
+      const paint = owned ? (save.getCarPaint(car.id) || defaultPalette[(car.id - 1) % defaultPalette.length]) : defaultPalette[(car.id - 1) % defaultPalette.length];
+      const wheelColor = owned ? getWheelById(save.getCarWheelStyle(car.id)).color : '#94a3b8';
+      const spoilerId = owned ? save.getCarSpoiler(car.id) : 'none';
+      const texKey = createPixelCarTexture(this, style, paint, 2, wheelColor, spoilerId);
+      if (texKey) {
+        this.scrollContainer.add(this.add.image(x + 56, y + cardH / 2, texKey).setScale(0.95));
+      }
+
+      // Car Name + Base Specs
+      const titleColor = isDriving ? '#38bdf8' : owned ? '#facc15' : '#ffffff';
+      this.scrollContainer.add(this.add.text(x + 114, y + 24, car.name, {
+        fontSize: '14px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: titleColor,
+      }).setOrigin(0, 0.5));
+
+      const specLine = defEng
+        ? `${defEng.power} HP STOCK  •  ${car.weight} KG`
+        : `${car.weight} KG`;
+      this.scrollContainer.add(this.add.text(x + 114, y + 46, specLine, {
+        fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#94a3b8',
+      }).setOrigin(0, 0.5));
+
+      if (owned) {
+        const statusStr = isDriving ? '★ CURRENTLY DRIVING' : 'OWNED — TAP DRIVE';
+        this.scrollContainer.add(this.add.text(x + 114, y + 65, statusStr, {
+          fontSize: '9.5px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+          color: isDriving ? '#22c55e' : '#64748b',
+        }).setOrigin(0, 0.5));
+
+        // Action buttons: DRIVE (if not driving) + TUNE + SELL
+        const rightEdge = x + w - 10;
+        if (!isDriving) {
+          this.addScrollActionButton(rightEdge - 172, y + 20, 62, 42, 'DRIVE', '#ffffff', 0x0284c7, 0x38bdf8, () => {
+            this.selectCar(car.id);
+          });
+        }
+        this.addScrollActionButton(rightEdge - 104, y + 20, 52, 42, 'TUNE', '#facc15', 0x0f172a, 0x334155, () => {
+          if (this.sfx) this.sfx.click();
+          this.startTuningScene(car.id);
+        });
+        this.addScrollActionButton(rightEdge - 46, y + 20, 46, 42, 'SELL', '#ef4444', 0x1a0b12, 0x7f1d1d, () => {
+          this.promptSellCar(car);
+        });
+      } else {
+        this.scrollContainer.add(this.add.text(x + 114, y + 65, `DEALERSHIP PRICE: $${car.price.toLocaleString()}`, {
+          fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold',
+          color: canAfford ? '#22c55e' : '#ef4444',
+        }).setOrigin(0, 0.5));
+
+        const fill = canAfford ? 0x047857 : 0x1e293b;
+        const border = canAfford ? 0x22c55e : 0x475569;
+        this.addScrollActionButton(x + w - 118, y + 19, 108, 44, `BUY\n$${car.price.toLocaleString()}`, canAfford ? '#ffffff' : '#ef4444', fill, border, () => {
+          this.buyCar(car);
+        });
+      }
+
+      y += cardH + 8;
+    });
+
+    return y;
+  }
+
+  // --- TAB 4: LIVE STYLE & CHASSIS CUSTOMIZER ---
+  renderStyleTab(x, startY, w) {
+    const carId = getCurrentCarId();
+    const sub = this.subTab.style || 'paint';
+    const money = save.getMoney();
+    const curStyle = save.getCarBodyStyle(carId) || getCarStyleForId(carId);
+    const curPaint = this.getEffectiveCarPaint(carId);
+    const curWheelId = save.getCarWheelStyle(carId);
+    const curWheelColor = getWheelById(curWheelId).color;
+    const curSpoilerId = save.getCarSpoiler(carId);
+    let y = startY;
+
+    if (sub === 'paint') {
+      // Paint Swatches Grid (5 columns x 2 rows)
+      this.scrollContainer.add(this.add.text(x, y + 8, 'FACTORY & CUSTOM PAINT', {
+        fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8',
+      }));
+      y += 26;
+
+      const cols = 5;
+      const gap = 8;
+      const swW = Math.floor((w - gap * (cols - 1)) / cols);
+      const swH = 54;
+
+      PAINT_SWATCHES.forEach((p, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const sx = x + col * (swW + gap);
+        const sy = y + row * (swH + gap);
+        const selected = curPaint === p.color;
+
+        const g = this.add.graphics();
+        g.fillStyle(0x0c1428, 0.96);
+        g.fillRoundedRect(sx, sy, swW, swH, 9);
+        g.lineStyle(selected ? 2.5 : 1, selected ? 0xfacc15 : 0x1e293b, 1);
+        g.strokeRoundedRect(sx, sy, swW, swH, 9);
+        // Glossy color pill
+        g.fillStyle(p.color, 1);
+        g.fillRoundedRect(sx + 8, sy + 8, swW - 16, 22, 5);
+        g.fillStyle(0xffffff, 0.22);
+        g.fillRoundedRect(sx + 10, sy + 9, swW - 20, 7, 3);
+        this.scrollContainer.add(g);
+
+        this.scrollContainer.add(this.add.text(sx + swW / 2, sy + 41, p.name.split(' ')[0].toUpperCase(), {
+          fontSize: '9px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+          color: selected ? '#facc15' : '#cbd5e1',
+        }).setOrigin(0.5));
+
+        const hit = this.add.rectangle(sx + swW / 2, sy + swH / 2, swW, swH, 0x000000, 0);
+        this.bindScrollTap(hit, () => {
+          const activeId = getCurrentCarId();
+          save.setCarPaint(activeId, p.color);
+          save.setHasCustomPaint();
+          if (this.sfx) this.sfx.click();
+          this.refreshWorkshopCar(activeId, true);
+          this.showNotification(`Paint applied: ${p.name}`, '#22c55e');
+          this.renderActiveTabContent(false);
+        });
+        this.scrollContainer.add(hit);
+      });
+
+      y += Math.ceil(PAINT_SWATCHES.length / cols) * (swH + gap) + 14;
+
+      // Livery Style Selector
+      this.scrollContainer.add(this.add.text(x, y, 'FINISH & LIVERY', {
+        fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15',
+      }));
+      y += 22;
+
+      const curLivery = save.getCarLivery(carId) || 'stock';
+      const lGap = 8;
+      const lW = Math.floor((w - lGap * (LIVERY_STYLES.length - 1)) / LIVERY_STYLES.length);
+      LIVERY_STYLES.forEach((liv, i) => {
+        const lx = x + i * (lW + lGap);
+        const sel = curLivery === liv.id;
+        this.addScrollActionButton(lx, y, lW, 40, liv.label, sel ? '#040711' : '#e2e8f0', sel ? 0xfacc15 : 0x0e172c, sel ? 0xfef08a : 0x334155, () => {
+          const activeId = getCurrentCarId();
+          save.setCarLivery(activeId, liv.id);
+          if (this.sfx) this.sfx.click();
+          this.showNotification(`Livery finish: ${liv.label}`, '#facc15');
+          this.renderActiveTabContent(false);
+        });
+      });
+
+      return y + 54;
+    }
+
+    if (sub === 'chassis') {
+      const ownedChassis = save.getOwnedChassisIds();
+      const installedId = save.getCarChassis(carId);
+
+      CHASSIS_UPGRADES.forEach((ch) => {
+        const cardH = 68;
+        const owned = ownedChassis.includes(ch.id) || ch.price === 0;
+        const installed = installedId === ch.id;
+        const canAfford = owned || money >= ch.price;
+
+        const g = this.add.graphics();
+        g.fillStyle(installed ? 0x10253f : 0x0c1428, 0.96);
+        g.fillRoundedRect(x, y, w, cardH, 10);
+        g.lineStyle(1.5, installed ? 0x38bdf8 : 0x1e293b, 1);
+        g.strokeRoundedRect(x, y, w, cardH, 10);
+        this.scrollContainer.add(g);
+
+        this.scrollContainer.add(this.add.text(x + 14, y + 18, ch.name, {
+          fontSize: '13px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: ch.accentColor,
+        }).setOrigin(0, 0.5));
+
+        const statLine = ch.weightDelta === 0
+          ? 'Factory steel unibody baseline'
+          : `${ch.weightDelta} KG   •   +${Math.round(ch.tractionDelta * 100)}% LAUNCH GRIP`;
+        this.scrollContainer.add(this.add.text(x + 14, y + 38, statLine, {
+          fontSize: '10.5px', fontFamily: '"JetBrains Mono", monospace', color: '#38bdf8',
+        }).setOrigin(0, 0.5));
+
+        this.scrollContainer.add(this.add.text(x + 14, y + 54, ch.description, {
+          fontSize: '9.5px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8',
+          wordWrap: { width: w - 140 },
+        }).setOrigin(0, 0.5));
+
+        const label = installed ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY\n$${ch.price.toLocaleString()}`;
+        const fill = installed ? 0x1e293b : owned ? 0x0284c7 : canAfford ? 0x047857 : 0x1e293b;
+        const border = installed ? 0x475569 : owned ? 0x38bdf8 : canAfford ? 0x22c55e : 0x475569;
+
+        this.addScrollActionButton(x + w - 116, y + 12, 106, 44, label, installed ? '#38bdf8' : canAfford ? '#ffffff' : '#ef4444', fill, border, () => {
+          if (installed) return;
+          if (!owned) {
+            if (save.getMoney() < ch.price) {
+              if (this.sfx) this.sfx.error();
+              this.showNotification(`Need $${ch.price.toLocaleString()} for ${ch.name}`, '#ef4444');
+              return;
+            }
+            save.setMoney(save.getMoney() - ch.price);
+            save.addOwnedChassis(ch.id);
+          }
+          save.setCarChassis(carId, ch.id);
+          if (this.sfx) this.sfx.purchase();
+          this.showNotification(`Installed ${ch.name}!`, '#22c55e');
+          this.refreshAllDisplays(true);
+          this.renderActiveTabContent(false);
+        });
+
+        y += cardH + 8;
+      });
+      return y;
+    }
+
+    if (sub === 'bodies') {
+      const cols = 2;
+      const gap = 8;
+      const cellW = Math.floor((w - gap) / cols);
+      const cellH = 68;
+
+      BODY_STYLES.forEach((style, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const bx = x + col * (cellW + gap);
+        const by = y + row * (cellH + gap);
+        const selected = curStyle === style.id;
+
+        const g = this.add.graphics();
+        g.fillStyle(selected ? 0x122947 : 0x0c1428, 0.96);
+        g.fillRoundedRect(bx, by, cellW, cellH, 10);
+        g.lineStyle(selected ? 2 : 1, selected ? 0xfacc15 : 0x1e293b, 1);
+        g.strokeRoundedRect(bx, by, cellW, cellH, 10);
+        this.scrollContainer.add(g);
+
+        const texKey = createPixelCarTexture(this, style.id, curPaint, 2, curWheelColor, curSpoilerId);
+        if (texKey) {
+          this.scrollContainer.add(this.add.image(bx + 54, by + cellH / 2, texKey).setScale(0.88));
+        }
+
+        this.scrollContainer.add(this.add.text(bx + 106, by + cellH / 2 - 7, style.name, {
+          fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+          color: selected ? '#facc15' : '#e2e8f0',
+          wordWrap: { width: cellW - 114 },
+        }).setOrigin(0, 0.5));
+
+        this.scrollContainer.add(this.add.text(bx + 106, by + cellH / 2 + 12, selected ? 'ACTIVE KIT' : 'TAP TO FIT', {
+          fontSize: '9px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+          color: selected ? '#22c55e' : '#64748b',
+        }).setOrigin(0, 0.5));
+
+        const hit = this.add.rectangle(bx + cellW / 2, by + cellH / 2, cellW, cellH, 0x000000, 0);
+        this.bindScrollTap(hit, () => {
+          save.setCarBodyStyle(carId, style.id);
+          if (this.sfx) this.sfx.click();
+          this.refreshWorkshopCar(carId, true);
+          this.showNotification(`Body kit fitted: ${style.name}`, '#facc15');
+          this.renderActiveTabContent(false);
+        });
+        this.scrollContainer.add(hit);
+      });
+
+      return y + Math.ceil(BODY_STYLES.length / cols) * (cellH + gap);
+    }
+
+    if (sub === 'wheels') {
+      const ownedWheels = save.getOwnedWheelIds();
+
+      WHEEL_STYLES.forEach((wheel) => {
+        const cardH = 64;
+        const owned = ownedWheels.includes(wheel.id) || wheel.price === 0;
+        const equipped = curWheelId === wheel.id;
+        const canAfford = owned || money >= wheel.price;
+
+        const g = this.add.graphics();
+        g.fillStyle(equipped ? 0x0f2720 : 0x0c1428, 0.96);
+        g.fillRoundedRect(x, y, w, cardH, 10);
+        g.lineStyle(1.5, equipped ? 0x22c55e : 0x1e293b, 1);
+        g.strokeRoundedRect(x, y, w, cardH, 10);
+        this.scrollContainer.add(g);
+
+        const texKey = createPixelCarTexture(this, curStyle, curPaint, 2, wheel.color, curSpoilerId);
+        if (texKey) {
+          this.scrollContainer.add(this.add.image(x + 54, y + cardH / 2, texKey).setScale(0.86));
+        }
+
+        const swatchHex = parseInt(wheel.color.replace('#', ''), 16);
+        this.scrollContainer.add(this.add.circle(x + 114, y + cardH / 2, 9, swatchHex).setStrokeStyle(2, 0xffffff));
+
+        this.scrollContainer.add(this.add.text(x + 132, y + cardH / 2, wheel.name, {
+          fontSize: '13px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+          color: equipped ? '#22c55e' : '#ffffff',
+        }).setOrigin(0, 0.5));
+
+        const label = equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY\n$${wheel.price.toLocaleString()}`;
+        const fill = equipped ? 0x1e293b : owned ? 0x0284c7 : canAfford ? 0x047857 : 0x1e293b;
+        const border = equipped ? 0x475569 : owned ? 0x38bdf8 : canAfford ? 0x22c55e : 0x475569;
+
+        this.addScrollActionButton(x + w - 114, y + 10, 104, 44, label, equipped ? '#22c55e' : canAfford ? '#ffffff' : '#ef4444', fill, border, () => {
+          if (equipped) return;
+          if (!owned) {
+            if (save.getMoney() < wheel.price) {
+              if (this.sfx) this.sfx.error();
+              this.showNotification(`Need $${wheel.price.toLocaleString()} for ${wheel.name}`, '#ef4444');
+              return;
+            }
+            save.setMoney(save.getMoney() - wheel.price);
+            save.addOwnedWheel(wheel.id);
+          }
+          save.setCarWheelStyle(carId, wheel.id);
+          if (this.sfx) this.sfx.purchase();
+          this.refreshAllDisplays(true);
+          this.showNotification(`Wheels equipped: ${wheel.name}`, '#22c55e');
+          this.renderActiveTabContent(false);
+        });
+
+        y += cardH + 8;
+      });
+      return y;
+    }
+
+    // AERO SPOILERS & NEON UNDERGLOW
+    const ownedSpoilers = save.getOwnedSpoilerIds();
+    this.scrollContainer.add(this.add.text(x, y + 4, 'REAR SPOILERS & WINGS', {
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15',
+    }));
+    y += 24;
+
+    SPOILER_STYLES.forEach((sp) => {
+      const cardH = 58;
+      const owned = ownedSpoilers.includes(sp.id) || sp.price === 0;
+      const equipped = curSpoilerId === sp.id;
+      const canAfford = owned || money >= sp.price;
+
+      const g = this.add.graphics();
+      g.fillStyle(equipped ? 0x0f2720 : 0x0c1428, 0.96);
+      g.fillRoundedRect(x, y, w, cardH, 9);
+      g.lineStyle(1.5, equipped ? 0x22c55e : 0x1e293b, 1);
+      g.strokeRoundedRect(x, y, w, cardH, 9);
+      this.scrollContainer.add(g);
+
+      const texKey = createPixelCarTexture(this, curStyle, curPaint, 2, curWheelColor, sp.id);
+      if (texKey) {
+        this.scrollContainer.add(this.add.image(x + 52, y + cardH / 2, texKey).setScale(0.8));
+      }
+      this.scrollContainer.add(this.add.text(x + 106, y + cardH / 2, sp.name, {
+        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+        color: equipped ? '#22c55e' : sp.accentColor,
+      }).setOrigin(0, 0.5));
+
+      const label = equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY $${sp.price.toLocaleString()}`;
+      const fill = equipped ? 0x1e293b : owned ? 0x0284c7 : canAfford ? 0x047857 : 0x1e293b;
+      const border = equipped ? 0x475569 : owned ? 0x38bdf8 : canAfford ? 0x22c55e : 0x475569;
+
+      this.addScrollActionButton(x + w - 114, y + 8, 104, 42, label, equipped ? '#22c55e' : canAfford ? '#ffffff' : '#ef4444', fill, border, () => {
+        if (equipped) return;
+        if (!owned) {
+          if (save.getMoney() < sp.price) {
+            if (this.sfx) this.sfx.error();
+            this.showNotification(`Need $${sp.price.toLocaleString()} for ${sp.name}`, '#ef4444');
+            return;
+          }
+          save.setMoney(save.getMoney() - sp.price);
+          save.addOwnedSpoiler(sp.id);
+        }
+        save.setCarSpoiler(carId, sp.id);
+        if (this.sfx) this.sfx.purchase();
+        this.refreshAllDisplays(true);
+        this.showNotification(`Spoiler equipped: ${sp.name}`, '#22c55e');
+        this.renderActiveTabContent(false);
+      });
+      y += cardH + 7;
+    });
+
+    y += 10;
+    this.scrollContainer.add(this.add.text(x, y, 'NEON UNDERGLOW KITS', {
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ec4899',
+    }));
+    y += 22;
+
+    const curGlowId = save.getCarUnderglow(carId);
+    const ownedGlows = save.getOwnedUnderglowIds();
+    const gCols = 4;
+    const gGap = 8;
+    const gW = Math.floor((w - gGap * (gCols - 1)) / gCols);
+    const gH = 54;
+
+    UNDERGLOW_COLORS.forEach((gl, i) => {
+      const col = i % gCols;
+      const row = Math.floor(i / gCols);
+      const gx = x + col * (gW + gGap);
+      const gy = y + row * (gH + gGap);
+      const owned = ownedGlows.includes(gl.id) || gl.price === 0;
+      const equipped = curGlowId === gl.id;
+      const fillHex = gl.hex !== null ? gl.hex : 0x334155;
+
+      const g = this.add.graphics();
+      g.fillStyle(equipped ? 0x1c1238 : 0x0c1428, 0.96);
+      g.fillRoundedRect(gx, gy, gW, gH, 9);
+      g.lineStyle(equipped ? 2 : 1.2, equipped ? 0xfacc15 : fillHex, 1);
+      g.strokeRoundedRect(gx, gy, gW, gH, 9);
+      g.fillStyle(fillHex, 1);
+      g.fillRoundedRect(gx + 10, gy + 10, gW - 20, 8, 4);
+      this.scrollContainer.add(g);
+
+      const subLabel = equipped ? 'ACTIVE' : owned ? gl.id.toUpperCase() : `$${gl.price.toLocaleString()}`;
+      this.scrollContainer.add(this.add.text(gx + gW / 2, gy + 36, subLabel, {
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+        color: equipped ? '#facc15' : '#e2e8f0',
+      }).setOrigin(0.5));
+
+      const hit = this.add.rectangle(gx + gW / 2, gy + gH / 2, gW, gH, 0x000000, 0);
+      this.bindScrollTap(hit, () => {
+        if (equipped) return;
+        if (!owned) {
+          if (save.getMoney() < gl.price) {
+            if (this.sfx) this.sfx.error();
+            this.showNotification(`Need $${gl.price.toLocaleString()} for ${gl.name}`, '#ef4444');
+            return;
+          }
+          save.setMoney(save.getMoney() - gl.price);
+          save.addOwnedUnderglow(gl.id);
+        }
+        save.setCarUnderglow(carId, gl.id);
+        if (this.sfx) this.sfx.purchase();
+        this.refreshAllDisplays(true);
+        this.showNotification(`Underglow: ${gl.name}`, gl.css || '#ec4899');
+        this.renderActiveTabContent(false);
+      });
+      this.scrollContainer.add(hit);
+    });
+
+    return y + Math.ceil(UNDERGLOW_COLORS.length / gCols) * (gH + gGap);
+  }
+
+  // --- TAB 5: MARKET (USED PARTS, AUCTIONS, COMPARE, PRESETS — NOW 100% MOBILE-FRIENDLY!) ---
+  renderMarketTab(x, startY, w) {
+    const sub = this.subTab.market || 'used';
+    if (sub === 'used') return this.renderUsedPartsSubTab(x, startY, w);
+    if (sub === 'auction') return this.renderAuctionSubTab(x, startY, w);
+    if (sub === 'compare') return this.renderCompareSubTab(x, startY, w);
+    return this.renderPresetsSubTab(x, startY, w);
+  }
+
+  generateUsedDeals() {
+    const dealSlots = ['intake', 'exhaust', 'ECU', 'tires', 'weight', 'finalDrive', 'nitrous', 'transmission'];
+    this.usedDeals = [];
+    dealSlots.forEach((slot) => {
+      const available = this.parts.upgrades.filter((u) => u.slot === slot);
+      if (available.length === 0) return;
+      const pick = available[Math.floor(Math.random() * Math.min(3, available.length))];
+      const condition = 45 + Math.floor(Math.random() * 40); // 45% to 84% condition
+      const usedPrice = Math.floor(pick.price * 0.58);
+      this.usedDeals.push({ slot, upgrade: pick, price: usedPrice, condition, sold: false });
+    });
+  }
+
+  renderUsedPartsSubTab(x, startY, w) {
+    if (!this.usedDeals) this.generateUsedDeals();
+    const carId = getCurrentCarId();
+    const money = save.getMoney();
+    let y = startY;
+
+    // Header strip with Refresh Deals button
+    this.scrollContainer.add(this.add.text(x, y + 14, '42% OFF SWAP-MEET PARTS (USED CONDITION)', {
+      fontSize: '10.5px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#f59e0b',
+    }).setOrigin(0, 0.5));
+    this.addScrollActionButton(x + w - 96, y, 96, 30, 'REFRESH', '#facc15', 0x1e293b, 0x475569, () => {
+      if (this.sfx) this.sfx.click();
+      this.generateUsedDeals();
+      this.renderActiveTabContent(false);
+    });
+    y += 38;
+
+    this.usedDeals.forEach((deal) => {
+      const cardH = 62;
+      const meta = SLOT_META[deal.slot] || { label: deal.slot };
+      const canAfford = money >= deal.price;
+
+      const g = this.add.graphics();
+      g.fillStyle(deal.sold ? 0x09121e : 0x0c1428, 0.96);
+      g.fillRoundedRect(x, y, w, cardH, 9);
+      g.lineStyle(1.2, deal.sold ? 0x1e293b : 0x78350f, 1);
+      g.strokeRoundedRect(x, y, w, cardH, 9);
+      this.scrollContainer.add(g);
+
+      this.scrollContainer.add(this.add.text(x + 12, y + 18, `${meta.label.toUpperCase()}: ${deal.upgrade.name}`, {
+        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+        color: deal.sold ? '#64748b' : '#ffffff',
+      }).setOrigin(0, 0.5));
+
+      const condColor = deal.condition >= 70 ? '#22c55e' : '#f59e0b';
+      this.scrollContainer.add(this.add.text(x + 12, y + 40, `CONDITION: ${deal.condition}%   •   SAVE $${(deal.upgrade.price - deal.price).toLocaleString()}`, {
+        fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: condColor,
+      }).setOrigin(0, 0.5));
+
+      const label = deal.sold ? 'SOLD' : `BUY\n$${deal.price.toLocaleString()}`;
+      const fill = deal.sold ? 0x1e293b : canAfford ? 0xb45309 : 0x1e293b;
+      const border = deal.sold ? 0x334155 : canAfford ? 0xf59e0b : 0x475569;
+
+      this.addScrollActionButton(x + w - 110, y + 9, 100, 44, label, deal.sold ? '#64748b' : canAfford ? '#ffffff' : '#ef4444', fill, border, () => {
+        if (deal.sold) return;
+        if (save.getMoney() < deal.price) {
+          if (this.sfx) this.sfx.error();
+          this.showNotification(`Need $${deal.price.toLocaleString()}`, '#ef4444');
+          return;
+        }
+        save.setMoney(save.getMoney() - deal.price);
+        save.addOwnedUpgrade(deal.upgrade.id);
+        save.setInstalledUpgradeForCar(carId, deal.slot, deal.upgrade.id);
+        save.setPartsWear(carId, deal.slot, deal.condition);
+        deal.sold = true;
+        if (this.sfx) this.sfx.purchase();
+        this.showNotification(`Installed used ${deal.upgrade.name} (${deal.condition}%)`, '#22c55e');
+        this.refreshAllDisplays(false);
+        this.renderActiveTabContent(false);
+      });
+
+      y += cardH + 8;
+    });
+    return y;
+  }
+
+  seedAuctionListings() {
+    const listings = [];
+    const aiCars = [2, 4, 6, 8, 10, 12];
+    aiCars.forEach((id, i) => {
+      const car = this.parts.cars.find((c) => c.id === id);
+      if (car) {
+        listings.push({
+          carId: id,
+          price: Math.floor(car.price * 0.8),
+          requiredRep: i * 50,
+          seller: `StreetSeller_${id}`,
+        });
+      }
+    });
+    save.setAuctionListings(listings);
+    return listings;
+  }
+
+  renderAuctionSubTab(x, startY, w) {
+    let listings = save.getAuctionListings();
+    if (!listings || listings.length === 0) {
+      listings = this.seedAuctionListings();
+    }
+    const money = save.getMoney();
+    const rep = save.getReputation();
+    const ownedCars = save.getOwnedCarIds();
+    let y = startY;
+
+    this.scrollContainer.add(this.add.text(x, y + 14, '20% OFF DEALER AUCTIONS (REP UNLOCKED)', {
+      fontSize: '10.5px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#a855f7',
+    }).setOrigin(0, 0.5));
+    this.addScrollActionButton(x + w - 96, y, 96, 30, 'RESTOCK', '#c084fc', 0x1e293b, 0x6366f1, () => {
+      if (this.sfx) this.sfx.click();
+      this.seedAuctionListings();
+      this.renderActiveTabContent(false);
+    });
+    y += 38;
+
+    listings.forEach((listing, idx) => {
+      const car = this.parts.cars.find((c) => c.id === listing.carId);
+      if (!car) return;
+      const cardH = 68;
+      const alreadyOwned = ownedCars.includes(car.id);
+      const reqRep = listing.requiredRep || 0;
+      const hasRep = rep >= reqRep;
+      const canAfford = money >= listing.price;
+      const canBuy = !alreadyOwned && hasRep && canAfford;
+
+      const g = this.add.graphics();
+      g.fillStyle(0x0c1428, 0.96);
+      g.fillRoundedRect(x, y, w, cardH, 10);
+      g.lineStyle(1.2, canBuy ? 0x7e22ce : 0x1e293b, 1);
+      g.strokeRoundedRect(x, y, w, cardH, 10);
+      this.scrollContainer.add(g);
+
+      const texKey = createPixelCarTexture(this, getCarStyleForId(car.id), 0x8b5cf6, 2);
+      if (texKey) {
+        this.scrollContainer.add(this.add.image(x + 48, y + cardH / 2, texKey).setScale(0.82));
+      }
+
+      this.scrollContainer.add(this.add.text(x + 100, y + 22, car.name, {
+        fontSize: '13px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
+      }).setOrigin(0, 0.5));
+
+      this.scrollContainer.add(this.add.text(x + 100, y + 46, `REQ REP: ${reqRep}   •   SAVE $${(car.price - listing.price).toLocaleString()}`, {
+        fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: hasRep ? '#c084fc' : '#ef4444',
+      }).setOrigin(0, 0.5));
+
+      const label = alreadyOwned ? 'OWNED' : !hasRep ? `REP ${reqRep}` : `BID\n$${listing.price.toLocaleString()}`;
+      const fill = canBuy ? 0x7e22ce : 0x1e293b;
+      const border = canBuy ? 0xc084fc : 0x475569;
+
+      this.addScrollActionButton(x + w - 114, y + 12, 104, 44, label, canBuy ? '#ffffff' : '#94a3b8', fill, border, () => {
+        if (alreadyOwned) {
+          this.showNotification('You already own this car!', '#38bdf8');
+          return;
+        }
+        if (!hasRep) {
+          if (this.sfx) this.sfx.error();
+          this.showNotification(`Need ${reqRep} Reputation to bid`, '#ef4444');
+          return;
+        }
+        if (save.getMoney() < listing.price) {
+          if (this.sfx) this.sfx.error();
+          this.showNotification(`Need $${listing.price.toLocaleString()}`, '#ef4444');
+          return;
+        }
+        save.setMoney(save.getMoney() - listing.price);
+        save.addOwnedCar(car.id);
+        save.setEngineHealth(car.id, 100);
+        save.setInstalledEngineForCar(car.id, car.defaultEngine);
+        save.addOwnedEngine(car.defaultEngine);
+        save.removeAuctionListing(idx);
+        setCurrentCarId(car.id);
+        if (this.sfx) this.sfx.purchase();
+        this.showNotification(`Won auction: ${car.name}!`, '#22c55e');
+        this.refreshAllDisplays(true);
+        this.renderSubTabBar();
+        this.renderActiveTabContent(false);
+      });
+
+      y += cardH + 8;
+    });
+
+    return y;
+  }
+
+  renderCompareSubTab(x, startY, w) {
+    const ownedCars = save.getOwnedCarIds();
+    let y = startY;
+
+    if (ownedCars.length < 2) {
+      const g = this.add.graphics();
+      g.fillStyle(0x0c1428, 0.96);
+      g.fillRoundedRect(x, y, w, 96, 10);
+      g.lineStyle(1, 0x1e293b, 1);
+      g.strokeRoundedRect(x, y, w, 96, 10);
+      this.scrollContainer.add(g);
+
+      this.scrollContainer.add(this.add.text(x + w / 2, y + 36, 'Own 2 or more cars to compare builds side-by-side.', {
+        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#94a3b8',
+      }).setOrigin(0.5));
+      this.addScrollActionButton(x + w / 2 - 80, y + 54, 160, 32, 'BROWSE SHOWROOM', '#ffffff', 0x0284c7, 0x38bdf8, () => {
+        this.activeTab = 'cars';
+        this.renderTabBar();
+        this.renderSubTabBar();
+        this.renderActiveTabContent(true);
+      });
+      return y + 106;
+    }
+
+    if (!ownedCars.includes(this.compareCar1)) this.compareCar1 = ownedCars[0];
+    if (!ownedCars.includes(this.compareCar2) || this.compareCar2 === this.compareCar1) {
+      this.compareCar2 = ownedCars.find((id) => id !== this.compareCar1) || ownedCars[0];
+    }
+
+    const m1 = this.computeVehicleMetrics(this.compareCar1);
+    const m2 = this.computeVehicleMetrics(this.compareCar2);
+
+    // Two tap-to-cycle Car Selectors
+    const halfW = Math.floor((w - 10) / 2);
+    this.addScrollActionButton(x, y, halfW, 40, `CAR A: ${m1.carDef.name} ↻`, '#38bdf8', 0x0e1a33, 0x38bdf8, () => {
+      const idx = ownedCars.indexOf(this.compareCar1);
+      this.compareCar1 = ownedCars[(idx + 1) % ownedCars.length];
+      if (this.sfx) this.sfx.click();
+      this.renderActiveTabContent(false);
+    });
+    this.addScrollActionButton(x + halfW + 10, y, halfW, 40, `CAR B: ${m2.carDef.name} ↻`, '#facc15', 0x1d1b10, 0xfacc15, () => {
+      const idx = ownedCars.indexOf(this.compareCar2);
+      this.compareCar2 = ownedCars[(idx + 1) % ownedCars.length];
+      if (this.sfx) this.sfx.click();
+      this.renderActiveTabContent(false);
+    });
+    y += 50;
+
+    // Live Comparison Table Card
+    const rows = [
+      { label: 'POWER',     v1: m1.effectiveHp,     v2: m2.effectiveHp,     fmt: (v) => `${v} HP`,   higher: true },
+      { label: 'TORQUE',    v1: m1.effectiveTorque, v2: m2.effectiveTorque, fmt: (v) => `${v} Nm`,   higher: true },
+      { label: 'WEIGHT',    v1: m1.weightKg,        v2: m2.weightKg,        fmt: (v) => `${v} kg`,   higher: false },
+      { label: 'TRACTION',  v1: Math.round(m1.traction * 100), v2: Math.round(m2.traction * 100), fmt: (v) => `${v}%`, higher: true },
+      { label: '1/4 MILE',  v1: m1.quarterTimeSec,  v2: m2.quarterTimeSec,  fmt: (v) => `${v}s`,     higher: false },
+      { label: 'TRAP SPD',  v1: m1.trapSpeedKmh,    v2: m2.trapSpeedKmh,    fmt: (v) => `${v} km/h`, higher: true },
+      { label: 'CLASS',     v1: m1.perfClass,       v2: m2.perfClass,       fmt: (v) => `${v}`,      higher: null },
+      { label: 'MOD SLOTS', v1: m1.upgrades.length, v2: m2.upgrades.length, fmt: (v) => `${v}/16`,   higher: true },
+    ];
+
+    const tableH = rows.length * 32 + 16;
+    const g = this.add.graphics();
+    g.fillStyle(0x0c1428, 0.96);
+    g.fillRoundedRect(x, y, w, tableH, 10);
+    g.lineStyle(1, 0x1e293b, 1);
+    g.strokeRoundedRect(x, y, w, tableH, 10);
+    this.scrollContainer.add(g);
+
+    rows.forEach((r, i) => {
+      const ry = y + 20 + i * 32;
+      if (i > 0) {
+        g.lineStyle(1, 0x1e293b, 0.5);
+        g.lineBetween(x + 12, ry - 16, x + w - 12, ry - 16);
+      }
+      const isNum = typeof r.v1 === 'number' && typeof r.v2 === 'number' && r.higher !== null;
+      const win1 = isNum && (r.higher ? r.v1 > r.v2 : r.v1 < r.v2);
+      const win2 = isNum && (r.higher ? r.v2 > r.v1 : r.v2 < r.v1);
+
+      this.scrollContainer.add(this.add.text(x + 16, ry, r.fmt(r.v1), {
+        fontSize: '12px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold',
+        color: win1 ? '#22c55e' : win2 ? '#ef4444' : '#e2e8f0',
+      }).setOrigin(0, 0.5));
+
+      this.scrollContainer.add(this.add.text(x + w / 2, ry, r.label, {
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#64748b',
+      }).setOrigin(0.5));
+
+      this.scrollContainer.add(this.add.text(x + w - 16, ry, r.fmt(r.v2), {
+        fontSize: '12px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold',
+        color: win2 ? '#22c55e' : win1 ? '#ef4444' : '#e2e8f0',
+      }).setOrigin(1, 0.5));
+    });
+
+    return y + tableH + 10;
+  }
+
+  renderPresetsSubTab(x, startY, w) {
+    const carId = getCurrentCarId();
+    const presets = save.getBuildPresets();
+    let y = startY;
+
+    // Save + Share action row (zero browser prompt() popups!)
+    const halfW = Math.floor((w - 10) / 2);
+    this.addScrollActionButton(x, y, halfW, 42, '💾 SAVE CURRENT BUILD', '#ffffff', 0x047857, 0x22c55e, () => {
+      this.saveBuildPreset();
+    });
+    this.addScrollActionButton(x + halfW + 10, y, halfW, 42, '🔗 SHARE BUILD CODE', '#38bdf8', 0x0f172a, 0x38bdf8, () => {
+      this.shareBuildPreset();
+    });
+    y += 54;
+
+    if (presets.length === 0) {
+      this.scrollContainer.add(this.add.text(x + w / 2, y + 24, 'No saved build presets yet. Tap Save Current Build above!', {
+        fontSize: '11.5px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8',
+      }).setOrigin(0.5));
+      return y + 54;
+    }
+
+    presets.forEach((preset, idx) => {
+      const cardH = 60;
+      const sameCar = preset.carId === carId;
+      const g = this.add.graphics();
+      g.fillStyle(0x0c1428, 0.96);
+      g.fillRoundedRect(x, y, w, cardH, 9);
+      g.lineStyle(1.2, sameCar ? 0x6366f1 : 0x1e293b, 1);
+      g.strokeRoundedRect(x, y, w, cardH, 9);
+      this.scrollContainer.add(g);
+
+      const eng = this.parts.engines.find((e) => e.id === preset.engine);
+      const upCount = preset.upgrades ? Object.keys(preset.upgrades).length : 0;
+
+      this.scrollContainer.add(this.add.text(x + 14, y + 20, `📋 ${preset.name}`, {
+        fontSize: '12.5px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#e2e8f0',
+      }).setOrigin(0, 0.5));
+
+      this.scrollContainer.add(this.add.text(x + 14, y + 41, `${eng ? eng.name : 'Stock'}  •  ${upCount} upgrades`, {
+        fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#94a3b8',
+      }).setOrigin(0, 0.5));
+
+      this.addScrollActionButton(x + w - 134, y + 10, 74, 40, 'LOAD', sameCar ? '#ffffff' : '#64748b', sameCar ? 0x4f46e5 : 0x1e293b, sameCar ? 0xa5b4fc : 0x334155, () => {
+        this.loadBuildPreset(preset);
+      });
+      this.addScrollActionButton(x + w - 54, y + 10, 44, 40, '✕', '#ef4444', 0x1a0b12, 0x7f1d1d, () => {
+        const next = save.getBuildPresets().filter((_, i) => i !== idx);
+        save.setBuildPresets(next);
+        if (this.sfx) this.sfx.click();
+        this.showNotification(`Deleted preset "${preset.name}"`, '#f59e0b');
+        this.renderActiveTabContent(false);
+      });
+
+      y += cardH + 8;
+    });
+
+    return y;
+  }
+
+  // =========================================================================
+  // ACTIONS & GAME LOGIC
+  // =========================================================================
+  refreshWorkshopCar(carId, animate = false) {
     if (!this.workshop || !carId) return;
     const wheelColor = getWheelById(save.getCarWheelStyle(carId)).color;
     const spoilerId = save.getCarSpoiler(carId);
     const underglowHex = getUnderglowById(save.getCarUnderglow(carId)).hex;
-    this.workshop.updateCar(carId, save.getCarPaint(carId), save.getCarBodyStyle(carId), wheelColor, spoilerId, underglowHex);
+    this.workshop.updateCar(carId, save.getCarPaint(carId), save.getCarBodyStyle(carId), wheelColor, spoilerId, underglowHex, animate);
+  }
+
+  refreshAllDisplays(animateCar = false) {
+    const carId = getCurrentCarId();
+    this.moneyText.setText(`💰 $${save.getMoney().toLocaleString()}`);
+    this.repText.setText(`★ ${save.getReputation().toLocaleString()} REP`);
+    this.refreshWorkshopCar(carId, animateCar);
+    this.refreshTelemetryPanel();
+
+    if (this.dockRepairLabel) {
+      const health = save.getEngineHealth(carId);
+      this.dockRepairLabel.setText(health >= 100 ? 'OK 100%' : `FIX ${health}%`);
+      this.dockRepairLabel.setColor(health >= 100 ? '#22c55e' : health > 40 ? '#facc15' : '#ef4444');
+    }
   }
 
   startTuningScene(carId) {
     this.scene.start('TuningScene', { carId });
   }
 
-  async create() {
-    this.cameras.main.fadeIn(220, 4, 7, 17);
-    this.parts = this.registry.get('parts');
-    registerCorePixelArt(this, this.parts);
-    // Initialize SFX
-    this.sfx = new SFX();
-    this.sfx.init();
-    const savedVol = await save.getVolume();
-    this.sfx.setVolume(savedVol / 100);
-    const savedUiVol = await save.getUiVolume();
-    this.sfx.setUiVolume(savedUiVol / 100);
-
-    // 1. Workshop Environment & Showroom Pedestal
-    this.workshop = new GarageWorkshop(this);
-    this.workshop.create();
-    this.events.once('shutdown', () => {
-      if (this.workshop) this.workshop.destroy();
-    });
-
-    // 2. Build UI Panels (clean vertical column on mobile, full workshop dashboard on desktop)
-    const isMobile = this.cameras.main.width < 760;
-    this.createHeader();
-    this.createStatusCard();
-    this.createCarShop();
-    this.createUpgradeShop();
-    this.createPaintShop();
-    if (!isMobile) {
-      this.createUsedPartsMarket();
-      this.createAuctionHouse();
-      this.createVehicleTrading();
-      this.createCarComparison();
-      this.createBuildPresets();
-    }
-    this.createBottomDock();
-
-    // 3. Update Displays and Initial Car Model
-    this.updateMoneyDisplay();
-    this.updateCarsDisplay();
-    this.updateEngineDisplay();
-    this.updateTurboDisplay();
-    this.updateInstalledUpgradesDisplay();
-
-    const curCar = getCurrentCarId();
-    this.refreshWorkshopCar(curCar);
-
-    // Enable smooth wheel + mobile touch-drag vertical scrolling
-    const { width, height } = this.cameras.main;
-    const contentHeight = isMobile ? 1560 : 960;
-    const maxScrollY = Math.max(0, contentHeight - height);
-    if (maxScrollY > 0) {
-      this.cameras.main.setBounds(0, 0, width, contentHeight);
-      this.input.on('wheel', (_pointer, _gameObjects, _dx, dy) => {
-        this.cameras.main.scrollY = Phaser.Math.Clamp(this.cameras.main.scrollY + dy * 0.6, 0, maxScrollY);
-      });
-      let dragStartY = null;
-      let dragStartScroll = 0;
-      this.input.on('pointerdown', (p) => {
-        if (this.chassisModal || this.engineModal || this.turboModal) return;
-        dragStartY = p.y;
-        dragStartScroll = this.cameras.main.scrollY;
-      });
-      this.input.on('pointermove', (p) => {
-        if (p.isDown && dragStartY !== null) {
-          this.cameras.main.scrollY = Phaser.Math.Clamp(dragStartScroll + (dragStartY - p.y), 0, maxScrollY);
-        }
-      });
-      this.input.on('pointerup', () => { dragStartY = null; });
-    }
+  selectCar(carId) {
+    const owned = save.getOwnedCarIds();
+    if (!owned.includes(carId)) return;
+    setCurrentCarId(carId);
+    if (this.sfx) this.sfx.click();
+    const carDef = this.parts.cars.find((c) => c.id === carId);
+    this.showNotification(`Selected ${carDef?.name || 'Car'}`, '#38bdf8');
+    this.refreshAllDisplays(true);
+    this.renderActiveTabContent(false);
   }
 
-  createHeader() {
-    const { width } = this.cameras.main;
-    const bar = this.add.graphics().setScrollFactor(0).setDepth(50);
-    bar.fillStyle(0x090d16, 0.92);
-    bar.fillRect(0, 0, width, 48);
-    bar.lineStyle(1, 0x1e293b, 1);
-    bar.lineBetween(0, 48, width, 48);
-
-    // Menu button
-    const menuBtn = this.add.text(64, 24, '◀ MENU', {
-      fontFamily: '"Chakra Petch", sans-serif',
-      fontStyle: 'bold',
-      color: '#38bdf8',
-      backgroundColor: '#0f172a',
-      padding: { x: 12, y: 6 }
-    }).setOrigin(0.5).setScrollFactor(0).setDepth(55).setInteractive({ useHandCursor: true });
-    menuBtn.on('pointerdown', () => this.scene.start('MenuScene'));
-    menuBtn.on('pointerover', () => menuBtn.setStyle({ color: '#ffffff', backgroundColor: '#1e293b' }));
-    menuBtn.on('pointerout', () => menuBtn.setStyle({ color: '#38bdf8', backgroundColor: '#0f172a' }));
-
-    // Bank Account Text Badge
-    this.moneyText = this.add.text(width - 18, 24, '', {
-      fontFamily: '"JetBrains Mono", "Chakra Petch", monospace',
-      fontStyle: 'bold',
-      color: '#facc15'
-    }).setOrigin(1, 0.5).setScrollFactor(0).setDepth(55);
-  }
-
-  createStatusCard() {
-    const { width } = this.cameras.main;
-    const isMobile = width < 760;
-    const cardX = isMobile ? 12 : 20;
-    const cardY = isMobile ? 395 : 60;
-    const cardW = isMobile ? width - 24 : 310;
-    const card = this.add.graphics();
-    card.fillStyle(0x0a0f1d, 0.9);
-    card.fillRoundedRect(cardX, cardY, cardW, 235, 8);
-    card.lineStyle(1, 0x1e293b, 1);
-    card.strokeRoundedRect(cardX, cardY, cardW, 235, 8);
-
-    this.add.text(cardX + cardW / 2, cardY + 15, 'ACTIVE VEHICLE SPECS', {
-      fontFamily: '"Chakra Petch", sans-serif',
-      fontStyle: 'bold',
-      color: '#38bdf8'
-    }).setOrigin(0.5);
-
-    const wrapW = cardW - 28;
-    this.carsText = this.add.text(cardX + 14, cardY + 34, '', {
-      fontSize: isMobile ? '12px' : '13px',
-      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0', wordWrap: { width: wrapW } });
-    this.engineText = this.add.text(cardX + 14, cardY + 66, '', {
-      fontSize: isMobile ? '12px' : '13px',
-      fontFamily: '"Chakra Petch", sans-serif', color: '#facc15', wordWrap: { width: wrapW } });
-    this.turboText = this.add.text(cardX + 14, cardY + 106, '', {
-      fontSize: isMobile ? '12px' : '13px',
-      fontFamily: '"Chakra Petch", sans-serif', color: '#c084fc', wordWrap: { width: wrapW } });
-    this.upgradesText = this.add.text(cardX + 14, cardY + 132, '', {
-      fontSize: isMobile ? '11px' : '12px',
-      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8', wordWrap: { width: wrapW } });
-    this.healthText = this.add.text(cardX + 14, cardY + 188, '', {
-      fontSize: '12px',
-      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#22c55e' });
-    this.repText = this.add.text(cardX + 14, cardY + 206, '', {
-      fontSize: '12px',
-      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15' });
-    this.classText = this.add.text(cardX + cardW - 14, cardY + 206, '', {
-      fontSize: '12px',
-      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#a855f7' }).setOrigin(1, 0);
-  }
-  createCarShop() {
-    const { width } = this.cameras.main;
-    const isMobile = width < 760;
-    const shopX = isMobile ? 12 : Math.max(width - 330, 560);
-    const shopY = isMobile ? 642 : 60;
-    const shopW = isMobile ? width - 24 : 320;
-
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0a0f1d, 0.9);
-    const panelH = Math.max(255, 42 + this.parts.cars.length * 20);
-    bg.fillRoundedRect(isMobile ? shopX : shopX - 10, shopY, shopW, panelH, 8);
-    bg.lineStyle(1, 0x1e293b, 1);
-    bg.strokeRoundedRect(isMobile ? shopX : shopX - 10, shopY, shopW, panelH, 8);
-
-    this.add.text((isMobile ? shopX : shopX - 10) + shopW / 2, shopY + 15, 'CAR SHOWROOM', {
-      fontFamily: '"Chakra Petch", sans-serif',
-      fontStyle: 'bold',
-      color: '#38bdf8'
-    }).setOrigin(0.5);
-
-    this.carShopItems = new Map();
-    this.parts.cars.forEach((car, index) => {
-      const y = shopY + 34 + index * 20;
-      const btn = this.add.text(shopX + 8, y, '', {
-        fontSize: '12px',
-        fontFamily: '"Chakra Petch", sans-serif',
-        color: '#22c55e'
-      }).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.buyCar(car));
-      this.carShopItems.set(car.id, { car, x: shopX + 8, y, button: btn });
-    });
-    this.refreshCarShop();
-  }
-
-  refreshCarShop() {
-    const ownedCars = save.getOwnedCarIds();
-    this.carShopItems.forEach((item, carId) => {
-      const owned = ownedCars.includes(carId);
-      item.button
-        .setText(owned ? `${item.car.name} (Owned)` : `${item.car.name} - $${item.car.price}`)
-        .setStyle({ color: owned ? '#94a3b8' : '#22c55e' });
-
-      if (owned && !item.tuneButton) {
-        item.tuneButton = this.add.text(item.x + 195, item.y, 'Tune', {
-          fontSize: '12px',
-          fontFamily: '"Chakra Petch", sans-serif',
-          color: '#facc15'
-        }).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.startTuningScene(item.car.id));
-
-        item.sellButton = this.add.text(item.x + 245, item.y, 'Sell', {
-          fontSize: '12px',
-          fontFamily: '"Chakra Petch", sans-serif',
-          color: '#ef4444'
-        }).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.sellCar(item.car));
-      } else if (!owned && item.tuneButton) {
-        item.tuneButton.destroy();
-        item.sellButton.destroy();
-        item.tuneButton = null;
-        item.sellButton = null;
-      }
-    });
-  }
-
-  createBottomDock() {
-    const { width, height } = this.cameras.main;
-    const cx = width / 2;
-    const isMobile = width < 760;
-
-    const actions = [
-      { label: 'RACE', color: '#ffffff', bg: '#0284c7', fn: () => this.scene.start('RaceScene') },
-      { label: 'NEXT CAR', color: '#e2e8f0', bg: '#1e293b', fn: () => this.switchCar() },
-      { label: 'ENGINES', color: '#facc15', bg: '#1e293b', fn: () => this.swapEngine() },
-      { label: 'TURBOS', color: '#c084fc', bg: '#1e293b', fn: () => this.swapTurbo() },
-      { label: 'CHASSIS', color: '#38bdf8', bg: '#1e293b', fn: () => { const c = getCurrentCarId(); if (c) this.showChassisShopModal(c, 'upgrades'); } },
-      { label: 'CRATES', color: '#fbbf24', bg: '#312e81', fn: () => this.scene.start('CrateScene') },
-      { label: 'DYNO', color: '#22c55e', bg: '#1e293b', fn: () => this.scene.start('DynoScene', { carId: getCurrentCarId() }) },
-      { label: 'REPAIR', color: '#ef4444', bg: '#1e293b', fn: () => { const c = getCurrentCarId(); if (c) this.repairEngine(c); } },
-    ];
-
-    if (isMobile) {
-      // Responsive 2x4 touch-friendly grid dock pinned at the bottom of phone screens
-      const dockH = 88;
-      const dockTop = height - dockH;
-      const dockBg = this.add.rectangle(0, dockTop, width, dockH, 0x060913, 0.96).setOrigin(0, 0).setScrollFactor(0).setDepth(55);
-      dockBg.setStrokeStyle(1, 0x1e293b);
-
-      const cols = 4;
-      const cellW = Math.floor((width - 20) / cols);
-      actions.forEach((act, idx) => {
-        const col = idx % cols;
-        const row = Math.floor(idx / cols);
-        const bx = 10 + col * cellW + cellW / 2;
-        const by = dockTop + 23 + row * 40;
-        this.createDockButton(bx, by, act.label, act.color, act.bg, act.fn, true);
-      });
-    } else {
-      const dockY = Math.max(420, height - 38);
-      const dockBg = this.add.rectangle(0, dockY - 26, width, 54, 0x060913, 0.92).setOrigin(0, 0).setScrollFactor(0).setDepth(55);
-      dockBg.setStrokeStyle(1, 0x1e293b);
-
-      const xs = [cx - 380, cx - 295, cx - 190, cx - 90, cx + 15, cx + 120, cx + 225, cx + 325];
-      actions.forEach((act, idx) => {
-        this.createDockButton(xs[idx], dockY, act.label, act.color, act.bg, act.fn, false);
-      });
-    }
-  }
-
-  showChassisShopModal(carId, activeTab = 'upgrades') {
-    if (this.chassisModal) {
-      this.chassisModal.destroy(true);
-      this.chassisModal = null;
-    }
-    const { width, height } = this.cameras.main;
-    const cx = width / 2;
-    const cy = height / 2;
-    const modal = this.add.container(0, 0).setDepth(200).setScrollFactor(0);
-    this.chassisModal = modal;
-
-    const backdrop = this.add.rectangle(cx, cy, width, height, 0x000000, 0.8).setInteractive();
-    backdrop.on('pointerdown', () => {
-      modal.destroy(true);
-      this.chassisModal = null;
-    });
-    modal.add(backdrop);
-
-    const panelW = Math.min(640, width - 20);
-    const panelH = Math.min(440, height - 40);
-    const panel = this.add.graphics();
-    panel.fillStyle(0x0a0f1d, 0.98);
-    panel.fillRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 12);
-    panel.lineStyle(2, 0x38bdf8, 1);
-    panel.strokeRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 12);
-    modal.add(panel);
-
-    modal.add(this.add.text(cx, cy - panelH / 2 + 22, 'PIXEL CHASSIS & BODY SHOP', {
-      fontSize: width < 480 ? '14px' : '18px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#38bdf8'
-    }).setOrigin(0.5));
-
-    // Tabs: evenly spaced inside panelW so all 4 tabs fit cleanly on 360px phones
-    const tabY = cy - panelH / 2 + 54;
-    const tabStep = (panelW - 24) / 4;
-    const tabLeft = cx - panelW / 2 + 12 + tabStep / 2;
-    const tabs = [
-      { id: 'upgrades', label: 'CHASSIS', color: '#38bdf8', x: tabLeft },
-      { id: 'bodies', label: width < 480 ? 'BODIES' : 'BODIES (10)', color: '#facc15', x: tabLeft + tabStep },
-      { id: 'wheels', label: width < 480 ? 'WHEELS' : `WHEELS (${WHEEL_STYLES.length})`, color: '#22c55e', x: tabLeft + tabStep * 2 },
-      { id: 'aero', label: 'AERO', color: '#ec4899', x: tabLeft + tabStep * 3 },
-    ];
-    tabs.forEach((tb) => {
-      const tBtn = this.add.text(tb.x, tabY, tb.label, {
-        fontSize: width < 480 ? '9px' : '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
-        color: activeTab === tb.id ? '#0a0f1d' : '#94a3b8',
-        backgroundColor: activeTab === tb.id ? tb.color : '#1e293b',
-        padding: { x: width < 480 ? 6 : 9, y: 6 }
-      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-      tBtn.on('pointerdown', () => this.showChassisShopModal(carId, tb.id));
-      modal.add(tBtn);
-    });
-
-    const curWheelColor = getWheelById(save.getCarWheelStyle(carId)).color;
-    const curSpoilerId = save.getCarSpoiler(carId);
-
-    if (activeTab === 'upgrades') {
-      const ownedChassis = save.getOwnedChassisIds();
-      const installedId = save.getCarChassis(carId);
-
-      CHASSIS_UPGRADES.forEach((ch, idx) => {
-        const ry = cy - 115 + idx * 48;
-        const owned = ownedChassis.includes(ch.id) || ch.price === 0;
-        const installed = installedId === ch.id;
-
-        modal.add(this.add.text(cx - panelW / 2 + 24, ry - 8, ch.name, {
-          fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: ch.accentColor
-        }).setOrigin(0, 0.5));
-
-        const statStr = ch.weightDelta === 0
-          ? ch.description
-          : `${ch.weightDelta} kg  |  +${Math.round(ch.tractionDelta * 100)}% Launch Grip  —  ${ch.description}`;
-        modal.add(this.add.text(cx - panelW / 2 + 24, ry + 10, statStr.slice(0, 62), {
-          fontSize: '9px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8'
-        }).setOrigin(0, 0.5));
-
-        const actionLabel = installed ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY $${ch.price.toLocaleString()}`;
-        const actionBg = installed ? '#1e293b' : owned ? '#0284c7' : '#047857';
-        const btn = this.add.text(cx + panelW / 2 - 22, ry, actionLabel, {
-          fontSize: '11px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
-          backgroundColor: actionBg, padding: { x: 10, y: 5 }
-        }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
-
-        btn.on('pointerdown', () => {
-          if (installed) return;
-          if (!owned) {
-            const money = save.getMoney();
-            if (money < ch.price) {
-              this.showNotification(`Need $${ch.price.toLocaleString()} for ${ch.name}`, '#ef4444');
-              return;
-            }
-            save.setMoney(money - ch.price);
-            save.addOwnedChassis(ch.id);
-          }
-          save.setCarChassis(carId, ch.id);
-          this.updateMoneyDisplay();
-          this.showNotification(`Installed ${ch.name}!`, '#22c55e');
-          this.showChassisShopModal(carId, 'upgrades');
-        });
-        modal.add(btn);
-      });
-    } else if (activeTab === 'bodies') {
-      // 10 Pixel-Art Car Body Styles in a 2x5 grid with live sprites!
-      const currentStyle = save.getCarBodyStyle(carId) || getCarStyleForId(carId);
-      const paint = save.getCarPaint(carId) || 0x38bdf8;
-      const cols = 2;
-      const cellW = Math.floor((panelW - 48) / cols);
-      const cellH = 56;
-      const startX = cx - panelW / 2 + 24 + cellW / 2;
-      const startY = cy - 110;
-
-      BODY_STYLES.forEach((style, idx) => {
-        const r = Math.floor(idx / cols);
-        const c = idx % cols;
-        const bx = startX + c * cellW;
-        const by = startY + r * (cellH + 4);
-        const selected = currentStyle === style.id;
-
-        const cellBg = this.add.rectangle(bx, by, cellW - 10, cellH - 4, selected ? 0x0f2a4a : 0x090d16)
-          .setStrokeStyle(selected ? 2 : 1, selected ? 0xfacc15 : 0x1e293b)
-          .setInteractive({ useHandCursor: true });
-        modal.add(cellBg);
-
-        const texKey = createPixelCarTexture(this, style.id, paint, 2, curWheelColor, curSpoilerId);
-        if (texKey) {
-          modal.add(this.add.image(bx - cellW / 2 + 64, by, texKey).setScale(0.95));
-        }
-
-        modal.add(this.add.text(bx + 18, by, style.name, {
-          fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
-          color: selected ? '#facc15' : '#e2e8f0'
-        }).setOrigin(0, 0.5));
-
-        cellBg.on('pointerdown', () => {
-          save.setCarBodyStyle(carId, style.id);
-          this.refreshWorkshopCar(carId);
-          this.showNotification(`Body style: ${style.name}`, '#facc15');
-          this.showChassisShopModal(carId, 'bodies');
-        });
-      });
-    } else if (activeTab === 'wheels') {
-      // Custom Pixel Wheels / Rims Shop (7 styles with live car preview)
-      const currentWheelId = save.getCarWheelStyle(carId);
-      const ownedWheels = save.getOwnedWheelIds();
-      const currentStyle = save.getCarBodyStyle(carId) || getCarStyleForId(carId);
-      const paint = save.getCarPaint(carId) || 0x38bdf8;
-
-      WHEEL_STYLES.forEach((wheel, idx) => {
-        const ry = cy - 122 + idx * 44;
-        const owned = ownedWheels.includes(wheel.id) || wheel.price === 0;
-        const equipped = currentWheelId === wheel.id;
-
-        const texKey = createPixelCarTexture(this, currentStyle, paint, 2, wheel.color, curSpoilerId);
-        if (texKey) {
-          modal.add(this.add.image(cx - panelW / 2 + 66, ry, texKey).setScale(0.85));
-        }
-
-        const swatchHex = parseInt(wheel.color.replace('#', ''), 16);
-        modal.add(this.add.circle(cx - panelW / 2 + 132, ry, 8, swatchHex).setStrokeStyle(2, 0xffffff));
-
-        modal.add(this.add.text(cx - panelW / 2 + 150, ry, wheel.name, {
-          fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
-          color: equipped ? '#22c55e' : '#e2e8f0'
-        }).setOrigin(0, 0.5));
-
-        const actionLabel = equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY $${wheel.price.toLocaleString()}`;
-        const actionBg = equipped ? '#1e293b' : owned ? '#0284c7' : '#047857';
-        const btn = this.add.text(cx + panelW / 2 - 22, ry, actionLabel, {
-          fontSize: '11px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
-          backgroundColor: actionBg, padding: { x: 10, y: 5 }
-        }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
-
-        btn.on('pointerdown', () => {
-          if (equipped) return;
-          if (!owned) {
-            const money = save.getMoney();
-            if (money < wheel.price) {
-              this.showNotification(`Need $${wheel.price.toLocaleString()} for ${wheel.name}`, '#ef4444');
-              return;
-            }
-            save.setMoney(money - wheel.price);
-            save.addOwnedWheel(wheel.id);
-          }
-          save.setCarWheelStyle(carId, wheel.id);
-          this.updateMoneyDisplay();
-          this.refreshWorkshopCar(carId);
-          this.showNotification(`Wheels equipped: ${wheel.name}`, '#22c55e');
-          this.showChassisShopModal(carId, 'wheels');
-        });
-        modal.add(btn);
-      });
-    } else {
-      // Aero Spoilers (5) + Neon Underglow Kits (7)
-      const ownedSpoilers = save.getOwnedSpoilerIds();
-      const currentStyle = save.getCarBodyStyle(carId) || getCarStyleForId(carId);
-      const paint = save.getCarPaint(carId) || 0x38bdf8;
-
-      modal.add(this.add.text(cx - panelW / 2 + 24, cy - 134, 'REAR SPOILERS & WINGS', {
-        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15'
-      }).setOrigin(0, 0.5));
-
-      SPOILER_STYLES.forEach((sp, idx) => {
-        const ry = cy - 108 + idx * 38;
-        const owned = ownedSpoilers.includes(sp.id) || sp.price === 0;
-        const equipped = curSpoilerId === sp.id;
-
-        const texKey = createPixelCarTexture(this, currentStyle, paint, 2, curWheelColor, sp.id);
-        if (texKey) {
-          modal.add(this.add.image(cx - panelW / 2 + 64, ry, texKey).setScale(0.75));
-        }
-        modal.add(this.add.text(cx - panelW / 2 + 124, ry, sp.name, {
-          fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
-          color: equipped ? '#22c55e' : sp.accentColor
-        }).setOrigin(0, 0.5));
-
-        const label = equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY $${sp.price.toLocaleString()}`;
-        const bg = equipped ? '#1e293b' : owned ? '#0284c7' : '#047857';
-        const btn = this.add.text(cx + panelW / 2 - 22, ry, label, {
-          fontSize: '10px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
-          backgroundColor: bg, padding: { x: 9, y: 4 }
-        }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
-
-        btn.on('pointerdown', () => {
-          if (equipped) return;
-          if (!owned) {
-            const money = save.getMoney();
-            if (money < sp.price) {
-              this.showNotification(`Need $${sp.price.toLocaleString()} for ${sp.name}`, '#ef4444');
-              return;
-            }
-            save.setMoney(money - sp.price);
-            save.addOwnedSpoiler(sp.id);
-          }
-          save.setCarSpoiler(carId, sp.id);
-          this.updateMoneyDisplay();
-          this.refreshWorkshopCar(carId);
-          this.showNotification(`Spoiler: ${sp.name}`, '#22c55e');
-          this.showChassisShopModal(carId, 'aero');
-        });
-        modal.add(btn);
-      });
-
-      // Neon Underglow Swatch Row
-      const glowY = cy + 106;
-      const curGlowId = save.getCarUnderglow(carId);
-      const ownedGlows = save.getOwnedUnderglowIds();
-      modal.add(this.add.text(cx - panelW / 2 + 24, glowY - 22, 'NEON UNDERGLOW KITS', {
-        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ec4899'
-      }).setOrigin(0, 0.5));
-
-      const spacing = Math.floor((panelW - 48) / UNDERGLOW_COLORS.length);
-      UNDERGLOW_COLORS.forEach((gl, i) => {
-        const gx = cx - panelW / 2 + 24 + i * spacing + spacing / 2;
-        const owned = ownedGlows.includes(gl.id) || gl.price === 0;
-        const equipped = curGlowId === gl.id;
-        const fillHex = gl.hex !== null ? gl.hex : 0x1e293b;
-
-        const pill = this.add.rectangle(gx, glowY + 8, spacing - 8, 44, 0x090d16)
-          .setStrokeStyle(equipped ? 2 : 1, equipped ? 0xfacc15 : fillHex)
-          .setInteractive({ useHandCursor: true });
-        modal.add(pill);
-
-        modal.add(this.add.rectangle(gx, glowY - 2, spacing - 22, 6, fillHex));
-        modal.add(this.add.text(gx, glowY + 14, equipped ? 'ON' : owned ? gl.id.toUpperCase() : `$${gl.price}`, {
-          fontSize: '9px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
-          color: equipped ? '#facc15' : '#e2e8f0'
-        }).setOrigin(0.5));
-
-        pill.on('pointerdown', () => {
-          if (equipped) return;
-          if (!owned) {
-            const money = save.getMoney();
-            if (money < gl.price) {
-              this.showNotification(`Need $${gl.price.toLocaleString()} for ${gl.name}`, '#ef4444');
-              return;
-            }
-            save.setMoney(money - gl.price);
-            save.addOwnedUnderglow(gl.id);
-          }
-          save.setCarUnderglow(carId, gl.id);
-          this.updateMoneyDisplay();
-          this.refreshWorkshopCar(carId);
-          this.showNotification(`Underglow: ${gl.name}`, gl.css);
-          this.showChassisShopModal(carId, 'aero');
-        });
-      });
-    }
-
-    const closeBtn = this.add.text(cx, cy + panelH / 2 - 22, 'CLOSE', {
-      fontSize: '12px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#94a3b8',
-      backgroundColor: '#1e293b', padding: { x: 18, y: 6 }
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    closeBtn.on('pointerdown', () => {
-      modal.destroy(true);
-      this.chassisModal = null;
-    });
-    modal.add(closeBtn);
-  }
-
-  createDockButton(x, y, text, textColor, bgColor, onClick, isMobile = false) {
-    const btn = this.add.text(x, y, text, {
-      fontSize: isMobile ? '10px' : '12px',
-      fontFamily: '"Chakra Petch", sans-serif',
-      fontStyle: 'bold',
-      color: textColor,
-      backgroundColor: bgColor,
-      padding: isMobile ? { x: 6, y: 7 } : { x: 10, y: 7 }
-    }).setOrigin(0.5).setScrollFactor(0).setDepth(60).setInteractive({ useHandCursor: true });
-    btn.on('pointerdown', onClick);
-    btn.on('pointerover', () => btn.setAlpha(0.85));
-    btn.on('pointerout', () => btn.setAlpha(1));
-    return btn;
-  }
-
-  showNotification(text, color = '#22c55e') {
-    if (this.notifText) this.notifText.destroy();
-    const { width } = this.cameras.main;
-    this.notifText = this.add.text(width / 2, 88, text, {
-      fontFamily: '"Chakra Petch", sans-serif',
-      fontStyle: 'bold',
-      color: color,
-      backgroundColor: '#030712',
-      padding: { x: 14, y: 6 }
-    }).setOrigin(0.5);
-    this.time.delayedCall(2500, () => {
-      if (this.notifText) {
-        this.notifText.destroy();
-        this.notifText = null;
-      }
-    });
-  }
-
-  repairEngine(carId) {
-    const repairCost = 2000;
-    if (!save.getOwnedCarIds().includes(carId)) return;
-    if (save.getEngineHealth(carId) >= 100) {
-      this.showNotification('Engine is in perfect condition', '#38bdf8');
-      return;
-    }
-    const currentMoney = save.getMoney();
-    if (currentMoney < repairCost) {
-      this.showNotification('Not enough money to repair ($2,000)', '#ef4444');
-      return;
-    }
-    save.setEngineHealth(carId, 100);
-    save.setMoney(currentMoney - repairCost);
-    this.updateMoneyDisplay();
-    this.updateEngineDisplay();
-    this.showNotification(`Repaired engine for $${repairCost}`, '#22c55e');
-  }
-
-  updateMoneyDisplay() {
-    const money = save.getMoney();
-    this.moneyText.setText(`💰 $${money.toLocaleString()}`);
-  }
-
-  updateCarsDisplay() {
-    const carIds = save.getOwnedCarIds();
+  switchCar(dir = 1) {
+    const owned = save.getOwnedCarIds();
+    if (owned.length <= 1) return;
     const current = getCurrentCarId();
-    const currentCar = this.parts.cars.find(c => c.id === current);
-    const carNames = carIds.map(id => {
-      const car = this.parts.cars.find(c => c.id === id);
-      return car ? (id === current ? `[ ${car.name} ]` : car.name) : `#${id}`;
-    });
-    this.carsText.setText(`Current Car: ${currentCar ? currentCar.name : 'None'}\nGarage: ${carNames.join(', ')}`);
-  }
-
-  updateEngineDisplay() {
-    const current = getCurrentCarId();
-    if (!current) {
-      this.engineText.setText('Installed Engine: None');
-      return;
-    }
-    const engineId = save.getInstalledEngineForCar(current);
-    const engine = this.parts.engines.find((e) => e.id === engineId);
-    const typeBadge = engine && engine.type ? `[${engine.type}] ` : '';
-    this.engineText.setText(`Engine: ${typeBadge}${engine ? engine.name : 'None'}\nPower: ${engine ? engine.power : 0} HP | Redline: ${engine ? engine.redline : 0}`);
-    const health = save.getEngineHealth(current);
-    if (this.healthText) {
-      this.healthText.setText(`Health: ${health}% ${health < 40 ? '(NEEDS REPAIR)' : '(OK)'}`);
-      this.healthText.setStyle({ color: health > 70 ? '#22c55e' : (health > 30 ? '#facc15' : '#ef4444') });
-    }
-    if (this.repText) {
-      const rep = save.getReputation();
-      this.repText.setText(`Reputation: ${rep} ${rep >= 1000 ? '(CHAMPION)' : rep >= 600 ? '(ELITE)' : rep >= 300 ? '(PRO)' : rep >= 100 ? '(STREET)' : '(NOVICE)'}`);
-    }
-    if (this.classText) {
-      const carDef = this.parts.cars.find(c => c.id === current);
-      const engineId = save.getInstalledEngineForCar(current);
-      const engine = this.parts.engines.find(e => e.id === engineId);
-      if (carDef && engine) {
-        const pwr = engine.power * (1 + 0.2); // approximate with upgrades
-        const pwrToWeight = pwr / (carDef.weight + engine.weight);
-        let cls = 'D Class';
-        let clsColor = '#94a3b8';
-        if (pwrToWeight > 0.5) { cls = 'S Class'; clsColor = '#facc15'; }
-        else if (pwrToWeight > 0.35) { cls = 'A Class'; clsColor = '#38bdf8'; }
-        else if (pwrToWeight > 0.25) { cls = 'B Class'; clsColor = '#22c55e'; }
-        else if (pwrToWeight > 0.15) { cls = 'C Class'; clsColor = '#f59e0b'; }
-        this.classText.setText('Class: ' + cls);
-        this.classText.setStyle({ color: clsColor });
-      }
-    }
-  }
-
-  updateTurboDisplay() {
-    const current = getCurrentCarId();
-    if (!current) {
-      this.turboText.setText('Installed Turbo: None');
-      return;
-    }
-    const turboId = save.getInstalledTurboForCar(current);
-    const turbo = this.parts.turbos.find((t) => t.id === turboId);
-    this.turboText.setText(`Turbo: ${turbo ? `${turbo.name} (x${turbo.powerMultiplier} Boost)` : 'Naturally Aspirated'}`);
-  }
-
-  updateInstalledUpgradesDisplay() {
-    const current = getCurrentCarId();
-    if (!current) {
-      this.upgradesText.setText('Upgrades: None');
-      return;
-    }
-    const slots = ['intake', 'exhaust', 'ECU', 'engineInternal', 'forcedInduction',
-      'fuelSystem', 'engineManagement', 'flywheel', 'transmission', 'tires',
-      'weight', 'suspension', 'aero', 'brakes', 'finalDrive', 'nitrous'];
-    const active = [];
-    slots.forEach((slot) => {
-      const id = save.getInstalledUpgradeForCar(current, slot);
-      const upgrade = this.parts.upgrades.find((u) => u.id === id);
-      if (upgrade) active.push(`${slot}: ${upgrade.name}`);
-    });
-    this.upgradesText.setText(`Upgrades (${active.length}/${slots.length}): ${active.length > 0 ? active.join(', ') : 'Stock'}`);
-  }
-
-  createUpgradeShop() {
-    const { width } = this.cameras.main;
-    const isMobile = width < 760;
-    const shopX = isMobile ? 12 : 340;
-    const shopY = isMobile ? 1015 : 310;
-    const shopW = isMobile ? width - 24 : 300;
-    const shopH = 200;
-
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0a0f1d, 0.88);
-    bg.fillRoundedRect(shopX, shopY, shopW, shopH, 8);
-    bg.lineStyle(1, 0x1e293b, 1);
-    bg.strokeRoundedRect(shopX, shopY, shopW, shopH, 8);
-    this.add.text(shopX + shopW / 2, shopY + 14, 'UPGRADE SHOP', {
-      fontFamily: '"Chakra Petch", sans-serif',
-      fontStyle: 'bold',
-      color: '#38bdf8'
-    }).setOrigin(0.5);
-
-    const current = getCurrentCarId();
-    if (!current) {
-      this.add.text(shopX + 15, shopY + 34, 'No car selected', { 
-      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8' });
-      return;
-    }
-
-    const ownedUpgrades = save.getOwnedUpgradeIds();
-    const installedUpgrades = {};
-    const slots = ['intake', 'exhaust', 'ECU', 'engineInternal', 'forcedInduction',
-      'fuelSystem', 'engineManagement', 'flywheel', 'transmission', 'tires',
-      'weight', 'suspension', 'aero', 'brakes', 'finalDrive', 'nitrous'];
-    slots.forEach((slot) => {
-      const id = save.getInstalledUpgradeForCar(current, slot);
-      if (id) installedUpgrades[slot] = id;
-    });
-
-    let y = shopY + 34;
-    const slotLabels = {
-      intake: 'Intake', exhaust: 'Exhaust', ECU: 'ECU',
-      engineInternal: 'Engine Internal', forcedInduction: 'Forced Induction',
-      fuelSystem: 'Fuel System', engineManagement: 'Engine Mgmt',
-      flywheel: 'Flywheel', transmission: 'Transmission', tires: 'Tires',
-      weight: 'Weight Reduction', suspension: 'Suspension', aero: 'Aero',
-      brakes: 'Brakes', finalDrive: 'Final Drive', nitrous: 'Nitrous'
-    };
-
-    this.upgradeShopButtons = [];
-    slots.forEach((slot) => {
-      const installedId = installedUpgrades[slot];
-      const available = this.parts.upgrades.filter(u => u.slot === slot);
-      if (available.length === 0) return;
-      const nextUpgrade = available.find(u => !installedId || u.id > installedId);
-      if (!nextUpgrade) return;
-
-      const alreadyOwned = ownedUpgrades.includes(nextUpgrade.id);
-      const cost = alreadyOwned ? 500 : nextUpgrade.price; // install fee if already owned
-      const money = save.getMoney();
-      const canAfford = money >= cost;
-
-      const btnY = y;
-      const label = slotLabels[slot] || slot;
-      const btnText = `${label}: ${nextUpgrade.name} - $${cost}`;
-      const btn = this.add.text(shopX + 10, btnY, btnText, {
-      fontFamily: '"Chakra Petch", sans-serif',
-        color: canAfford ? '#22c55e' : '#ef4444',
-        backgroundColor: '#0f172a',
-        padding: { x: 4, y: 2 }
-      }).setInteractive({ useHandCursor: true });
-
-      if (canAfford) {
-        btn.on('pointerdown', () => this.buyUpgrade(current, slot, nextUpgrade.id));
-      }
-
-      btn.on('pointerover', () => btn.setAlpha(0.8));
-      btn.on('pointerout', () => btn.setAlpha(1));
-
-      this.upgradeShopButtons.push(btn);
-      y += 18;
-    });
-  }
-
-  refreshUpgradeShop() {
-    if (this.upgradeShopButtons) {
-      this.upgradeShopButtons.forEach(b => b.destroy());
-      this.upgradeShopButtons = [];
-    }
-    this.createUpgradeShop();
-    this.updateInstalledUpgradesDisplay();
+    const idx = Math.max(0, owned.indexOf(current));
+    const next = owned[(idx + dir + owned.length) % owned.length];
+    this.selectCar(next);
   }
 
   buyUpgrade(carId, slot, upgradeId) {
@@ -802,14 +2038,15 @@ export default class GarageScene extends Phaser.Scene {
       this.showNotification('Already installed', '#38bdf8');
       return;
     }
-    const upgrade = this.parts.upgrades.find(u => u.id === upgradeId);
+    const upgrade = this.parts.upgrades.find((u) => u.id === upgradeId);
     if (!upgrade) return;
     const ownedUpgrades = save.getOwnedUpgradeIds();
     const alreadyOwned = ownedUpgrades.includes(upgradeId);
     const cost = alreadyOwned ? 500 : upgrade.price;
     const money = save.getMoney();
     if (money < cost) {
-      this.showNotification(`Not enough money ($${cost})`, '#ef4444');
+      if (this.sfx) this.sfx.error();
+      this.showNotification(`Need $${(cost - money).toLocaleString()} more for ${upgrade.name}`, '#ef4444');
       return;
     }
     save.setMoney(money - cost);
@@ -819,304 +2056,62 @@ export default class GarageScene extends Phaser.Scene {
     }
     save.setInstalledUpgradeForCar(carId, slot, upgradeId);
     save.incrementTotalUpgrades();
-    this.showNotification(`Installed ${upgrade.name}`, '#22c55e');
     if (this.sfx) this.sfx.purchase();
-    this.refreshUpgradeShop();
-    this.updateMoneyDisplay();
-    this.updateInstalledUpgradesDisplay();
-  }
-
-  swapEngine() {
-    const carIds = save.getOwnedCarIds();
-    if (carIds.length === 0) return;
-    const carId = getCurrentCarId() || carIds[0];
-    this.showEngineShopModal(carId, 0);
-  }
-
-  showEngineShopModal(carId, page = 0) {
-    if (this.engineModal) {
-      this.engineModal.destroy(true);
-      this.engineModal = null;
-    }
-    const { width, height } = this.cameras.main;
-    const cx = width / 2;
-    const cy = height / 2;
-    const modal = this.add.container(0, 0).setDepth(200).setScrollFactor(0);
-    this.engineModal = modal;
-
-    const backdrop = this.add.rectangle(cx, cy, width, height, 0x000000, 0.78).setInteractive();
-    backdrop.on('pointerdown', () => {
-      modal.destroy(true);
-      this.engineModal = null;
-    });
-    modal.add(backdrop);
-
-    const panelW = Math.min(560, width - 40);
-    const panelH = 420;
-    const panel = this.add.graphics();
-    panel.fillStyle(0x0a0f1d, 0.97);
-    panel.fillRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 12);
-    panel.lineStyle(2, 0xfacc15, 1);
-    panel.strokeRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 12);
-    modal.add(panel);
-
-    modal.add(this.add.text(cx, cy - panelH / 2 + 24, 'PIXEL ENGINE SWAP & SHOP', {
-      fontSize: '18px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15'
-    }).setOrigin(0.5));
-
-    const ownedEngines = save.getOwnedEngineIds();
-    const installedId = save.getInstalledEngineForCar(carId);
-    const compatible = this.parts.engines.filter((e) => !e.compatible_cars || e.compatible_cars.includes(carId));
-    // Show owned engines first, then sorted by power
-    compatible.sort((a, b) => {
-      const ao = ownedEngines.includes(a.id) ? 0 : 1;
-      const bo = ownedEngines.includes(b.id) ? 0 : 1;
-      if (ao !== bo) return ao - bo;
-      return a.power - b.power;
-    });
-
-    const pageSize = 5;
-    const totalPages = Math.max(1, Math.ceil(compatible.length / pageSize));
-    const safePage = Math.max(0, Math.min(totalPages - 1, page));
-    const slice = compatible.slice(safePage * pageSize, (safePage + 1) * pageSize);
-
-    slice.forEach((eng, idx) => {
-      const ry = cy - 125 + idx * 60;
-      const owned = ownedEngines.includes(eng.id);
-      const installed = installedId === eng.id;
-
-      // Pixel-art engine icon
-      const iconKey = getEngineSpriteKey(eng);
-      if (this.textures.exists(iconKey)) {
-        modal.add(this.add.image(cx - panelW / 2 + 42, ry, iconKey).setScale(0.85));
-      }
-
-      modal.add(this.add.text(cx - panelW / 2 + 80, ry - 10, eng.name, {
-        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ffffff'
-      }).setOrigin(0, 0.5));
-
-      modal.add(this.add.text(cx - panelW / 2 + 80, ry + 10, `${eng.power} HP  |  ${eng.torque} Nm  |  ${eng.redline} RPM`, {
-        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8'
-      }).setOrigin(0, 0.5));
-
-      const actionLabel = installed ? 'EQUIPPED' : owned ? 'EQUIP ($200)' : `BUY $${eng.price.toLocaleString()}`;
-      const actionBg = installed ? '#1e293b' : owned ? '#0284c7' : '#047857';
-      const btn = this.add.text(cx + panelW / 2 - 20, ry, actionLabel, {
-        fontSize: '11px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
-        backgroundColor: actionBg, padding: { x: 10, y: 6 }
-      }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
-
-      btn.on('pointerdown', () => {
-        if (installed) return;
-        const cost = owned ? 200 : eng.price;
-        const money = save.getMoney();
-        if (money < cost) {
-          this.showNotification(`Need $${cost.toLocaleString()} for ${eng.name}`, '#ef4444');
-          return;
-        }
-        save.setMoney(money - cost);
-        if (!owned) save.addOwnedEngine(eng.id);
-        save.setInstalledEngineForCar(carId, eng.id);
-        this.updateMoneyDisplay();
-        this.updateEngineDisplay();
-        this.refreshUpgradeShop();
-        this.showNotification(`Installed ${eng.name}`, '#22c55e');
-        this.showEngineShopModal(carId, safePage);
-      });
-      modal.add(btn);
-    });
-
-    // Pagination + Close
-    if (safePage > 0) {
-      const prevBtn = this.add.text(cx - 120, cy + panelH / 2 - 26, '< PREV', {
-        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', color: '#38bdf8',
-        backgroundColor: '#1e293b', padding: { x: 10, y: 5 }
-      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-      prevBtn.on('pointerdown', () => this.showEngineShopModal(carId, safePage - 1));
-      modal.add(prevBtn);
-    }
-
-    const closeBtn = this.add.text(cx, cy + panelH / 2 - 26, `CLOSE (${safePage + 1}/${totalPages})`, {
-      fontSize: '12px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#94a3b8',
-      backgroundColor: '#1e293b', padding: { x: 14, y: 5 }
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    closeBtn.on('pointerdown', () => {
-      modal.destroy(true);
-      this.engineModal = null;
-    });
-    modal.add(closeBtn);
-
-    if (safePage < totalPages - 1) {
-      const nextBtn = this.add.text(cx + 120, cy + panelH / 2 - 26, 'NEXT >', {
-        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', color: '#38bdf8',
-        backgroundColor: '#1e293b', padding: { x: 10, y: 5 }
-      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-      nextBtn.on('pointerdown', () => this.showEngineShopModal(carId, safePage + 1));
-      modal.add(nextBtn);
-    }
-  }
-
-  swapTurbo() {
-    const carIds = save.getOwnedCarIds();
-    if (carIds.length === 0) return;
-    const carId = getCurrentCarId() || carIds[0];
-    this.showTurboShopModal(carId);
-  }
-
-  showTurboShopModal(carId) {
-    if (this.turboModal) {
-      this.turboModal.destroy(true);
-      this.turboModal = null;
-    }
-    const { width, height } = this.cameras.main;
-    const cx = width / 2;
-    const cy = height / 2;
-    const modal = this.add.container(0, 0).setDepth(200).setScrollFactor(0);
-    this.turboModal = modal;
-
-    const backdrop = this.add.rectangle(cx, cy, width, height, 0x000000, 0.78).setInteractive();
-    backdrop.on('pointerdown', () => {
-      modal.destroy(true);
-      this.turboModal = null;
-    });
-    modal.add(backdrop);
-
-    const panelW = Math.min(540, width - 40);
-    const panelH = 400;
-    const panel = this.add.graphics();
-    panel.fillStyle(0x0a0f1d, 0.97);
-    panel.fillRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 12);
-    panel.lineStyle(2, 0xc084fc, 1);
-    panel.strokeRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 12);
-    modal.add(panel);
-
-    modal.add(this.add.text(cx, cy - panelH / 2 + 24, 'PIXEL TURBO SHOP & INSTALL', {
-      fontSize: '18px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#c084fc'
-    }).setOrigin(0.5));
-
-    const ownedTurbos = save.getOwnedTurboIds();
-    const installedId = save.getInstalledTurboForCar(carId);
-    const turbos = this.parts.turbos || [];
-
-    turbos.forEach((turbo, idx) => {
-      const ry = cy - 125 + idx * 50;
-      const owned = ownedTurbos.includes(turbo.id);
-      const installed = installedId === turbo.id;
-
-      // Pixel-art turbo snail sprite
-      const tKey = getTurboSpriteKey(turbo);
-      if (this.textures.exists(tKey)) {
-        modal.add(this.add.image(cx - panelW / 2 + 38, ry, tKey).setScale(0.85));
-      }
-
-      const label = `${turbo.name} (x${turbo.powerMultiplier} boost, ${turbo.lag}s lag)`;
-      modal.add(this.add.text(cx - panelW / 2 + 70, ry, label, {
-        fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0'
-      }).setOrigin(0, 0.5));
-
-      const actionLabel = installed ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY $${turbo.price.toLocaleString()}`;
-      const actionBg = installed ? '#1e293b' : owned ? '#0284c7' : '#047857';
-      const btn = this.add.text(cx + panelW / 2 - 20, ry, actionLabel, {
-        fontSize: '11px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
-        backgroundColor: actionBg, padding: { x: 10, y: 5 }
-      }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
-
-      btn.on('pointerdown', () => {
-        if (installed) return;
-        if (!owned) {
-          const money = save.getMoney();
-          if (money < turbo.price) {
-            this.showNotification('Not enough money for turbo', '#ef4444');
-            return;
-          }
-          save.setMoney(money - turbo.price);
-          save.addOwnedTurbo(turbo.id);
-        }
-        save.setInstalledTurboForCar(carId, turbo.id);
-        this.updateMoneyDisplay();
-        this.updateTurboDisplay();
-        this.showNotification(`Installed ${turbo.name}`, '#c084fc');
-        this.showTurboShopModal(carId);
-      });
-      modal.add(btn);
-    });
-
-    const closeBtn = this.add.text(cx, cy + panelH / 2 - 24, 'CLOSE', {
-      fontSize: '13px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#94a3b8',
-      backgroundColor: '#1e293b', padding: { x: 18, y: 6 }
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    closeBtn.on('pointerdown', () => {
-      modal.destroy(true);
-      this.turboModal = null;
-    });
-    modal.add(closeBtn);
-  }
-
-  switchCar() {
-    const owned = save.getOwnedCarIds();
-    if (owned.length === 0) return;
-    let current = getCurrentCarId();
-    if (!current) {
-      setCurrentCarId(owned[0]);
-      return;
-    }
-    const idx = owned.indexOf(current);
-    const next = owned[(idx + 1) % owned.length];
-    setCurrentCarId(next);
-    this.updateCarsDisplay();
-    this.updateEngineDisplay();
-    this.updateTurboDisplay();
-    this.updateInstalledUpgradesDisplay();
-    this.refreshUpgradeShop();
-    if (this.workshop) {
-      const wheelColor = getWheelById(save.getCarWheelStyle(next)).color;
-      this.workshop.updateCar(next, save.getCarPaint(next), save.getCarBodyStyle(next), wheelColor);
-    }
+    this.showNotification(`Installed ${upgrade.name}!`, '#22c55e');
+    this.refreshAllDisplays(false);
+    this.renderActiveTabContent(false);
   }
 
   buyCar(car) {
-    if (save.getOwnedCarIds().includes(car.id)) return;
-    const defaultEngine = this.parts.engines.find((e) => e.id === car.defaultEngine);
-    const currentMoney = save.getMoney();
-    if (currentMoney < car.price) {
-      this.showNotification('Not enough money to buy car', '#ef4444');
+    if (save.getOwnedCarIds().includes(car.id)) {
+      this.selectCar(car.id);
       return;
     }
+    const currentMoney = save.getMoney();
+    if (currentMoney < car.price) {
+      if (this.sfx) this.sfx.error();
+      this.showNotification(`Need $${(car.price - currentMoney).toLocaleString()} more for ${car.name}`, '#ef4444');
+      return;
+    }
+    const defaultEngine = this.parts.engines.find((e) => e.id === car.defaultEngine) || this.parts.engines[0];
     const owned = save.getOwnedCarIds();
     owned.push(car.id);
     save.setOwnedCarIds(owned);
     save.setInstalledEngineForCar(car.id, defaultEngine.id);
-    const ownedEngines = save.getOwnedEngineIds();
-    if (!ownedEngines.includes(defaultEngine.id)) {
-      ownedEngines.push(defaultEngine.id);
-      save.setOwnedEngineIds(ownedEngines);
-    }
+    save.addOwnedEngine(defaultEngine.id);
     save.setEngineHealth(car.id, 100);
     save.setCurrentCarId(car.id);
     save.setMoney(currentMoney - car.price);
 
-    this.updateMoneyDisplay();
-    this.updateCarsDisplay();
-    this.updateEngineDisplay();
-    this.updateTurboDisplay();
-    this.updateInstalledUpgradesDisplay();
-    this.refreshUpgradeShop();
-    this.refreshCarShop();
-    if (this.workshop) this.workshop.updateCar(car.id);
-    this.showNotification(`Purchased ${car.name}!`, '#22c55e');
     if (this.sfx) this.sfx.purchase();
+    this.showNotification(`Purchased ${car.name}!`, '#22c55e');
+    this.refreshAllDisplays(true);
+    this.renderSubTabBar();
+    this.renderActiveTabContent(false);
   }
 
-  sellCar(car) {
+  promptSellCar(car) {
     const ownedCars = save.getOwnedCarIds();
     if (!ownedCars.includes(car.id) || ownedCars.length <= 1) {
-      this.showNotification('Cannot sell your only car', '#ef4444');
+      if (this.sfx) this.sfx.error();
+      this.showNotification('Cannot sell your only car!', '#ef4444');
       return;
     }
-    const confirmSale = window.confirm(`Sell ${car.name} for money?`);
-    if (!confirmSale) return;
     const partsValue = this.calculateInstalledPartsValue(car.id);
     const sellPrice = Math.round(car.price * 0.7 + partsValue * 0.5);
+    this.showConfirmModal(
+      `SELL ${car.name.toUpperCase()}?`,
+      `You will receive $${sellPrice.toLocaleString()} (70% car + 50% installed parts).`,
+      'SELL CAR',
+      0xdc2626,
+      () => this.executeSellCar(car, sellPrice)
+    );
+  }
+
+  executeSellCar(car, sellPrice) {
+    const ownedCars = save.getOwnedCarIds();
+    if (!ownedCars.includes(car.id) || ownedCars.length <= 1) return;
+
     save.setMoney(save.getMoney() + sellPrice);
     const newOwned = ownedCars.filter((id) => id !== car.id);
     save.setOwnedCarIds(newOwned);
@@ -1126,21 +2121,13 @@ export default class GarageScene extends Phaser.Scene {
     save.setInstalledEngineForCar(car.id, null);
     save.setInstalledTurboForCar(car.id, null);
     save.setEngineHealth(car.id, 0);
+    ALL_SLOTS.forEach((s) => save.setInstalledUpgradeForCar(car.id, s, null));
 
-    const slots = ['intake', 'exhaust', 'ECU', 'engineInternal', 'forcedInduction',
-      'fuelSystem', 'engineManagement', 'flywheel', 'transmission', 'tires',
-      'weight', 'suspension', 'aero', 'brakes', 'finalDrive', 'nitrous'];
-    slots.forEach((s) => save.setInstalledUpgradeForCar(car.id, s, null));
-
-    this.updateMoneyDisplay();
-    this.updateCarsDisplay();
-    this.updateEngineDisplay();
-    this.updateTurboDisplay();
-    this.updateInstalledUpgradesDisplay();
-    this.refreshUpgradeShop();
-    this.refreshCarShop();
-    if (this.workshop) this.workshop.updateCar(getCurrentCarId());
-    this.showNotification(`Sold ${car.name} for $${sellPrice}`, '#22c55e');
+    if (this.sfx) this.sfx.purchase();
+    this.showNotification(`Sold ${car.name} for $${sellPrice.toLocaleString()}`, '#22c55e');
+    this.refreshAllDisplays(true);
+    this.renderSubTabBar();
+    this.renderActiveTabContent(false);
   }
 
   calculateInstalledPartsValue(carId) {
@@ -1155,10 +2142,7 @@ export default class GarageScene extends Phaser.Scene {
       const turbo = this.parts.turbos.find((t) => t.id === turboId);
       if (turbo) value += turbo.price;
     }
-    const slots = ['intake', 'exhaust', 'ECU', 'engineInternal', 'forcedInduction',
-      'fuelSystem', 'engineManagement', 'flywheel', 'transmission', 'tires',
-      'weight', 'suspension', 'aero', 'brakes', 'finalDrive', 'nitrous'];
-    slots.forEach((slot) => {
+    ALL_SLOTS.forEach((slot) => {
       const upgradeId = save.getInstalledUpgradeForCar(carId, slot);
       if (upgradeId) {
         const upgrade = this.parts.upgrades.find((u) => u.id === upgradeId);
@@ -1168,525 +2152,77 @@ export default class GarageScene extends Phaser.Scene {
     return value;
   }
 
-  // ============ PAINT & LIVERY SHOP ============
-  createPaintShop() {
-    const { width } = this.cameras.main;
-    const isMobile = width < 760;
-    const x = isMobile ? 12 : 340;
-    const y = isMobile ? 1315 : 520;
-    const w = isMobile ? width - 24 : 300;
-    const h = 130;
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0a0f1d, 0.88);
-    bg.fillRoundedRect(x, y, w, h, 8);
-    bg.lineStyle(1, 0x1e293b, 1);
-    bg.strokeRoundedRect(x, y, w, h, 8);
-    this.add.text(x + w / 2, y + 12, 'PAINT & LIVERY', {
-      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
-    }).setOrigin(0.5);
-    const current = getCurrentCarId();
-    if (!current) {
-      this.add.text(x + 15, y + 34, 'No car selected', { 
-      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8' });
-      return;
-    }
-    const paints = [
-      { name: 'Amber Gold', color: 0xd97706 },
-      { name: 'Sky Blue', color: 0x0284c7 },
-      { name: 'Crimson Red', color: 0xdc2626 },
-      { name: 'Emerald Green', color: 0x10b981 },
-      { name: 'Violet', color: 0x8b5cf6 },
-      { name: 'Midnight Black', color: 0x18181b },
-      { name: 'Alpine White', color: 0xffffff }
-    ];
-    const liveries = ['stock', 'racing', 'sponsor', 'matte', 'chrome'];
-    let yy = y + 34;
-    this.add.text(x + 15, yy, 'Paint Color:', { 
-      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0' });
-    paints.forEach((p, i) => {
-      const btn = this.add.rectangle(x + 15 + i * 32, yy + 16, 24, 14, p.color).setInteractive({ useHandCursor: true });
-      btn.on('pointerdown', () => {
-        save.setCarPaint(current, p.color);
-        save.setHasCustomPaint();
-        this.showNotification(`Paint: ${p.name}`, '#22c55e');
-        if (this.workshop) {
-          const wheelColor = getWheelById(save.getCarWheelStyle(current)).color;
-          this.workshop.updateCar(current, p.color, save.getCarBodyStyle(current), wheelColor);
-        }
-      });
-    });
-    yy += 40;
-    this.add.text(x + 15, yy, 'Livery:', { 
-      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0' });
-    liveries.forEach((l, i) => {
-      const btn = this.add.text(x + 15 + i * 42, yy + 16, l, {
-      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8', backgroundColor: '#0f172a', padding: { x: 3, y: 1 }
-      }).setInteractive({ useHandCursor: true });
-      btn.on('pointerdown', () => {
-        save.setCarLivery(current, l);
-        this.showNotification(`Livery: ${l}`, '#22c55e');
-      });
-    });
-  }
-
-  // ============ USED PARTS MARKET ============
-  createUsedPartsMarket() {
-    const { width } = this.cameras.main;
-    const x = 660;
-    const y = 310;
-    const w = width - x - 20;
-    const h = 340;
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0a0f1d, 0.88);
-    bg.fillRoundedRect(x, y, w, h, 8);
-    bg.lineStyle(1, 0x1e293b, 1);
-    bg.strokeRoundedRect(x, y, w, h, 8);
-    this.add.text(x + w / 2, y + 12, 'USED PARTS MARKET', {
-      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#f59e0b'
-    }).setOrigin(0.5);
-    this.add.text(x + 15, y + 34, 'Cheaper, worn parts (wear applied)', {
-      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8'
-    });
-    const current = getCurrentCarId();
-    if (!current) {
-      this.add.text(x + 15, y + 50, 'No car selected', { 
-      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8' });
-      return;
-    }
-    const slots = ['intake', 'exhaust', 'ECU', 'tires', 'weight', 'finalDrive', 'nitrous'];
-    let yy = y + 50;
-    this.usedPartsButtons = [];
-    slots.forEach((slot) => {
-      const available = this.parts.upgrades.filter(u => u.slot === slot);
-      if (available.length === 0) return;
-      const up = available[0];
-      const usedPrice = Math.floor(up.price * 0.6);
-      const usedWear = 40 + Math.floor(Math.random() * 40);
-      const btn = this.add.text(x + 15, yy, `${slot}: ${up.name} - $${usedPrice} (${usedWear}% wear)`, {
-      fontFamily: '"Chakra Petch", sans-serif', color: '#f59e0b', backgroundColor: '#0f172a', padding: { x: 3, y: 1 }
-      }).setInteractive({ useHandCursor: true });
-      btn.on('pointerdown', () => {
-        const money = save.getMoney();
-        if (money < usedPrice) {
-          this.showNotification('Not enough money', '#ef4444');
-          return;
-        }
-        save.setMoney(money - usedPrice);
-        save.setInstalledUpgradeForCar(current, slot, up.id);
-        save.setPartsWear(current, slot, usedWear);
-        this.showNotification(`Installed used ${up.name}`, '#22c55e');
-        this.refreshUpgradeShop();
-        this.updateMoneyDisplay();
-      });
-      this.usedPartsButtons.push(btn);
-      yy += 20;
-    });
-  }
-
-  refreshUsedPartsMarket() {
-    if (this.usedPartsButtons) {
-      this.usedPartsButtons.forEach(b => b.destroy());
-      this.usedPartsButtons = [];
-    }
-    this.createUsedPartsMarket();
-  }
-  // ============ AUCTION HOUSE ============
-  createAuctionHouse() {
-    const { width } = this.cameras.main;
-    const x = 340;
-    const y = 660;
-    const w = width - x - 20;
-    const h = 120;
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0a0f1d, 0.88);
-    bg.fillRoundedRect(x, y, w, h, 8);
-    bg.lineStyle(1, 0x1e293b, 1);
-    bg.strokeRoundedRect(x, y, w, h, 8);
-    this.add.text(x + w / 2, y + 12, 'AUCTION HOUSE (AI)', {
-      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#a855f7'
-    }).setOrigin(0.5);
-    const listings = save.getAuctionListings();
-    if (listings.length === 0) {
-      this.add.text(x + 15, y + 34, 'No listings available', { 
-      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8' });
-      this.seedAuctionListings();
-      return;
-    }
-    let yy = y + 34;
-    this.auctionButtons = [];
-    listings.slice(0, 4).forEach((listing, idx) => {
-      const car = this.parts.cars.find(c => c.id === listing.carId);
-      if (!car) return;
-      const btnText = `Buy ${car.name} - ₿${listing.price} (Rep ${listing.requiredRep || 0})`;
-      const canAfford = save.getMoney() >= listing.price && save.getReputation() >= (listing.requiredRep || 0);
-      const btn = this.add.text(x + 15, yy, btnText, {
-      fontFamily: '"Chakra Petch", sans-serif', color: canAfford ? '#22c55e' : '#ef4444',
-        backgroundColor: '#0f172a', padding: { x: 3, y: 1 }
-      }).setInteractive({ useHandCursor: true });
-      if (canAfford) {
-        btn.on('pointerdown', () => this.buyAuctionCar(idx, listing, car));
-      }
-      this.auctionButtons.push(btn);
-      yy += 18;
-    });
-  }
-
-  seedAuctionListings() {
-    const listings = [];
-    const aiCars = [2, 4, 6, 8];
-    aiCars.forEach((id, i) => {
-      const car = this.parts.cars.find(c => c.id === id);
-      if (car) {
-        listings.push({
-          carId: id, price: Math.floor(car.price * 0.8), requiredRep: i * 50,
-          seller: `AI_Seller_${id}`
-        });
-      }
-    });
-    save.setAuctionListings(listings);
-    this.createAuctionHouse();
-  }
-
-  buyAuctionCar(index, listing, car) {
-    const money = save.getMoney();
-    const rep = save.getReputation();
-    if (money < listing.price) { this.showNotification('Not enough money', '#ef4444'); return; }
-    if (rep < (listing.requiredRep || 0)) { this.showNotification('Need Rep ' + (listing.requiredRep || 0), '#ef4444'); return; }
-    save.setMoney(money - listing.price);
-    const owned = save.getOwnedCarIds();
-    if (!owned.includes(car.id)) owned.push(car.id);
-    save.setOwnedCarIds(owned);
-    save.setEngineHealth(car.id, 100);
-    save.setInstalledEngineForCar(car.id, car.defaultEngine);
-    save.removeAuctionListing(index);
-    this.showNotification('Won auction: ' + car.name + '!', '#22c55e');
-    this.updateMoneyDisplay();
-    this.updateCarsDisplay();
-    this.createAuctionHouse();
-  }
-
-  // ============ CAR COMPARISON TOOL ============
-  createCarComparison() {
-    const { width } = this.cameras.main;
-    const x = 20;
-    const y = 660;
-    const w = 300;
-    const h = 140;
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0a0f1d, 0.88);
-    bg.fillRoundedRect(x, y, w, h, 8);
-    bg.lineStyle(1, 0x1e293b, 1);
-    bg.strokeRoundedRect(x, y, w, h, 8);
-    this.add.text(x + w / 2, y + 12, 'COMPARE CARS', {
-      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15'
-    }).setOrigin(0.5);
-
-    const ownedCars = save.getOwnedCarIds();
-    if (ownedCars.length < 2) {
-      this.add.text(x + 15, y + 34, 'Own 2+ cars to compare', { 
-        fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8' });
-      return;
-    }
-
-    // Two dropdown selectors
-    this.compareCar1 = ownedCars[0];
-    this.compareCar2 = ownedCars[1];
-
-    const sel1 = this.add.text(x + 15, y + 30, `Car 1: ${this.parts.cars.find(c => c.id === this.compareCar1)?.name || ''}`, {
-      fontFamily: '"Chakra Petch", sans-serif', color: '#38bdf8',
-      backgroundColor: '#0f172a', padding: { x: 6, y: 3 }
-    }).setInteractive({ useHandCursor: true });
-    sel1.on('pointerdown', () => this.cycleCompareCar(1));
-
-    const sel2 = this.add.text(x + 15, y + 52, `Car 2: ${this.parts.cars.find(c => c.id === this.compareCar2)?.name || ''}`, {
-      fontFamily: '"Chakra Petch", sans-serif', color: '#38bdf8',
-      backgroundColor: '#0f172a', padding: { x: 6, y: 3 }
-    }).setInteractive({ useHandCursor: true });
-    sel2.on('pointerdown', () => this.cycleCompareCar(2));
-
-    // Compare button
-    const cmpBtn = this.add.text(x + w / 2, y + 78, 'COMPARE', {
-      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#22c55e',
-      backgroundColor: '#0f172a', padding: { x: 12, y: 6 }
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    cmpBtn.on('pointerdown', () => {
+  repairEngine(carId) {
+    const repairCost = 2000;
+    if (!save.getOwnedCarIds().includes(carId)) return;
+    if (save.getEngineHealth(carId) >= 100) {
       if (this.sfx) this.sfx.click();
-      this.showCarComparison(this.compareCar1, this.compareCar2);
-    });
-
-    // Stats display area
-    this.compareStatsText = this.add.text(x + 15, y + 100, '', {
-      fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8',
-      wordWrap: { width: w - 30 }
-    });
-  }
-
-  cycleCompareCar(slot) {
-    const ownedCars = save.getOwnedCarIds();
-    const current = slot === 1 ? this.compareCar1 : this.compareCar2;
-    const idx = ownedCars.indexOf(current);
-    const next = ownedCars[(idx + 1) % ownedCars.length];
-    if (slot === 1) this.compareCar1 = next;
-    else this.compareCar2 = next;
-    this.createCarComparison(); // Refresh
-  }
-
-  showCarComparison(carId1, carId2) {
-    if (this.compareModal) {
-      this.compareModal.destroy(true);
-      this.compareModal = null;
+      this.showNotification('Engine is already at 100% health!', '#38bdf8');
+      return;
     }
-
-    const car1 = this.parts.cars.find(c => c.id === carId1);
-    const car2 = this.parts.cars.find(c => c.id === carId2);
-    if (!car1 || !car2) return;
-
-    const getBuiltStats = (carDef) => {
-      const engId = save.getInstalledEngineForCar(carDef.id) || carDef.defaultEngine;
-      const slots = ['intake', 'exhaust', 'ECU', 'engineInternal', 'forcedInduction',
-        'fuelSystem', 'engineManagement', 'flywheel', 'transmission', 'tires',
-        'weight', 'suspension', 'aero', 'brakes', 'finalDrive', 'nitrous'];
-      const ups = [];
-      for (const slot of slots) {
-        const uid = save.getInstalledUpgradeForCar(carDef.id, slot);
-        if (uid) {
-          const found = this.parts.upgrades.find(u => u.id === uid);
-          if (found) ups.push(found);
-        }
-      }
-      return buildCar(this.parts, carDef.id, engId, ups, save.getCarTuning(carDef.id), save.getEngineHealth(carDef.id));
-    };
-
-    const s1 = getBuiltStats(car1);
-    const s2 = getBuiltStats(car2);
-    const estTopSpeed = (s) => Math.round((s.redline / (60 * s.gearRatios[s.gearRatios.length - 1] * 3.7)) * (2 * Math.PI * 0.33) * 3.6);
-
-    const { width, height } = this.cameras.main;
-    const cx = width / 2;
-    const cy = height / 2;
-
-    const modal = this.add.container(0, 0).setDepth(200).setScrollFactor(0);
-    this.compareModal = modal;
-
-    const overlay = this.add.rectangle(cx, cy, width, height, 0x000000, 0.85)
-      .setInteractive({ useHandCursor: true });
-    overlay.on('pointerdown', () => {
-      modal.destroy(true);
-      this.compareModal = null;
-    });
-    modal.add(overlay);
-
-    const panel = this.add.graphics();
-    panel.fillStyle(0x0a0f1d, 0.96);
-    panel.fillRoundedRect(cx - 250, cy - 180, 500, 360, 12);
-    panel.lineStyle(2, 0x38bdf8, 1);
-    panel.strokeRoundedRect(cx - 250, cy - 180, 500, 360, 12);
-    modal.add(panel);
-
-    modal.add(this.add.text(cx, cy - 158, 'CAR COMPARISON', {
-      fontSize: '18px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold',
-      color: '#facc15'
-    }).setOrigin(0.5));
-
-    const col1 = cx - 190;
-    const col2 = cx + 10;
-    const col3 = cx + 170;
-    let rowY = cy - 125;
-
-    modal.add(this.add.text(col1, rowY, car1.name, {
-      fontSize: '14px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
-    }).setOrigin(0, 0.5));
-    modal.add(this.add.text(col2, rowY, car2.name, {
-      fontSize: '14px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
-    }).setOrigin(0, 0.5));
-    modal.add(this.add.text(col3, rowY, 'STAT', {
-      fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#94a3b8'
-    }).setOrigin(0, 0.5));
-    rowY += 26;
-
-    const stats = [
-      { label: 'HP', v1: Math.round(s1.power), v2: Math.round(s2.power), higherBetter: true },
-      { label: 'Torque', v1: Math.round(s1.torque), v2: Math.round(s2.torque), higherBetter: true },
-      { label: 'Weight', v1: Math.round(s1.weight), v2: Math.round(s2.weight), higherBetter: false },
-      { label: 'Gears', v1: s1.gearRatios.length, v2: s2.gearRatios.length, higherBetter: true },
-      { label: 'Est. Top', v1: estTopSpeed(s1), v2: estTopSpeed(s2), higherBetter: true, suffix: ' km/h' },
-      { label: 'Price', v1: `$${car1.price}`, v2: `$${car2.price}` },
-    ];
-
-    stats.forEach(s => {
-      const suffix = s.suffix || '';
-      const c1 = typeof s.v1 === 'number' ? `${s.v1}${suffix}` : s.v1;
-      const c2 = typeof s.v2 === 'number' ? `${s.v2}${suffix}` : s.v2;
-      const isNum = typeof s.v1 === 'number' && typeof s.v2 === 'number';
-      const better1 = isNum && (s.higherBetter ? s.v1 > s.v2 : s.v1 < s.v2);
-      const better2 = isNum && (s.higherBetter ? s.v2 > s.v1 : s.v2 < s.v1);
-
-      modal.add(this.add.text(col1, rowY, c1, {
-        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif',
-        color: better1 ? '#22c55e' : better2 ? '#ef4444' : '#e2e8f0'
-      }));
-      modal.add(this.add.text(col2, rowY, c2, {
-        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif',
-        color: better2 ? '#22c55e' : better1 ? '#ef4444' : '#e2e8f0'
-      }));
-      modal.add(this.add.text(col3, rowY, s.label, {
-        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', color: '#64748b'
-      }));
-      rowY += 24;
-    });
-
-    rowY += 8;
-    const eng1 = save.getInstalledEngineForCar(carId1) || car1.defaultEngine;
-    const eng2 = save.getInstalledEngineForCar(carId2) || car2.defaultEngine;
-    const e1 = this.parts.engines.find(e => e.id === eng1);
-    const e2 = this.parts.engines.find(e => e.id === eng2);
-    modal.add(this.add.text(col1, rowY, e1 ? e1.name.slice(0, 18) : 'N/A', {
-      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#facc15'
-    }));
-    modal.add(this.add.text(col2, rowY, e2 ? e2.name.slice(0, 18) : 'N/A', {
-      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#facc15'
-    }));
-    modal.add(this.add.text(col3, rowY, 'Engine', {
-      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#64748b'
-    }));
-    rowY += 22;
-
-    const turb1 = save.getInstalledTurboForCar(carId1);
-    const turb2 = save.getInstalledTurboForCar(carId2);
-    const t1 = this.parts.turbos.find(t => t.id === turb1);
-    const t2 = this.parts.turbos.find(t => t.id === turb2);
-    modal.add(this.add.text(col1, rowY, t1 ? t1.name : 'None', {
-      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#c084fc'
-    }));
-    modal.add(this.add.text(col2, rowY, t2 ? t2.name : 'None', {
-      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#c084fc'
-    }));
-    modal.add(this.add.text(col3, rowY, 'Turbo', {
-      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#64748b'
-    }));
-
-    modal.add(this.add.text(cx, cy + 150, 'CLICK ANYWHERE TO CLOSE', {
-      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#94a3b8'
-    }).setOrigin(0.5));
-  }
-
-  // ============ BUILD PRESETS ============
-  createBuildPresets() {
-    const { width } = this.cameras.main;
-    const x = width - 320;
-    const y = 660;
-    const w = 300;
-    const h = 140;
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0a0f1d, 0.88);
-    bg.fillRoundedRect(x, y, w, h, 8);
-    bg.lineStyle(1, 0x1e293b, 1);
-    bg.strokeRoundedRect(x, y, w, h, 8);
-    this.add.text(x + w / 2, y + 12, 'ENGINE BUILD PRESETS', {
-      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#a855f7'
-    }).setOrigin(0.5);
-
-    const presets = save.getBuildPresets();
-    if (presets.length === 0) {
-      this.add.text(x + 15, y + 34, 'No saved presets', { 
-        fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8' });
-    } else {
-      let yy = y + 30;
-      presets.slice(0, 3).forEach((preset, idx) => {
-        const btn = this.add.text(x + 15, yy, `📋 ${preset.name}`, {
-          fontFamily: '"Chakra Petch", sans-serif', color: '#a855f7',
-          backgroundColor: '#0f172a', padding: { x: 6, y: 3 }
-        }).setInteractive({ useHandCursor: true });
-        btn.on('pointerdown', () => {
-          if (this.sfx) this.sfx.click();
-          this.loadBuildPreset(preset);
-        });
-        yy += 22;
-      });
+    const currentMoney = save.getMoney();
+    if (currentMoney < repairCost) {
+      if (this.sfx) this.sfx.error();
+      this.showNotification(`Need $${repairCost.toLocaleString()} to repair engine`, '#ef4444');
+      return;
     }
-
-    // Save preset button
-    const saveBtn = this.add.text(x + 15, y + 80, '💾 SAVE CURRENT BUILD', {
-      fontFamily: '"Chakra Petch", sans-serif', color: '#22c55e',
-      backgroundColor: '#0f172a', padding: { x: 6, y: 3 }
-    }).setInteractive({ useHandCursor: true });
-    saveBtn.on('pointerdown', () => {
-      if (this.sfx) this.sfx.click();
-      this.saveBuildPreset();
-    });
-
-    // Share preset button
-    const shareBtn = this.add.text(x + 15, y + 100, '🔗 SHARE PRESET', {
-      fontFamily: '"Chakra Petch", sans-serif', color: '#38bdf8',
-      backgroundColor: '#0f172a', padding: { x: 6, y: 3 }
-    }).setInteractive({ useHandCursor: true });
-    shareBtn.on('pointerdown', () => {
-      if (this.sfx) this.sfx.click();
-      this.shareBuildPreset();
-    });
+    save.setEngineHealth(carId, 100);
+    save.setMoney(currentMoney - repairCost);
+    if (this.sfx) this.sfx.purchase();
+    this.showNotification(`Engine repaired to 100% (-$${repairCost.toLocaleString()})`, '#22c55e');
+    this.refreshAllDisplays(false);
   }
 
   saveBuildPreset() {
-    const currentCar = save.getCurrentCarId();
+    const currentCar = getCurrentCarId();
+    const carName = this.parts.cars.find((c) => c.id === currentCar)?.name || 'Custom';
+    const presets = save.getBuildPresets();
+    const sameCarCount = presets.filter((p) => p.carId === currentCar).length + 1;
+
     const preset = {
-      name: `${this.parts.cars.find(c => c.id === currentCar)?.name || 'Unknown'} Build`,
+      name: `${carName} Spec #${sameCarCount}`,
       carId: currentCar,
       engine: save.getInstalledEngineForCar(currentCar),
       turbo: save.getInstalledTurboForCar(currentCar),
       upgrades: {},
       tuning: save.getCarTuning(currentCar),
     };
-
-    const slots = ['intake', 'exhaust', 'ECU', 'engineInternal', 'forcedInduction',
-      'fuelSystem', 'engineManagement', 'flywheel', 'transmission', 'tires',
-      'weight', 'suspension', 'aero', 'brakes', 'finalDrive', 'nitrous'];
-    slots.forEach(slot => {
+    ALL_SLOTS.forEach((slot) => {
       const up = save.getInstalledUpgradeForCar(currentCar, slot);
       if (up) preset.upgrades[slot] = up;
     });
 
-    // Ask for name
-    const name = prompt('Enter preset name:', preset.name);
-    if (!name) return;
-    preset.name = name;
-
-    const presets = save.getBuildPresets();
     presets.push(preset);
     save.setBuildPresets(presets);
-    this.showNotification('Build preset saved!', '#22c55e');
-    this.createBuildPresets();
+    if (this.sfx) this.sfx.purchase();
+    this.showNotification(`Saved "${preset.name}"!`, '#22c55e');
+    this.renderActiveTabContent(false);
   }
 
   loadBuildPreset(preset) {
-    const currentCar = save.getCurrentCarId();
+    const currentCar = getCurrentCarId();
     if (preset.carId !== currentCar) {
-      this.showNotification(`Preset is for ${preset.name}, not your current car`, '#ef4444');
+      if (this.sfx) this.sfx.error();
+      const targetCar = this.parts.cars.find((c) => c.id === preset.carId);
+      this.showNotification(`Switch to ${targetCar?.name || 'matching car'} to load this preset`, '#ef4444');
       return;
     }
-
     if (preset.engine) save.setInstalledEngineForCar(currentCar, preset.engine);
-    if (preset.turbo) save.setInstalledTurboForCar(currentCar, preset.turbo);
+    if (preset.turbo !== undefined) save.setInstalledTurboForCar(currentCar, preset.turbo);
     if (preset.tuning) save.setCarTuning(currentCar, preset.tuning);
-
-    const slots = ['intake', 'exhaust', 'ECU', 'engineInternal', 'forcedInduction',
-      'fuelSystem', 'engineManagement', 'flywheel', 'transmission', 'tires',
-      'weight', 'suspension', 'aero', 'brakes', 'finalDrive', 'nitrous'];
-    slots.forEach(slot => {
-      if (preset.upgrades[slot]) {
+    ALL_SLOTS.forEach((slot) => {
+      if (preset.upgrades && preset.upgrades[slot]) {
         save.setInstalledUpgradeForCar(currentCar, slot, preset.upgrades[slot]);
       }
     });
-
+    if (this.sfx) this.sfx.purchase();
     this.showNotification(`Loaded preset: ${preset.name}`, '#22c55e');
-    this.updateEngineDisplay();
-    this.updateTurboDisplay();
-    this.updateInstalledUpgradesDisplay();
-    this.refreshUpgradeShop();
-    this.createBuildPresets();
+    this.refreshAllDisplays(true);
+    this.renderActiveTabContent(false);
   }
 
   shareBuildPreset() {
-    const currentCar = save.getCurrentCarId();
+    const currentCar = getCurrentCarId();
     const preset = {
       carId: currentCar,
       engine: save.getInstalledEngineForCar(currentCar),
@@ -1694,79 +2230,184 @@ export default class GarageScene extends Phaser.Scene {
       upgrades: {},
       tuning: save.getCarTuning(currentCar),
     };
-
-    const slots = ['intake', 'exhaust', 'ECU', 'engineInternal', 'forcedInduction',
-      'fuelSystem', 'engineManagement', 'flywheel', 'transmission', 'tires',
-      'weight', 'suspension', 'aero', 'brakes', 'finalDrive', 'nitrous'];
-    slots.forEach(slot => {
+    ALL_SLOTS.forEach((slot) => {
       const up = save.getInstalledUpgradeForCar(currentCar, slot);
       if (up) preset.upgrades[slot] = up;
     });
-
-    // Encode as base64 string
     const encoded = btoa(JSON.stringify(preset));
-    const shareText = `Drag Racing Build: ${encoded}`;
+    const shareText = `Street Racing Drag Build: ${encoded}`;
 
-    // Try Web Share API, fallback to clipboard
     if (navigator.share) {
       navigator.share({ text: shareText }).catch(() => {});
-    } else {
+    } else if (navigator.clipboard) {
       navigator.clipboard.writeText(shareText).then(() => {
         this.showNotification('Build code copied to clipboard!', '#38bdf8');
       }).catch(() => {
-        this.showNotification('Failed to copy build code', '#ef4444');
+        this.showNotification('Could not copy build code', '#ef4444');
       });
+    } else {
+      this.showNotification('Build code ready!', '#38bdf8');
     }
   }
 
-  // ============ VEHICLE TRADING ============
-  createVehicleTrading() {
-    const { width } = this.cameras.main;
-    const x = width - 320;
-    const y = 795;
-    const w = 300;
-    const h = 120;
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0a0f1d, 0.88);
-    bg.fillRoundedRect(x, y, w, h, 8);
-    bg.lineStyle(1, 0x1e293b, 1);
-    bg.strokeRoundedRect(x, y, w, h, 8);
-    this.add.text(x + w / 2, y + 12, 'QUICK GARAGE SWITCH', {
-      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+  // =========================================================================
+  // UI HELPERS (GLOSSY 3D BUTTONS, CONFIRMATION MODAL, HIGH-DEPTH TOAST)
+  // =========================================================================
+  makePillButton(x, y, w, h, label, textColor, fillColor, borderColor, onClick, depth = 95, fontSize = '12px') {
+    const container = this.add.container(x, y).setDepth(depth);
+    const g = this.add.graphics();
+    const draw = (pressed) => {
+      g.clear();
+      g.fillStyle(0x02040a, 0.55);
+      g.fillRoundedRect(0, pressed ? 1 : 3, w, h, 9);
+      g.fillStyle(fillColor, 0.96);
+      g.fillRoundedRect(0, 0, w, h, 9);
+      g.fillStyle(0xffffff, pressed ? 0.16 : 0.1);
+      g.fillRoundedRect(3, 2, w - 6, Math.max(7, Math.floor(h * 0.28)), 5);
+      g.lineStyle(1.5, borderColor, 0.95);
+      g.strokeRoundedRect(0, 0, w, h, 9);
+    };
+    draw(false);
+
+    const hit = this.add.rectangle(w / 2, h / 2, w, h, 0x000000, 0).setInteractive({ useHandCursor: true });
+    const txt = this.add.text(w / 2, h / 2, label, {
+      fontSize,
+      fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
+      color: textColor,
+      align: 'center',
     }).setOrigin(0.5);
-    const ownedCars = save.getOwnedCarIds();
-    const current = getCurrentCarId();
-    const tradeables = ownedCars.filter(id => id !== current && ownedCars.length > 1);
-    if (tradeables.length === 0) {
-      this.add.text(x + 15, y + 34, 'Buy more cars to switch here', {
-        fontFamily: '"Chakra Petch", sans-serif', fontSize: '11px', color: '#94a3b8'
-      });
-      return;
+
+    hit.on('pointerdown', () => draw(true));
+    hit.on('pointerup', () => { draw(false); onClick(); });
+    hit.on('pointerout', () => draw(false));
+
+    container.add([g, hit, txt]);
+    return container;
+  }
+
+  addScrollActionButton(x, y, w, h, label, textColor, fillColor, borderColor, onTap) {
+    const g = this.add.graphics();
+    g.fillStyle(fillColor, 0.96);
+    g.fillRoundedRect(x, y, w, h, 8);
+    g.fillStyle(0xffffff, 0.1);
+    g.fillRoundedRect(x + 3, y + 2, w - 6, Math.max(6, Math.floor(h * 0.28)), 4);
+    g.lineStyle(1.4, borderColor, 0.95);
+    g.strokeRoundedRect(x, y, w, h, 8);
+
+    const hit = this.add.rectangle(x + w / 2, y + h / 2, w, h, 0x000000, 0);
+    this.bindScrollTap(hit, onTap);
+    hit.on('pointerover', () => g.setAlpha(0.84));
+    hit.on('pointerout', () => g.setAlpha(1));
+
+    const txt = this.add.text(x + w / 2, y + h / 2, label, {
+      fontSize: label.includes('\n') ? '10.5px' : '11.5px',
+      fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
+      color: textColor,
+      align: 'center',
+      lineSpacing: 1,
+    }).setOrigin(0.5);
+
+    this.scrollContainer.add([g, hit, txt]);
+    return hit;
+  }
+
+  showConfirmModal(title, message, confirmLabel, confirmFill, onConfirm) {
+    if (this.confirmModal) {
+      this.confirmModal.destroy(true);
+      this.confirmModal = null;
     }
-    let yy = y + 34;
-    this.tradeButtons = [];
-    tradeables.forEach((id) => {
-      const car = this.parts.cars.find(c => c.id === id);
-      if (!car) return;
-      const btn = this.add.text(x + 15, yy, 'Switch to ' + car.name, {
-        fontFamily: '"Chakra Petch", sans-serif', fontSize: '11px', color: '#38bdf8', backgroundColor: '#0f172a', padding: { x: 4, y: 2 }
-      }).setInteractive({ useHandCursor: true });
-      btn.on('pointerdown', () => {
-        setCurrentCarId(id);
-        this.showNotification('Switched to ' + car.name, '#22c55e');
-        this.updateCarsDisplay();
-        this.updateEngineDisplay();
-        this.updateTurboDisplay();
-        this.updateInstalledUpgradesDisplay();
-        this.refreshUpgradeShop();
-        if (this.workshop) {
-          const wheelColor = getWheelById(save.getCarWheelStyle(id)).color;
-          this.workshop.updateCar(id, save.getCarPaint(id), save.getCarBodyStyle(id), wheelColor);
-        }
+    const { width, height } = this.cameras.main;
+    const cx = width / 2;
+    const cy = height / 2;
+    const modal = this.add.container(0, 0).setDepth(300);
+    this.confirmModal = modal;
+
+    const backdrop = this.add.rectangle(cx, cy, width, height, 0x020617, 0.8).setInteractive();
+    backdrop.on('pointerdown', () => {
+      modal.destroy(true);
+      this.confirmModal = null;
+    });
+    modal.add(backdrop);
+
+    const pw = Math.min(380, width - 32);
+    const ph = 190;
+    const card = this.add.graphics();
+    card.fillStyle(0x091020, 0.98);
+    card.fillRoundedRect(cx - pw / 2, cy - ph / 2, pw, ph, 12);
+    card.lineStyle(2, 0x38bdf8, 0.95);
+    card.strokeRoundedRect(cx - pw / 2, cy - ph / 2, pw, ph, 12);
+    modal.add(card);
+
+    modal.add(this.add.text(cx, cy - 54, title, {
+      fontSize: '18px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15',
+    }).setOrigin(0.5));
+
+    modal.add(this.add.text(cx, cy - 10, message, {
+      fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', color: '#cbd5e1',
+      align: 'center', wordWrap: { width: pw - 36 },
+    }).setOrigin(0.5));
+
+    const btnW = Math.floor((pw - 44) / 2);
+    const btnY = cy + 32;
+
+    const cancelBtn = this.makePillButton(cx - pw / 2 + 16, btnY, btnW, 42, 'CANCEL', '#e2e8f0', 0x1e293b, 0x475569, () => {
+      modal.destroy(true);
+      this.confirmModal = null;
+    }, 305, '13px');
+    const okBtn = this.makePillButton(cx + 6, btnY, btnW, 42, confirmLabel, '#ffffff', confirmFill, 0xfca5a5, () => {
+      modal.destroy(true);
+      this.confirmModal = null;
+      onConfirm();
+    }, 305, '13px');
+
+    modal.add([cancelBtn, okBtn]);
+  }
+
+  showNotification(text, color = '#22c55e') {
+    if (this.notifTimer) {
+      this.notifTimer.remove();
+      this.notifTimer = null;
+    }
+    if (this.notifContainer) {
+      this.notifContainer.destroy(true);
+      this.notifContainer = null;
+    }
+    const { width } = this.cameras.main;
+    const toast = this.add.container(width / 2, 68).setDepth(500);
+    this.notifContainer = toast;
+
+    const txt = this.add.text(0, 0, text, {
+      fontSize: '12px',
+      fontFamily: '"Chakra Petch", sans-serif',
+      fontStyle: 'bold',
+      color,
+    }).setOrigin(0.5);
+
+    const bw = Math.min(width - 24, Math.max(180, txt.width + 28));
+    const bh = 32;
+    const bg = this.add.graphics();
+    bg.fillStyle(0x040711, 0.96);
+    bg.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
+    bg.lineStyle(1.5, Phaser.Display.Color.HexStringToColor(color).color, 0.9);
+    bg.strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 8);
+
+    toast.add([bg, txt]);
+    toast.setAlpha(0);
+    this.tweens.add({ targets: toast, alpha: 1, y: 74, duration: 140, ease: 'Cubic.easeOut' });
+
+    this.notifTimer = this.time.delayedCall(2200, () => {
+      if (!this.notifContainer) return;
+      this.tweens.add({
+        targets: this.notifContainer,
+        alpha: 0,
+        duration: 200,
+        onComplete: () => {
+          if (this.notifContainer) {
+            this.notifContainer.destroy(true);
+            this.notifContainer = null;
+          }
+        },
       });
-      this.tradeButtons.push(btn);
-      yy += 20;
     });
   }
 }
-
