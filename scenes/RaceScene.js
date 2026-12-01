@@ -111,7 +111,7 @@ export default class RaceScene extends Phaser.Scene {
       }
     }
 
-    const stats = buildCar(parts, selectedCar, selectedEngine.id, upgrades, save.getCarTuning(selectedCar), health);
+    const stats = buildCar(parts, selectedCar, selectedEngine.id, upgrades, save.getCarTuning(selectedCar), health, save.getCarChassis(selectedCar));
     stats.turbo = parts.turbos.find((turbo) => turbo.id === getInstalledTurboForCar(selectedCar)) || null;
     stats.pixelsPerMeter = this.pixelsPerMeter;
 
@@ -150,7 +150,7 @@ export default class RaceScene extends Phaser.Scene {
     const savedUiVol = save.getUiVolume();
     this.sfx.setUiVolume(savedUiVol / 100);
 
-    // Track & HUD - Apply visual settings & custom car paint
+    // Track & HUD - Apply visual settings, custom car paint & custom chassis body style
     this.raceTrack = new RaceTrack(this);
     const trackId = save.getTrack();
     const timeOfDay = save.getTimeOfDay();
@@ -160,6 +160,7 @@ export default class RaceScene extends Phaser.Scene {
     const chromaticEnabled = save.getChromaticAberration();
     this.reducedMotion = getReducedMotion();
 
+    this.raceTrack.customBodyStyle = save.getCarBodyStyle(selectedCar);
     const customPaint = save.getCarPaint(selectedCar);
     if (customPaint) {
       this.raceTrack.setCustomCarColor(customPaint);

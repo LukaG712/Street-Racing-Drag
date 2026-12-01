@@ -422,7 +422,7 @@ export class RaceTrack {
     this.carVisual.add(g);
 
     const carColor = this.customCarColor || 0xd97706;
-    const style = getCarStyleForId(this.scene?.carId || 1);
+    const style = this.customBodyStyle || getCarStyleForId(this.scene?.carId || 1);
     const texKey = createPixelCarTexture(this.scene, style, carColor, 2);
     if (texKey) {
       const carSprite = this.scene.add.image(0, -1, texKey).setOrigin(0.5);

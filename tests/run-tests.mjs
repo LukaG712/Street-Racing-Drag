@@ -273,8 +273,11 @@ test('pixelArt.js & crates.js: all 52 engines have pixel-art layouts, palettes, 
   } = await import('../pixelArt.js');
   const { CRATE_TIERS, rollCrateDrop, getCrateEnginesCatalog } = await import('../crates.js');
 
-  assert.equal(getCarStyleForId(1), 'coupe');
+  assert.equal(getCarStyleForId(1), 'hatch');
+  assert.equal(getCarStyleForId(2), 'roadster');
   assert.equal(getCarStyleForId(3), 'muscle');
+  assert.equal(getCarStyleForId(8), 'truck');
+  assert.equal(getCarStyleForId(9), 'wagon');
   assert.equal(getCarStyleForId(12), 'jdm');
   assert.equal(getCarStyleForId(14), 'supercar');
   assert.equal(getCarStyleForId(15), 'promod');
@@ -310,4 +313,23 @@ test('pixelArt.js & crates.js: all 52 engines have pixel-art layouts, palettes, 
       assert.ok(drop.label.length > 0);
     }
   }
+});
+
+test('chassis.js: chassis upgrades reduce weight, increase traction, and persist cleanly', async () => {
+  const { CHASSIS_UPGRADES, BODY_STYLES, getChassisById } = await import('../chassis.js');
+  assert.equal(CHASSIS_UPGRADES.length, 6);
+  assert.equal(BODY_STYLES.length, 10);
+
+  const stock = buildCar(partsData, 1, 1, [], null, 100, 'stock');
+  const promod = buildCar(partsData, 1, 1, [], null, 100, 'promod_frame');
+  assert.ok(promod.weight < stock.weight - 250, 'Pro-Mod chassis should significantly reduce car weight');
+  assert.ok(promod.traction > stock.traction + 0.2, 'Pro-Mod chassis should boost launch traction');
+  assert.equal(getChassisById('promod_frame').tier, 5);
+
+  save.addOwnedChassis('carbon_monocoque');
+  save.setCarChassis(1, 'carbon_monocoque');
+  save.setCarBodyStyle(1, 'wagon');
+  assert.equal(save.getCarChassis(1), 'carbon_monocoque');
+  assert.equal(save.getCarBodyStyle(1), 'wagon');
+  assert.ok(save.getOwnedChassisIds().includes('carbon_monocoque'));
 });

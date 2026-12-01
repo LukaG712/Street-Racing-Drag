@@ -6,7 +6,8 @@ import * as save from '../save.js';
 import { getCurrentCarId, setCurrentCarId } from '../save.js';
 import { GarageWorkshop } from '../garageWorkshop.js';
 import { buildCar } from '../carBuilder.js';
-import { registerCorePixelArt, getEngineSpriteKey, getTurboSpriteKey } from '../pixelArt.js';
+import { registerCorePixelArt, getEngineSpriteKey, getTurboSpriteKey, createPixelCarTexture, getCarStyleForId } from '../pixelArt.js';
+import { CHASSIS_UPGRADES, BODY_STYLES } from '../chassis.js';
 import SFX from '../sfx.js';
 
 export default class GarageScene extends Phaser.Scene {
@@ -58,7 +59,7 @@ export default class GarageScene extends Phaser.Scene {
 
     const curCar = getCurrentCarId();
     if (this.workshop && curCar) {
-      this.workshop.updateCar(curCar, save.getCarPaint(curCar));
+      this.workshop.updateCar(curCar, save.getCarPaint(curCar), save.getCarBodyStyle(curCar));
     }
 
     // Enable vertical scrolling if panels extend past viewport height
@@ -195,27 +196,32 @@ export default class GarageScene extends Phaser.Scene {
     const dockBg = this.add.rectangle(0, dockY - 26, width, 54, 0x060913, 0.92).setOrigin(0, 0).setScrollFactor(0).setDepth(55);
     dockBg.setStrokeStyle(1, 0x1e293b);
 
-    this.createDockButton(cx - 355, dockY, 'RACE', '#ffffff', '#0284c7', () => {
+    this.createDockButton(cx - 380, dockY, 'RACE', '#ffffff', '#0284c7', () => {
       this.scene.start('RaceScene');
     });
 
-    this.createDockButton(cx - 260, dockY, 'NEXT CAR', '#e2e8f0', '#1e293b', () => {
+    this.createDockButton(cx - 295, dockY, 'NEXT CAR', '#e2e8f0', '#1e293b', () => {
       this.switchCar();
     });
 
-    this.createDockButton(cx - 145, dockY, 'ENGINES', '#facc15', '#1e293b', () => {
+    this.createDockButton(cx - 190, dockY, 'ENGINES', '#facc15', '#1e293b', () => {
       this.swapEngine();
     });
 
-    this.createDockButton(cx - 30, dockY, 'TURBOS', '#c084fc', '#1e293b', () => {
+    this.createDockButton(cx - 90, dockY, 'TURBOS', '#c084fc', '#1e293b', () => {
       this.swapTurbo();
     });
 
-    this.createDockButton(cx + 85, dockY, 'CRATES', '#fbbf24', '#312e81', () => {
+    this.createDockButton(cx + 15, dockY, 'CHASSIS', '#38bdf8', '#1e293b', () => {
+      const current = getCurrentCarId();
+      if (current) this.showChassisShopModal(current, 'upgrades');
+    });
+
+    this.createDockButton(cx + 120, dockY, 'CRATES', '#fbbf24', '#312e81', () => {
       this.scene.start('CrateScene');
     });
 
-    this.createDockButton(cx + 205, dockY, 'DYNO LAB', '#22c55e', '#1e293b', () => {
+    this.createDockButton(cx + 225, dockY, 'DYNO', '#22c55e', '#1e293b', () => {
       this.scene.start('DynoScene', { carId: getCurrentCarId() });
     });
 
@@ -223,6 +229,156 @@ export default class GarageScene extends Phaser.Scene {
       const current = getCurrentCarId();
       if (current) this.repairEngine(current);
     });
+  }
+
+  showChassisShopModal(carId, activeTab = 'upgrades') {
+    if (this.chassisModal) {
+      this.chassisModal.destroy(true);
+      this.chassisModal = null;
+    }
+    const { width, height } = this.cameras.main;
+    const cx = width / 2;
+    const cy = height / 2;
+    const modal = this.add.container(0, 0).setDepth(200).setScrollFactor(0);
+    this.chassisModal = modal;
+
+    const backdrop = this.add.rectangle(cx, cy, width, height, 0x000000, 0.8).setInteractive();
+    backdrop.on('pointerdown', () => {
+      modal.destroy(true);
+      this.chassisModal = null;
+    });
+    modal.add(backdrop);
+
+    const panelW = Math.min(640, width - 36);
+    const panelH = 440;
+    const panel = this.add.graphics();
+    panel.fillStyle(0x0a0f1d, 0.98);
+    panel.fillRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 12);
+    panel.lineStyle(2, 0x38bdf8, 1);
+    panel.strokeRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 12);
+    modal.add(panel);
+
+    modal.add(this.add.text(cx, cy - panelH / 2 + 22, 'PIXEL CHASSIS & BODY SHOP', {
+      fontSize: '18px', fontFamily: '"Russo One", sans-serif', color: '#38bdf8'
+    }).setOrigin(0.5));
+
+    // Tabs: Chassis Upgrades | Body Silhouettes (10)
+    const tabY = cy - panelH / 2 + 54;
+    const upTab = this.add.text(cx - 110, tabY, 'CHASSIS UPGRADES', {
+      fontSize: '11px', fontFamily: '"Russo One", sans-serif',
+      color: activeTab === 'upgrades' ? '#0a0f1d' : '#94a3b8',
+      backgroundColor: activeTab === 'upgrades' ? '#38bdf8' : '#1e293b',
+      padding: { x: 12, y: 6 }
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    upTab.on('pointerdown', () => this.showChassisShopModal(carId, 'upgrades'));
+    modal.add(upTab);
+
+    const bodyTab = this.add.text(cx + 110, tabY, 'BODY STYLES (10)', {
+      fontSize: '11px', fontFamily: '"Russo One", sans-serif',
+      color: activeTab === 'bodies' ? '#0a0f1d' : '#94a3b8',
+      backgroundColor: activeTab === 'bodies' ? '#facc15' : '#1e293b',
+      padding: { x: 12, y: 6 }
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    bodyTab.on('pointerdown', () => this.showChassisShopModal(carId, 'bodies'));
+    modal.add(bodyTab);
+
+    if (activeTab === 'upgrades') {
+      const ownedChassis = save.getOwnedChassisIds();
+      const installedId = save.getCarChassis(carId);
+
+      CHASSIS_UPGRADES.forEach((ch, idx) => {
+        const ry = cy - 115 + idx * 48;
+        const owned = ownedChassis.includes(ch.id) || ch.price === 0;
+        const installed = installedId === ch.id;
+
+        modal.add(this.add.text(cx - panelW / 2 + 24, ry - 8, ch.name, {
+          fontSize: '12px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: ch.accentColor
+        }).setOrigin(0, 0.5));
+
+        const statStr = ch.weightDelta === 0
+          ? ch.description
+          : `${ch.weightDelta} kg  |  +${Math.round(ch.tractionDelta * 100)}% Launch Grip  —  ${ch.description}`;
+        modal.add(this.add.text(cx - panelW / 2 + 24, ry + 10, statStr.slice(0, 62), {
+          fontSize: '9px', fontFamily: '"Orbitron", sans-serif', color: '#94a3b8'
+        }).setOrigin(0, 0.5));
+
+        const actionLabel = installed ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY $${ch.price.toLocaleString()}`;
+        const actionBg = installed ? '#1e293b' : owned ? '#0284c7' : '#047857';
+        const btn = this.add.text(cx + panelW / 2 - 22, ry, actionLabel, {
+          fontSize: '11px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+          backgroundColor: actionBg, padding: { x: 10, y: 5 }
+        }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
+
+        btn.on('pointerdown', () => {
+          if (installed) return;
+          if (!owned) {
+            const money = save.getMoney();
+            if (money < ch.price) {
+              this.showNotification(`Need $${ch.price.toLocaleString()} for ${ch.name}`, '#ef4444');
+              return;
+            }
+            save.setMoney(money - ch.price);
+            save.addOwnedChassis(ch.id);
+          }
+          save.setCarChassis(carId, ch.id);
+          this.updateMoneyDisplay();
+          this.showNotification(`Installed ${ch.name}!`, '#22c55e');
+          this.showChassisShopModal(carId, 'upgrades');
+        });
+        modal.add(btn);
+      });
+    } else {
+      // 10 Pixel-Art Car Body Styles in a 2x5 grid with live sprites!
+      const currentStyle = save.getCarBodyStyle(carId) || getCarStyleForId(carId);
+      const paint = save.getCarPaint(carId) || 0x38bdf8;
+      const cols = 2;
+      const cellW = Math.floor((panelW - 48) / cols);
+      const cellH = 56;
+      const startX = cx - panelW / 2 + 24 + cellW / 2;
+      const startY = cy - 110;
+
+      BODY_STYLES.forEach((style, idx) => {
+        const r = Math.floor(idx / cols);
+        const c = idx % cols;
+        const bx = startX + c * cellW;
+        const by = startY + r * (cellH + 4);
+        const selected = currentStyle === style.id;
+
+        const cellBg = this.add.rectangle(bx, by, cellW - 10, cellH - 4, selected ? 0x0f2a4a : 0x090d16)
+          .setStrokeStyle(selected ? 2 : 1, selected ? 0xfacc15 : 0x1e293b)
+          .setInteractive({ useHandCursor: true });
+        modal.add(cellBg);
+
+        const texKey = createPixelCarTexture(this, style.id, paint, 2);
+        if (texKey) {
+          modal.add(this.add.image(bx - cellW / 2 + 64, by, texKey).setScale(0.95));
+        }
+
+        modal.add(this.add.text(bx + 18, by, style.name, {
+          fontSize: '11px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+          color: selected ? '#facc15' : '#e2e8f0'
+        }).setOrigin(0, 0.5));
+
+        cellBg.on('pointerdown', () => {
+          save.setCarBodyStyle(carId, style.id);
+          if (this.workshop) {
+            this.workshop.updateCar(carId, save.getCarPaint(carId), style.id);
+          }
+          this.showNotification(`Body style: ${style.name}`, '#facc15');
+          this.showChassisShopModal(carId, 'bodies');
+        });
+      });
+    }
+
+    const closeBtn = this.add.text(cx, cy + panelH / 2 - 22, 'CLOSE', {
+      fontSize: '12px', fontFamily: '"Russo One", sans-serif', color: '#94a3b8',
+      backgroundColor: '#1e293b', padding: { x: 18, y: 6 }
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    closeBtn.on('pointerdown', () => {
+      modal.destroy(true);
+      this.chassisModal = null;
+    });
+    modal.add(closeBtn);
   }
 
   createDockButton(x, y, text, textColor, bgColor, onClick) {

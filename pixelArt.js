@@ -553,6 +553,106 @@ const CAR_GRIDS = {
     '................................................',
     '................................................',
   ],
+  hatch: [
+    '................................................',
+    '................................................',
+    '........bbbbbbbbbbbbbbbb........................',
+    '.......bggggggggggggggggbb......................',
+    '......bgggGGGGGGGGGGGGggggbb....................',
+    '......bgggGGGGGGGGGGGGggggggbbbbbb..............',
+    '.....bHHHHHHHHHHHHHHHHHHHHHHHHHHHHbb............',
+    '....bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBbb..........',
+    '....bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb........',
+    '....bBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb........',
+    '....bDDDDDbbbbbbDDDDDDDDDDDDDDbbbbbbDIIb........',
+    '....bbDDDbwwwwwwbDDDDDDDDDDDDbwwwwwwbIIb........',
+    '......bbbbwwAAwwbbbbbbbbbbbbbbwwAAwwbbbb........',
+    '.........bwwAAwwb............bwwAAwwb...........',
+    '..........bwwwwb..............bwwwwb............',
+    '...........bbbb................bbbb.............',
+    '................................................',
+    '................................................',
+  ],
+  roadster: [
+    '................................................',
+    '................................................',
+    '................................................',
+    '................................................',
+    '.............bbb.........bb.....................',
+    '............bSSb........bGGb....................',
+    '....bbbb....bSSb.......bGGb.....................',
+    '..bbHHHHHHHHbbbbbbbbbbbbGGbbbbbbbbbbbbb.........',
+    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBbb.......',
+    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb.....',
+    '.bDDDDDDbbbbbbDDDDDDDDDDDDDDDDbbbbbbDDDDIIb.....',
+    '.bbDDDDbwwwwwwbDDDDDDDDDDDDDDbwwwwwwbDDDIIb.....',
+    '...bbbbbwwAAwwbbbbbbbbbbbbbbbbwwAAwwbbbbbb......',
+    '.......bwwAAwwb..............bwwAAwwb...........',
+    '........bwwwwb................bwwwwb............',
+    '.........bbbb..................bbbb.............',
+    '................................................',
+    '................................................',
+  ],
+  drift: [
+    '................................................',
+    '..bbbbbbb.......................................',
+    '...bb..bb.......................................',
+    '...bb.........bbbbbbbbbbbbb.....................',
+    '...bb.......bbgggggggggggggbb...................',
+    '...bb.....bbggGGGGGGGGGGGGgggbb.................',
+    '..bbbbbbbbbbggGGGGGGGGGGGGgggggbbbbbbbb.........',
+    '.bHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHbb.......',
+    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBbb.....',
+    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb...',
+    '.bDDDDDDbbbbbbDDDDDDDDDDDDDDDDDDbbbbbbDDDDIIb...',
+    '.bbDDDDbwwwwwwbDDDDDDDDDDDDDDDDbwwwwwwbDDDIIb...',
+    '...bbbbbwwAAwwbbbbbbbbbbbbbbbbbbwwAAwwbbbbbbb...',
+    '.......bwwAAwwb................bwwAAwwb.........',
+    '........bwwwwb..................bwwwwb..........',
+    '.........bbbb....................bbbb...........',
+    '................................................',
+    '................................................',
+  ],
+  wagon: [
+    '................................................',
+    '................................................',
+    '....bbbbbbbbbbbbbbbbbbbbbbbb....................',
+    '...bggggggggggggggggggggggggbb..................',
+    '...bggGGGGGGggGGGGGGggGGGGggggbb................',
+    '...bggGGGGGGggGGGGGGggGGGGggggggbbbbbbb.........',
+    '..bHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHbb.......',
+    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBbb.....',
+    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb...',
+    '.bBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb...',
+    '.bDDDDDDbbbbbbDDDDDDDDDDDDDDDDDDbbbbbbDDDDIIb...',
+    '.bbDDDDbwwwwwwbDDDDDDDDDDDDDDDDbwwwwwwbDDDIIb...',
+    '...bbbbbwwAAwwbbbbbbbbbbbbbbbbbbwwAAwwbbbbbb....',
+    '.......bwwAAwwb................bwwAAwwb.........',
+    '........bwwwwb..................bwwwwb..........',
+    '.........bbbb....................bbbb...........',
+    '................................................',
+    '................................................',
+  ],
+  truck: [
+    '................................................',
+    '................................................',
+    '..................bbbbbbbbbbb...................',
+    '.................bgggggggggggbb.................',
+    '................bggGGGGGGGGggggbb...............',
+    '................bggGGGGGGGGggggggbbbbbb.........',
+    '..bbbbbbbbbbbbbbbHHHHHHHHHHHHHHHHHHHHHHbb.......',
+    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBbb.....',
+    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb...',
+    '.bBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb...',
+    '.bDDDDDDbbbbbbDDDDDDDDDDDDDDDDDDbbbbbbDDDDIIb...',
+    '.bbDDDDbwwwwwwbDDDDDDDDDDDDDDDDbwwwwwwbDDDIIb...',
+    '...bbbbbwwAAwwbbbbbbbbbbbbbbbbbbwwAAwwbbbbbb....',
+    '.......bwwAAwwb................bwwAAwwb.........',
+    '........bwwwwb..................bwwwwb..........',
+    '.........bbbb....................bbbb...........',
+    '................................................',
+    '................................................',
+  ],
 };
 
 // ==================== ENGINE ARCHITECTURE & SIGNATURE PALETTE ====================
@@ -654,11 +754,24 @@ export function getEngineVisualProfile(engineDef) {
 
 export function getCarStyleForId(carId) {
   const id = Number(carId) || 1;
-  if (id === 15) return 'promod';
-  if (id === 10 || id === 11 || id === 14) return 'supercar';
-  if (id === 3 || id === 8 || id === 13) return 'muscle';
-  if (id === 4 || id === 5 || id === 6 || id === 12) return 'jdm';
-  return 'coupe';
+  const map = {
+    1: 'hatch',     // Speedster
+    2: 'roadster',  // Roadster
+    3: 'muscle',    // Muscle
+    4: 'drift',     // Slick Street
+    5: 'jdm',       // Ninja
+    6: 'coupe',     // Mako
+    7: 'drift',     // Speed Demon
+    8: 'truck',     // Thunder
+    9: 'wagon',     // Lightning
+    10: 'supercar', // Phantom
+    11: 'supercar', // Eclipse
+    12: 'jdm',      // Apex GTR
+    13: 'muscle',   // Hellhound Dragster
+    14: 'supercar', // Valkyrie Carbon
+    15: 'promod',   // Nova Top-Fuel
+  };
+  return map[id] || 'coupe';
 }
 
 export function getEngineSpriteKey(engineDef) {

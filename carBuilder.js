@@ -1,5 +1,7 @@
+import { getChassisById } from './chassis.js';
+
 // Synchronous car builder – creates a stats object from parts data
-export function buildCar(partsData, carId, engineId, upgrades = [], tuning = null, engineHealth = 100) {
+export function buildCar(partsData, carId, engineId, upgrades = [], tuning = null, engineHealth = 100, chassisId = null) {
   const carDef = partsData.cars.find(c => c.id === carId);
   const engineDef = partsData.engines.find(e => e.id === engineId);
   if (!carDef || !engineDef) {
@@ -62,6 +64,15 @@ export function buildCar(partsData, carId, engineId, upgrades = [], tuning = nul
         powerMultiplier: mods.powerMultiplier,
         duration: mods.duration || 3,
       };
+    }
+  }
+  // Apply installed Chassis Upgrade (weight reduction & launch traction)
+  if (chassisId) {
+    const chassis = getChassisById(chassisId);
+    if (chassis) {
+      stats.weight += chassis.weightDelta || 0;
+      stats.traction = (stats.traction || 0.75) + (chassis.tractionDelta || 0);
+      stats.chassis = chassis;
     }
   }
   stats.weight = Math.max(400, stats.weight);

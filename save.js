@@ -935,3 +935,41 @@ export function addCompletedSponsor(sponsorId) {
   }
   return false;
 }
+
+// ==================== Chassis & Body Style ====================
+
+export function getCarChassis(carId) {
+  return getData().carChassis?.[carId] || 'stock';
+}
+
+export function setCarChassis(carId, chassisId) {
+  const data = getData();
+  if (!data.carChassis) data.carChassis = {};
+  data.carChassis[carId] = chassisId || 'stock';
+  return persistSlot();
+}
+
+export function getOwnedChassisIds() {
+  return getData().ownedChassisIds || ['stock'];
+}
+
+export function addOwnedChassis(chassisId) {
+  const data = getData();
+  if (!Array.isArray(data.ownedChassisIds)) data.ownedChassisIds = ['stock'];
+  if (chassisId && !data.ownedChassisIds.includes(chassisId)) {
+    data.ownedChassisIds.push(chassisId);
+    return persistSlot();
+  }
+  return Promise.resolve();
+}
+
+export function getCarBodyStyle(carId) {
+  return getData().carBodyStyle?.[carId] ?? null;
+}
+
+export function setCarBodyStyle(carId, styleId) {
+  const data = getData();
+  if (!data.carBodyStyle) data.carBodyStyle = {};
+  data.carBodyStyle[carId] = styleId || null;
+  return persistSlot();
+}
