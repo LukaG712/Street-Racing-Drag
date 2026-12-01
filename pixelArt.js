@@ -940,14 +940,50 @@ export function registerCorePixelArt(scene, partsData = null) {
   }, 3);
 }
 
+function applySpoilerOverlay(baseGrid, spoilerId) {
+  if (!spoilerId || spoilerId === 'none') return baseGrid;
+  const rows = baseGrid.map((r) => r.split(''));
+  const put = (x, y, ch) => {
+    if (y >= 0 && y < rows.length && x >= 0 && x < rows[y].length) {
+      rows[y][x] = ch;
+    }
+  };
+
+  if (spoilerId === 'lip') {
+    // Low street ducktail lip at rear decklid
+    for (let x = 2; x <= 6; x++) put(x, 6, 'b');
+    for (let x = 3; x <= 6; x++) put(x, 7, 'H');
+  } else if (spoilerId === 'gt') {
+    // Mid-height Carbon GT Wing with uprights
+    for (let x = 1; x <= 8; x++) put(x, 3, 'b');
+    for (let x = 2; x <= 7; x++) put(x, 4, 'S');
+    put(4, 5, 'b'); put(4, 6, 'b');
+    put(6, 5, 'b'); put(6, 6, 'b');
+  } else if (spoilerId === 'bigwang') {
+    // Tall Time-Attack Chassis-Mount Big Wang
+    for (let x = 0; x <= 9; x++) put(x, 1, 'b');
+    for (let x = 1; x <= 8; x++) put(x, 2, 'P');
+    put(0, 2, 'b'); put(9, 2, 'b');
+    for (let y = 3; y <= 6; y++) { put(3, y, 'b'); put(6, y, 'b'); }
+  } else if (spoilerId === 'drag') {
+    // Extended Pro-Mod Drag Wing + spill plates
+    for (let x = 0; x <= 10; x++) put(x, 4, 'b');
+    for (let x = 1; x <= 9; x++) put(x, 5, 'I');
+    put(0, 5, 'b'); put(0, 6, 'b');
+    put(1, 6, 'b'); put(5, 6, 'b'); put(8, 6, 'b');
+  }
+  return rows.map((r) => r.join(''));
+}
+
 /**
- * Create (or retrieve cached) crisp pixel-art car sprite texture for a given silhouette & paint color.
+ * Create (or retrieve cached) crisp pixel-art car sprite texture for a given silhouette, paint, wheels, and spoiler.
  */
-export function createPixelCarTexture(scene, style, bodyColor, pixelScale = 2, wheelColor = '#94a3b8') {
+export function createPixelCarTexture(scene, style, bodyColor, pixelScale = 2, wheelColor = '#94a3b8', spoilerId = 'none') {
   const safeStyle = CAR_GRIDS[style] ? style : 'coupe';
   const hex = parseColorToHex(bodyColor, 0xd97706);
   const wheelTag = String(wheelColor || '#94a3b8').replace('#', '');
-  const key = `px_car_${safeStyle}_${hex.toString(16).padStart(6, '0')}_w${wheelTag}_s${pixelScale}`;
+  const spTag = spoilerId || 'none';
+  const key = `px_car_${safeStyle}_${hex.toString(16).padStart(6, '0')}_w${wheelTag}_sp${spTag}_s${pixelScale}`;
   if (scene?.textures?.exists(key)) return key;
 
   const palette = {
@@ -966,5 +1002,6 @@ export function createPixelCarTexture(scene, style, bodyColor, pixelScale = 2, w
     A: wheelColor || '#94a3b8',
   };
 
-  return renderPixelGrid(scene, key, CAR_GRIDS[safeStyle], palette, pixelScale);
+  const grid = applySpoilerOverlay(CAR_GRIDS[safeStyle], spTag);
+  return renderPixelGrid(scene, key, grid, palette, pixelScale);
 }

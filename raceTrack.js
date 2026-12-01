@@ -419,12 +419,19 @@ export class RaceTrack {
     const g = this.scene.add.graphics();
     g.fillStyle(0x000000, 0.45);
     g.fillEllipse(0, 16, 92, 16);
+    if (this.customUnderglowHex !== null && this.customUnderglowHex !== undefined) {
+      g.fillStyle(this.customUnderglowHex, 0.3);
+      g.fillEllipse(0, 16, 98, 18);
+      g.fillStyle(this.customUnderglowHex, 0.9);
+      g.fillRoundedRect(-36, 13, 72, 3, 1.5);
+    }
     this.carVisual.add(g);
 
     const carColor = this.customCarColor || 0xd97706;
     const style = this.customBodyStyle || getCarStyleForId(this.scene?.carId || 1);
     const wheelColor = this.customWheelColor || '#94a3b8';
-    const texKey = createPixelCarTexture(this.scene, style, carColor, 2, wheelColor);
+    const spoilerId = this.customSpoilerId || 'none';
+    const texKey = createPixelCarTexture(this.scene, style, carColor, 2, wheelColor, spoilerId);
     if (texKey) {
       const carSprite = this.scene.add.image(0, -1, texKey).setOrigin(0.5);
       this.carVisual.add(carSprite);

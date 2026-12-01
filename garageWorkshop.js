@@ -145,7 +145,7 @@ export class GarageWorkshop {
     this.container.add(props);
   }
 
-  renderCarVisual(color = 0xd97706, carId = 1, customStyle = null, wheelColor = '#94a3b8') {
+  renderCarVisual(color = 0xd97706, carId = 1, customStyle = null, wheelColor = '#94a3b8', spoilerId = 'none', underglowHex = null) {
     if (!this.carVisual) return;
     this.carVisual.removeAll(true);
 
@@ -153,17 +153,23 @@ export class GarageWorkshop {
     const shadow = this.scene.add.graphics();
     shadow.fillStyle(0x000000, 0.55);
     shadow.fillEllipse(0, 22, 138, 20);
+    if (underglowHex !== null && underglowHex !== undefined) {
+      shadow.fillStyle(underglowHex, 0.28);
+      shadow.fillEllipse(0, 23, 146, 22);
+      shadow.fillStyle(underglowHex, 0.85);
+      shadow.fillRoundedRect(-52, 18, 104, 4, 2);
+    }
     this.carVisual.add(shadow);
 
     const style = customStyle || getCarStyleForId(carId);
-    const texKey = createPixelCarTexture(this.scene, style, color, 3, wheelColor);
+    const texKey = createPixelCarTexture(this.scene, style, color, 3, wheelColor, spoilerId);
     if (texKey) {
       const sprite = this.scene.add.image(0, -2, texKey).setOrigin(0.5);
       this.carVisual.add(sprite);
     }
   }
 
-  updateCar(carId, customPaint = null, customStyle = null, wheelColor = '#94a3b8') {
+  updateCar(carId, customPaint = null, customStyle = null, wheelColor = '#94a3b8', spoilerId = 'none', underglowHex = null) {
     // Distinct sporty colors based on car tier/id
     const colors = [
       0xd97706, // Amber Gold
@@ -188,7 +194,7 @@ export class GarageWorkshop {
     } else if (typeof customPaint === 'number') {
       color = customPaint;
     }
-    this.renderCarVisual(color, carId, customStyle, wheelColor);
+    this.renderCarVisual(color, carId, customStyle, wheelColor, spoilerId, underglowHex);
   }
 
   destroy() {

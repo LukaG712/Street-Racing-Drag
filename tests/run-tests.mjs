@@ -393,3 +393,24 @@ test('pinkSlip.js: bosses, custom wheel styles, and daily login bonus work and p
   assert.equal(dupClaim.claimed, false);
 });
 
+test('cosmetics.js: aero spoilers and neon underglow kits persist cleanly', async () => {
+  const { SPOILER_STYLES, UNDERGLOW_COLORS, getSpoilerById, getUnderglowById } = await import('../cosmetics.js');
+  assert.equal(SPOILER_STYLES.length, 5);
+  assert.equal(UNDERGLOW_COLORS.length, 7);
+  assert.equal(getSpoilerById('drag').id, 'drag');
+  assert.equal(getSpoilerById('unknown').id, 'none');
+  assert.equal(getUnderglowById('cyan').hex, 0x38bdf8);
+  assert.equal(getUnderglowById('none').hex, null);
+
+  save.addOwnedSpoiler('bigwang');
+  save.setCarSpoiler(1, 'bigwang');
+  assert.equal(save.getCarSpoiler(1), 'bigwang');
+  assert.ok(save.getOwnedSpoilerIds().includes('bigwang'));
+
+  save.addOwnedUnderglow('pink');
+  save.setCarUnderglow(1, 'pink');
+  assert.equal(save.getCarUnderglow(1), 'pink');
+  assert.ok(save.getOwnedUnderglowIds().includes('pink'));
+});
+
+

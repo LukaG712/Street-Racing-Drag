@@ -9,11 +9,20 @@ import { buildCar } from '../carBuilder.js';
 import { registerCorePixelArt, getEngineSpriteKey, getTurboSpriteKey, createPixelCarTexture, getCarStyleForId } from '../pixelArt.js';
 import { CHASSIS_UPGRADES, BODY_STYLES } from '../chassis.js';
 import { WHEEL_STYLES, getWheelById } from '../pinkSlip.js';
+import { SPOILER_STYLES, UNDERGLOW_COLORS, getUnderglowById } from '../cosmetics.js';
 import SFX from '../sfx.js';
 
 export default class GarageScene extends Phaser.Scene {
   constructor() {
     super({ key: 'GarageScene' });
+  }
+
+  refreshWorkshopCar(carId) {
+    if (!this.workshop || !carId) return;
+    const wheelColor = getWheelById(save.getCarWheelStyle(carId)).color;
+    const spoilerId = save.getCarSpoiler(carId);
+    const underglowHex = getUnderglowById(save.getCarUnderglow(carId)).hex;
+    this.workshop.updateCar(carId, save.getCarPaint(carId), save.getCarBodyStyle(carId), wheelColor, spoilerId, underglowHex);
   }
 
   startTuningScene(carId) {
@@ -59,10 +68,7 @@ export default class GarageScene extends Phaser.Scene {
     this.updateInstalledUpgradesDisplay();
 
     const curCar = getCurrentCarId();
-    if (this.workshop && curCar) {
-      const wheelColor = getWheelById(save.getCarWheelStyle(curCar)).color;
-      this.workshop.updateCar(curCar, save.getCarPaint(curCar), save.getCarBodyStyle(curCar), wheelColor);
-    }
+    this.refreshWorkshopCar(curCar);
 
     // Enable vertical scrolling if panels extend past viewport height
     const { width, height } = this.cameras.main;
@@ -264,36 +270,27 @@ export default class GarageScene extends Phaser.Scene {
       fontSize: '18px', fontFamily: '"Russo One", sans-serif', color: '#38bdf8'
     }).setOrigin(0.5));
 
-    // Tabs: Chassis Upgrades | Body Styles (10) | Wheels (7)
+    // Tabs: Chassis | Bodies | Wheels | Aero & Neon
     const tabY = cy - panelH / 2 + 54;
-    const upTab = this.add.text(cx - 185, tabY, 'CHASSIS UPGRADES', {
-      fontSize: '10px', fontFamily: '"Russo One", sans-serif',
-      color: activeTab === 'upgrades' ? '#0a0f1d' : '#94a3b8',
-      backgroundColor: activeTab === 'upgrades' ? '#38bdf8' : '#1e293b',
-      padding: { x: 10, y: 6 }
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    upTab.on('pointerdown', () => this.showChassisShopModal(carId, 'upgrades'));
-    modal.add(upTab);
-
-    const bodyTab = this.add.text(cx, tabY, 'BODY STYLES (10)', {
-      fontSize: '10px', fontFamily: '"Russo One", sans-serif',
-      color: activeTab === 'bodies' ? '#0a0f1d' : '#94a3b8',
-      backgroundColor: activeTab === 'bodies' ? '#facc15' : '#1e293b',
-      padding: { x: 10, y: 6 }
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    bodyTab.on('pointerdown', () => this.showChassisShopModal(carId, 'bodies'));
-    modal.add(bodyTab);
-
-    const wheelTab = this.add.text(cx + 185, tabY, `WHEELS (${WHEEL_STYLES.length})`, {
-      fontSize: '10px', fontFamily: '"Russo One", sans-serif',
-      color: activeTab === 'wheels' ? '#0a0f1d' : '#94a3b8',
-      backgroundColor: activeTab === 'wheels' ? '#22c55e' : '#1e293b',
-      padding: { x: 10, y: 6 }
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    wheelTab.on('pointerdown', () => this.showChassisShopModal(carId, 'wheels'));
-    modal.add(wheelTab);
+    const tabs = [
+      { id: 'upgrades', label: 'CHASSIS', color: '#38bdf8', x: cx - 210 },
+      { id: 'bodies', label: 'BODIES (10)', color: '#facc15', x: cx - 75 },
+      { id: 'wheels', label: `WHEELS (${WHEEL_STYLES.length})`, color: '#22c55e', x: cx + 65 },
+      { id: 'aero', label: 'AERO & NEON', color: '#ec4899', x: cx + 205 },
+    ];
+    tabs.forEach((tb) => {
+      const tBtn = this.add.text(tb.x, tabY, tb.label, {
+        fontSize: '10px', fontFamily: '"Russo One", sans-serif',
+        color: activeTab === tb.id ? '#0a0f1d' : '#94a3b8',
+        backgroundColor: activeTab === tb.id ? tb.color : '#1e293b',
+        padding: { x: 9, y: 6 }
+      }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+      tBtn.on('pointerdown', () => this.showChassisShopModal(carId, tb.id));
+      modal.add(tBtn);
+    });
 
     const curWheelColor = getWheelById(save.getCarWheelStyle(carId)).color;
+    const curSpoilerId = save.getCarSpoiler(carId);
 
     if (activeTab === 'upgrades') {
       const ownedChassis = save.getOwnedChassisIds();
@@ -362,7 +359,7 @@ export default class GarageScene extends Phaser.Scene {
           .setInteractive({ useHandCursor: true });
         modal.add(cellBg);
 
-        const texKey = createPixelCarTexture(this, style.id, paint, 2, curWheelColor);
+        const texKey = createPixelCarTexture(this, style.id, paint, 2, curWheelColor, curSpoilerId);
         if (texKey) {
           modal.add(this.add.image(bx - cellW / 2 + 64, by, texKey).setScale(0.95));
         }
@@ -374,14 +371,12 @@ export default class GarageScene extends Phaser.Scene {
 
         cellBg.on('pointerdown', () => {
           save.setCarBodyStyle(carId, style.id);
-          if (this.workshop) {
-            this.workshop.updateCar(carId, save.getCarPaint(carId), style.id, curWheelColor);
-          }
+          this.refreshWorkshopCar(carId);
           this.showNotification(`Body style: ${style.name}`, '#facc15');
           this.showChassisShopModal(carId, 'bodies');
         });
       });
-    } else {
+    } else if (activeTab === 'wheels') {
       // Custom Pixel Wheels / Rims Shop (7 styles with live car preview)
       const currentWheelId = save.getCarWheelStyle(carId);
       const ownedWheels = save.getOwnedWheelIds();
@@ -393,13 +388,11 @@ export default class GarageScene extends Phaser.Scene {
         const owned = ownedWheels.includes(wheel.id) || wheel.price === 0;
         const equipped = currentWheelId === wheel.id;
 
-        // Live pixel car preview with this wheel rim color
-        const texKey = createPixelCarTexture(this, currentStyle, paint, 2, wheel.color);
+        const texKey = createPixelCarTexture(this, currentStyle, paint, 2, wheel.color, curSpoilerId);
         if (texKey) {
           modal.add(this.add.image(cx - panelW / 2 + 66, ry, texKey).setScale(0.85));
         }
 
-        // Rim color swatch
         const swatchHex = parseInt(wheel.color.replace('#', ''), 16);
         modal.add(this.add.circle(cx - panelW / 2 + 132, ry, 8, swatchHex).setStrokeStyle(2, 0xffffff));
 
@@ -428,13 +421,106 @@ export default class GarageScene extends Phaser.Scene {
           }
           save.setCarWheelStyle(carId, wheel.id);
           this.updateMoneyDisplay();
-          if (this.workshop) {
-            this.workshop.updateCar(carId, save.getCarPaint(carId), save.getCarBodyStyle(carId), wheel.color);
-          }
+          this.refreshWorkshopCar(carId);
           this.showNotification(`Wheels equipped: ${wheel.name}`, '#22c55e');
           this.showChassisShopModal(carId, 'wheels');
         });
         modal.add(btn);
+      });
+    } else {
+      // Aero Spoilers (5) + Neon Underglow Kits (7)
+      const ownedSpoilers = save.getOwnedSpoilerIds();
+      const currentStyle = save.getCarBodyStyle(carId) || getCarStyleForId(carId);
+      const paint = save.getCarPaint(carId) || 0x38bdf8;
+
+      modal.add(this.add.text(cx - panelW / 2 + 24, cy - 134, 'REAR SPOILERS & WINGS', {
+        fontSize: '10px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#facc15'
+      }).setOrigin(0, 0.5));
+
+      SPOILER_STYLES.forEach((sp, idx) => {
+        const ry = cy - 108 + idx * 38;
+        const owned = ownedSpoilers.includes(sp.id) || sp.price === 0;
+        const equipped = curSpoilerId === sp.id;
+
+        const texKey = createPixelCarTexture(this, currentStyle, paint, 2, curWheelColor, sp.id);
+        if (texKey) {
+          modal.add(this.add.image(cx - panelW / 2 + 64, ry, texKey).setScale(0.75));
+        }
+        modal.add(this.add.text(cx - panelW / 2 + 124, ry, sp.name, {
+          fontSize: '11px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+          color: equipped ? '#22c55e' : sp.accentColor
+        }).setOrigin(0, 0.5));
+
+        const label = equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY $${sp.price.toLocaleString()}`;
+        const bg = equipped ? '#1e293b' : owned ? '#0284c7' : '#047857';
+        const btn = this.add.text(cx + panelW / 2 - 22, ry, label, {
+          fontSize: '10px', fontFamily: '"Russo One", sans-serif', color: '#ffffff',
+          backgroundColor: bg, padding: { x: 9, y: 4 }
+        }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
+
+        btn.on('pointerdown', () => {
+          if (equipped) return;
+          if (!owned) {
+            const money = save.getMoney();
+            if (money < sp.price) {
+              this.showNotification(`Need $${sp.price.toLocaleString()} for ${sp.name}`, '#ef4444');
+              return;
+            }
+            save.setMoney(money - sp.price);
+            save.addOwnedSpoiler(sp.id);
+          }
+          save.setCarSpoiler(carId, sp.id);
+          this.updateMoneyDisplay();
+          this.refreshWorkshopCar(carId);
+          this.showNotification(`Spoiler: ${sp.name}`, '#22c55e');
+          this.showChassisShopModal(carId, 'aero');
+        });
+        modal.add(btn);
+      });
+
+      // Neon Underglow Swatch Row
+      const glowY = cy + 106;
+      const curGlowId = save.getCarUnderglow(carId);
+      const ownedGlows = save.getOwnedUnderglowIds();
+      modal.add(this.add.text(cx - panelW / 2 + 24, glowY - 22, 'NEON UNDERGLOW KITS', {
+        fontSize: '10px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold', color: '#ec4899'
+      }).setOrigin(0, 0.5));
+
+      const spacing = Math.floor((panelW - 48) / UNDERGLOW_COLORS.length);
+      UNDERGLOW_COLORS.forEach((gl, i) => {
+        const gx = cx - panelW / 2 + 24 + i * spacing + spacing / 2;
+        const owned = ownedGlows.includes(gl.id) || gl.price === 0;
+        const equipped = curGlowId === gl.id;
+        const fillHex = gl.hex !== null ? gl.hex : 0x1e293b;
+
+        const pill = this.add.rectangle(gx, glowY + 8, spacing - 8, 44, 0x090d16)
+          .setStrokeStyle(equipped ? 2 : 1, equipped ? 0xfacc15 : fillHex)
+          .setInteractive({ useHandCursor: true });
+        modal.add(pill);
+
+        modal.add(this.add.rectangle(gx, glowY - 2, spacing - 22, 6, fillHex));
+        modal.add(this.add.text(gx, glowY + 14, equipped ? 'ON' : owned ? gl.id.toUpperCase() : `$${gl.price}`, {
+          fontSize: '9px', fontFamily: '"Orbitron", sans-serif', fontStyle: 'bold',
+          color: equipped ? '#facc15' : '#e2e8f0'
+        }).setOrigin(0.5));
+
+        pill.on('pointerdown', () => {
+          if (equipped) return;
+          if (!owned) {
+            const money = save.getMoney();
+            if (money < gl.price) {
+              this.showNotification(`Need $${gl.price.toLocaleString()} for ${gl.name}`, '#ef4444');
+              return;
+            }
+            save.setMoney(money - gl.price);
+            save.addOwnedUnderglow(gl.id);
+          }
+          save.setCarUnderglow(carId, gl.id);
+          this.updateMoneyDisplay();
+          this.refreshWorkshopCar(carId);
+          this.showNotification(`Underglow: ${gl.name}`, gl.css);
+          this.showChassisShopModal(carId, 'aero');
+        });
       });
     }
 

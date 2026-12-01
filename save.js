@@ -1037,3 +1037,56 @@ export function claimDailyBonus(rewardAmount, todayStr = new Date().toISOString(
   persistSlot();
   return { claimed: true, streak: data.dailyStreak, reward: Number(rewardAmount || 0) };
 }
+
+// ==================== Aero Spoilers & Neon Underglow ====================
+
+export function getCarSpoiler(carId) {
+  return getData().carSpoiler?.[carId] || 'none';
+}
+
+export function setCarSpoiler(carId, spoilerId) {
+  const data = getData();
+  if (!data.carSpoiler) data.carSpoiler = {};
+  data.carSpoiler[carId] = spoilerId || 'none';
+  return persistSlot();
+}
+
+export function getOwnedSpoilerIds() {
+  return getData().ownedSpoilerIds || ['none'];
+}
+
+export function addOwnedSpoiler(spoilerId) {
+  const data = getData();
+  if (!Array.isArray(data.ownedSpoilerIds)) data.ownedSpoilerIds = ['none'];
+  if (spoilerId && !data.ownedSpoilerIds.includes(spoilerId)) {
+    data.ownedSpoilerIds.push(spoilerId);
+    return persistSlot();
+  }
+  return Promise.resolve();
+}
+
+export function getCarUnderglow(carId) {
+  return getData().carUnderglow?.[carId] || 'none';
+}
+
+export function setCarUnderglow(carId, glowId) {
+  const data = getData();
+  if (!data.carUnderglow) data.carUnderglow = {};
+  data.carUnderglow[carId] = glowId || 'none';
+  return persistSlot();
+}
+
+export function getOwnedUnderglowIds() {
+  return getData().ownedUnderglowIds || ['none'];
+}
+
+export function addOwnedUnderglow(glowId) {
+  const data = getData();
+  if (!Array.isArray(data.ownedUnderglowIds)) data.ownedUnderglowIds = ['none'];
+  if (glowId && !data.ownedUnderglowIds.includes(glowId)) {
+    data.ownedUnderglowIds.push(glowId);
+    return persistSlot();
+  }
+  return Promise.resolve();
+}
+
