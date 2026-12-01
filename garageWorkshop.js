@@ -15,8 +15,9 @@ export class GarageWorkshop {
   create() {
     const { width, height } = this.scene.cameras.main;
     this.container = this.scene.add.container(0, 0);
-    const wallHeight = Math.max(300, Math.floor(height * 0.52));
-    this.pedestalY = wallHeight + 35;
+    const isMobile = width < 760;
+    const wallHeight = isMobile ? 255 : Math.max(300, Math.floor(height * 0.52));
+    this.pedestalY = wallHeight + 36;
 
     // 1. Garage Back Wall (Dark Industrial Slate & Metal Pillars)
     const wall = this.scene.add.graphics();
@@ -48,15 +49,17 @@ export class GarageWorkshop {
       wall.fillRect(x + 6, 20, lightW - 12, 4);
     }
 
-    // Garage Banner Sign
+    // Garage Banner Sign (sits below the 48px header bar)
+    const signY = isMobile ? 64 : 52;
+    const signW = Math.min(310, width - 36);
     wall.fillStyle(0x030712, 0.9);
-    wall.fillRoundedRect(width / 2 - 155, 40, 310, 38, 8);
+    wall.fillRoundedRect(width / 2 - signW / 2, signY, signW, 36, 8);
     wall.lineStyle(2, 0x38bdf8, 0.8);
-    wall.strokeRoundedRect(width / 2 - 155, 40, 310, 38, 8);
+    wall.strokeRoundedRect(width / 2 - signW / 2, signY, signW, 36, 8);
     this.container.add(wall);
 
-    const signText = this.scene.add.text(width / 2, 59, 'STREET RACING: GARAGE', {
-      fontSize: '18px',
+    const signText = this.scene.add.text(width / 2, signY + 18, 'STREET RACING: GARAGE', {
+      fontSize: isMobile ? '16px' : '18px',
       fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
       color: '#facc15',
       letterSpacing: 1
