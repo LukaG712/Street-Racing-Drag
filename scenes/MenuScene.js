@@ -484,6 +484,8 @@ export default class MenuScene extends Phaser.Scene {
     this.registry.set('careerStageId', nextEvent.id);
     this.registry.set('careerEvent', nextEvent);
     this.registry.set('isGhostRace', false);
+    this.registry.set('pinkSlipBossId', null);
+    this.registry.set('raceWager', 0);
     this.scene.start('RaceScene');
   }
 

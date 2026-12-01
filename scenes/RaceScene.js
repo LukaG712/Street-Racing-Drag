@@ -39,9 +39,48 @@ export default class RaceScene extends Phaser.Scene {
     }
   }
 
+  clearTouchEventListeners() {
+    const touchEvents = [
+      'touchThrottleDown',
+      'touchThrottleUp',
+      'touchBurnoutDown',
+      'touchBurnoutUp',
+      'touchTwoStepDown',
+      'touchTwoStepUp',
+      'touchShift',
+      'touchShiftDown',
+      'touchNitrousDown',
+      'touchNitrousUp',
+    ];
+    touchEvents.forEach((ev) => this.events.removeAllListeners(ev));
+  }
+
   async create() {
     this.cameras.main.fadeIn(220, 4, 7, 17);
     this.isReady = false;
+
+    // Reset ALL per-race instance state (Phaser reuses Scene instances across restarts!)
+    this.aiPhysics = null;
+    this.aiCar = null;
+    this.aiNitrousActive = false;
+    this.aiShiftTimer = 0;
+    this.ghostPhysics = null;
+    this.ghostCar = null;
+    this.ghostReplay = null;
+    this.ghostInputStream = null;
+    this.physicsScene = null;
+    this.countdownEvent = null;
+    this.retryButton = null;
+    this.resultsContainer = null;
+    this.timeSlipModal = null;
+    this.fpsText = null;
+    this.rainGraphics = null;
+    this.weatherOverlay = null;
+    this.lastShiftTime = 0;
+
+    // Ensure no stale touch listeners survive from a previous race
+    this.clearTouchEventListeners();
+
     const gameState = getGameState();
 
     // Apply saved settings
@@ -49,7 +88,7 @@ export default class RaceScene extends Phaser.Scene {
     gameState.setWeather(getWeather());
 
     this.startDistance = 100;
-    this.finishDistance = this.cameras.main.width - 100;
+    this.finishDistance = Math.max(220, this.cameras.main.width - 70);
 
     // Race mode configuration (must be initialized before physics & rival intro)
     const raceModes = this.cache.json.get('races');
@@ -58,21 +97,40 @@ export default class RaceScene extends Phaser.Scene {
     this.targetDistanceMeters = this.raceConfig.distance_m || 402.3;
     this.pixelsPerMeter = (this.finishDistance - this.startDistance) / Math.max(50, this.targetDistanceMeters);
     this.pinkSlipBoss = getBossById(this.registry.get('pinkSlipBossId'));
+    this.isGhostRace = this.registry.get('isGhostRace') || false;
 
     // Car sprite (hidden, used for physics)
     this.car = this.add.rectangle(this.startDistance, 300, 32, 64, 0xff0000).setVisible(false);
 
     // Visual finish line
     const finishY = this.cameras.main.height / 2;
-    this.finishLine = this.add.line(this.finishDistance, finishY, 0, -50, 0, 50, 0xffffff).setLineWidth(4);
+    this.finishLine = this.add.line(this.finishDistance, finishY, 0, -50, 0, 50, 0xffffff).setLineWidth(4).setVisible(false);
 
     this.scale.on('resize', this.handleResize, this);
     this.events.once('shutdown', () => {
+      this.isReady = false;
       this.scale.off('resize', this.handleResize, this);
+      this.clearTouchEventListeners();
+      if (this.countdownEvent) {
+        this.countdownEvent.remove();
+        this.countdownEvent = null;
+      }
       if (this.engineAudio) this.engineAudio.stop();
       if (this.raceTrack) this.raceTrack.destroy();
       if (this.raceHud) this.raceHud.destroy();
       if (this.touchControls) this.touchControls.destroy();
+      if (this.timeSlipModal) {
+        this.timeSlipModal.destroy(true);
+        this.timeSlipModal = null;
+      }
+      this.aiPhysics = null;
+      this.aiCar = null;
+      this.ghostPhysics = null;
+      this.ghostCar = null;
+      this.physicsScene = null;
+      this.retryButton = null;
+      this.resultsContainer = null;
+      this.registry.set('pinkSlipBossId', null);
     });
 
     // Check engine health
@@ -156,6 +214,22 @@ export default class RaceScene extends Phaser.Scene {
     const savedUiVol = save.getUiVolume();
     this.sfx.setUiVolume(savedUiVol / 100);
 
+    // === AI RIVAL (initialized BEFORE RaceTrack so opponent car sprite matches current rival) ===
+    const rep = getReputation();
+    if (this.pinkSlipBoss) {
+      this.rival = {
+        id: this.pinkSlipBoss.id,
+        name: `PINK SLIP BOSS: ${this.pinkSlipBoss.name}`,
+        requiredRep: this.pinkSlipBoss.requiredRep,
+        taunts: { before: [this.pinkSlipBoss.taunt], win: [this.pinkSlipBoss.taunt], lose: ['You earned those keys!'] },
+        difficulty: 1.0,
+      };
+      this.rivalBehavior = { throttleBase: 0.98, throttleVariance: 0.04, shiftPoint: 0.94, nitrousGear: 2, nitrousChance: 0.25 };
+    } else {
+      this.rival = getRandomRival(rep);
+      this.rivalBehavior = getAIBehavior(this.rival);
+    }
+
     // Track & HUD - Apply visual settings, custom car paint, body style, wheels, spoiler & neon underglow
     this.raceTrack = new RaceTrack(this);
     const trackId = save.getTrack();
@@ -185,6 +259,11 @@ export default class RaceScene extends Phaser.Scene {
     this.raceTrack.setChromaticAberration(chromaticEnabled);
     this.raceTrack.setReducedMotion(this.reducedMotion);
     this.raceTrack.create(this.startDistance, this.finishDistance, this.car);
+
+    // Hide AI rival sprite during Ghost Race so only player + translucent ghost appear
+    if (this.isGhostRace && this.raceTrack.opponentCarVisual) {
+      this.raceTrack.opponentCarVisual.setVisible(false);
+    }
 
     this.raceHud = new RaceHUD(this);
     await this.raceHud.create();
@@ -233,7 +312,7 @@ export default class RaceScene extends Phaser.Scene {
     this.touchControls = new TouchControls(this);
     this.touchControls.create();
 
-    // Mouse / Touch pedal & paddle listeners
+    // Mouse / Touch pedal & paddle listeners (cleaned up in shutdown)
     this.events.on('touchThrottleDown', () => { this.pointerThrottleDown = true; });
     this.events.on('touchThrottleUp', () => { this.pointerThrottleDown = false; });
     this.events.on('touchBurnoutDown', () => { this.pointerBurnoutDown = true; });
@@ -256,24 +335,10 @@ export default class RaceScene extends Phaser.Scene {
     });
     this.events.on('touchNitrousUp', () => { this.nitrousActive = false; });
 
-    // === AI RIVAL ===
-    const rep = getReputation();
-    if (this.pinkSlipBoss) {
-      this.rival = {
-        id: this.pinkSlipBoss.id,
-        name: `PINK SLIP BOSS: ${this.pinkSlipBoss.name}`,
-        requiredRep: this.pinkSlipBoss.requiredRep,
-        taunts: { before: [this.pinkSlipBoss.taunt], win: [this.pinkSlipBoss.taunt], lose: ['You earned those keys!'] },
-        difficulty: 1.0,
-      };
-      this.rivalBehavior = { throttleBase: 0.98, throttleVariance: 0.04, shiftPoint: 0.94, nitrousGear: 2, nitrousChance: 0.25 };
-    } else {
-      this.rival = getRandomRival(rep);
-      this.rivalBehavior = getAIBehavior(this.rival);
+    // Show rival info (only in non-ghost races; ghost banner is shown below)
+    if (!this.isGhostRace) {
+      this.showRivalIntro();
     }
-
-    // Show rival info (safe now that raceConfig is initialized)
-    this.showRivalIntro();
 
     // === KONAMI CODE ===
     // ↑↑↓↓←→←→BA
@@ -314,12 +379,6 @@ export default class RaceScene extends Phaser.Scene {
     this.replaySystem = new ReplaySystem();
 
     // === GHOST CAR MODE ===
-    this.isGhostRace = this.registry.get('isGhostRace') || false;
-    this.ghostReplay = null;
-    this.ghostInputStream = null;
-    this.ghostPhysics = null;
-    this.ghostCar = null;
-
     if (this.isGhostRace) {
       const bestReplay = await this.replaySystem.getBestReplay(this.raceMode);
 
@@ -372,20 +431,21 @@ export default class RaceScene extends Phaser.Scene {
     // Tire warming / Burnout state (hold SHIFT during countdown)
     this.baseTraction = this.physicsScene.traction;
     this.tireTemp = 0; // 0 to 100
-    this.burnoutHintText = this.add.text(this.cameras.main.width / 2, 148, 'HOLD [SHIFT] FOR BURNOUT (TIRE GRIP: 0%)', {
-      fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+    this.burnoutHintText = this.add.text(this.cameras.main.width / 2, 152, 'HOLD [SHIFT] BURNOUT (0%)  |  [L] 2-STEP ANTI-LAG', {
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
       color: '#f59e0b', backgroundColor: '#090d16', padding: { x: 10, y: 4 }
     }).setOrigin(0.5);
 
     // Live strip progress bar at top of screen
     this.createProgressBar();
 
-    // Countdown
-    this.countdownText = this.add.text(this.cameras.main.width / 2, 220, '', {
-      fontSize: '64px', fontFamily: '"Chakra Petch", sans-serif', color: '#fff'
-    }).setOrigin(0.5);
-    this.timerText = this.add.text(10, 10, '', { color: '#fff' });
+    // Countdown (light up Amber 3 immediately so full 3-2-1-GO sequence shows)
     this.countdown = 3;
+    this.countdownText = this.add.text(this.cameras.main.width / 2, 220, '3', {
+      fontSize: '64px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15',
+      stroke: '#060913', strokeThickness: 6
+    }).setOrigin(0.5).setDepth(1150);
+    if (this.raceTrack) this.raceTrack.setCountdown(3);
     this.countdownEvent = this.time.addEvent({
       delay: 1000, callback: this.updateCountdown, callbackScope: this, loop: true
     });
@@ -397,9 +457,6 @@ export default class RaceScene extends Phaser.Scene {
 
     // Timer control
     this.startTimer = this.raceConfig.target_speed_kmh ? (this.raceMode !== 'roll') : true;
-
-    // Weather visual overlay
-    this.createWeatherOverlay();
     this.isReady = true;
   }
 
@@ -463,8 +520,11 @@ export default class RaceScene extends Phaser.Scene {
 
   performShiftUp() {
     if (!this.physicsScene || !this.raceStarted || this.raceFinished) return false;
+    const now = performance.now();
+    if (now - (this.lastShiftTime || 0) < 110) return false;
     const didShift = this.physicsScene.shiftUp();
     if (!didShift) return false;
+    this.lastShiftTime = now;
     this.queuedReplayShift = true;
     if (this.engineAudio) this.engineAudio.shiftUp();
     if (this.sfx) this.sfx.shift();
@@ -482,8 +542,11 @@ export default class RaceScene extends Phaser.Scene {
 
   performShiftDown() {
     if (!this.physicsScene || !this.raceStarted || this.raceFinished) return false;
+    const now = performance.now();
+    if (now - (this.lastShiftTime || 0) < 110) return false;
     const didShift = this.physicsScene.shiftDown();
     if (!didShift) return false;
+    this.lastShiftTime = now;
     if (this.engineAudio) this.engineAudio.shiftUp();
     if (this.raceTrack && !this.reducedMotion) this.raceTrack.shakeScreen(2, 100);
     if (this.sfx) this.sfx.shift();
@@ -516,77 +579,54 @@ export default class RaceScene extends Phaser.Scene {
   showRivalIntro() {
     const { width } = this.cameras.main;
     const taunt = getTaunt(this.rival, 'before');
+    const bannerW = Math.min(400, width - 24);
+    const bannerY = 82;
     
-    // Rival name banner
+    // Rival name banner (positioned cleanly below progress bar)
     const rivalBg = this.add.graphics();
     rivalBg.fillStyle(0x0a0f1d, 0.9);
-    rivalBg.fillRoundedRect(width / 2 - 200, 70, 400, 50, 8);
+    rivalBg.fillRoundedRect(width / 2 - bannerW / 2, bannerY, bannerW, 50, 8);
     rivalBg.lineStyle(1, 0xef4444, 0.8);
-    rivalBg.strokeRoundedRect(width / 2 - 200, 70, 400, 50, 8);
+    rivalBg.strokeRoundedRect(width / 2 - bannerW / 2, bannerY, bannerW, 50, 8);
     
-    this.add.text(width / 2, 82, `🏎️ ${this.rival.name}`, {
-      fontSize: '16px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ef4444'
+    this.add.text(width / 2, bannerY + 15, `🏎️ ${this.rival.name}`, {
+      fontSize: '15px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ef4444'
     }).setOrigin(0.5);
     
-    this.add.text(width / 2, 102, `"${taunt}"`, {
-      fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'italic', color: '#94a3b8'
+    this.add.text(width / 2, bannerY + 35, `"${taunt}"`, {
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'italic', color: '#94a3b8'
     }).setOrigin(0.5);
     
-    // Weather indicator
-    const weather = this.raceConfig.weather || save.getWeather() || 'clear';
-    const weatherIcons = { clear: '☀️', rain: '🌧️', fog: '🌫️', night: '🌙' };
-    this.add.text(width - 80, 80, `${weatherIcons[weather] || '☀️'} ${weather.toUpperCase()}`, {
-      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#64748b'
-    }).setOrigin(1, 0.5);
+    // Weather indicator (placed cleanly on wide screens only so mobile stays uncluttered)
+    if (width >= 680) {
+      const weather = this.raceConfig.weather || save.getWeather() || 'clear';
+      const weatherIcons = { clear: '☀️', rain: '🌧️', fog: '🌫️', night: '🌙' };
+      this.add.text(width - 20, bannerY + 25, `${weatherIcons[weather] || '☀️'} ${weather.toUpperCase()}`, {
+        fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8'
+      }).setOrigin(1, 0.5);
+    }
   }
   
   showGhostIntro() {
     const { width } = this.cameras.main;
+    const bannerW = Math.min(400, width - 24);
+    const bannerY = 82;
     
     // Ghost car banner
     const ghostBg = this.add.graphics();
     ghostBg.fillStyle(0x0a0f1d, 0.9);
-    ghostBg.fillRoundedRect(width / 2 - 200, 70, 400, 50, 8);
+    ghostBg.fillRoundedRect(width / 2 - bannerW / 2, bannerY, bannerW, 50, 8);
     ghostBg.lineStyle(1, 0x38bdf8, 0.8);
-    ghostBg.strokeRoundedRect(width / 2 - 200, 70, 400, 50, 8);
+    ghostBg.strokeRoundedRect(width / 2 - bannerW / 2, bannerY, bannerW, 50, 8);
     
-    this.add.text(width / 2, 82, `👻 RACE YOUR GHOST`, {
-      fontSize: '16px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+    this.add.text(width / 2, bannerY + 15, `👻 RACE YOUR GHOST`, {
+      fontSize: '15px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     }).setOrigin(0.5);
     
     const bestTime = this.ghostReplay ? this.ghostReplay.totalTime.toFixed(3) + 's' : 'N/A';
-    this.add.text(width / 2, 102, `Best time: ${bestTime} - Beat it!`, {
-      fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'italic', color: '#94a3b8'
+    this.add.text(width / 2, bannerY + 35, `Best time: ${bestTime} - Beat it!`, {
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'italic', color: '#94a3b8'
     }).setOrigin(0.5);
-  }
-  
-  createWeatherOverlay() {
-    const weather = save.getWeather() || 'clear';
-    const { width, height } = this.cameras.main;
-    
-    this.weatherOverlay = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0);
-    
-    if (weather === 'rain') {
-      this.weatherOverlay.setFillStyle(0x1e3a5f, 0.15);
-      // Rain particles
-      this.rainGraphics = this.add.graphics();
-    } else if (weather === 'fog') {
-      this.weatherOverlay.setFillStyle(0x94a3b8, 0.2);
-    } else if (weather === 'night') {
-      this.weatherOverlay.setFillStyle(0x020617, 0.3);
-    }
-  }
-  
-  updateRain(delta) {
-    if (!this.rainGraphics) return;
-    this.rainGraphics.clear();
-    const { width, height } = this.cameras.main;
-    this.rainGraphics.lineStyle(1, 0x60a5fa, 0.3);
-    for (let i = 0; i < 50; i++) {
-      const x = Math.random() * width;
-      const y = Math.random() * height;
-      this.rainGraphics.lineBetween(x, y, x - 2, y + 10);
-    }
   }
 
   handleResize() {
@@ -625,6 +665,7 @@ export default class RaceScene extends Phaser.Scene {
       this.tweens.add({ targets: this.countdownText, scale: 1.9, alpha: 0, duration: 480, ease: 'Cubic.easeOut' });
       if (this.sfx) this.sfx.countdownBeep(true);
       this.countdownEvent.remove();
+      this.countdownEvent = null;
       this.raceStarted = true;
       if (this.raceTrack) {
         this.raceTrack.setGreen();
@@ -654,9 +695,6 @@ export default class RaceScene extends Phaser.Scene {
       }
     }
 
-    // Rain animation
-    if (this.rainGraphics) this.updateRain(this.game.loop.delta);
-
     const isThrottleHeld = Boolean(
       this.throttleKey?.isDown || this.altThrottleKey?.isDown || this.pointerThrottleDown
     );
@@ -666,17 +704,30 @@ export default class RaceScene extends Phaser.Scene {
     // False start check
     if (!this.raceStarted && !this.falseStart && !this.raceFinished && isThrottleHeld) {
       this.falseStart = true;
+      this.pointerThrottleDown = false;
+      this.pointerBurnoutDown = false;
+      this.pointerTwoStepDown = false;
+      if (this.touchControls) {
+        this.touchControls.resetState();
+        this.touchControls.setModalHidden(true);
+      }
       if (this.engineAudio) this.engineAudio.stop();
+      if (this.sfx) this.sfx.error();
       if (this.raceTrack) this.raceTrack.setFalseStart();
-      if (this.countdownEvent) this.countdownEvent.remove();
-      this.countdownText.setText('False start!');
+      if (this.countdownEvent) {
+        this.countdownEvent.remove();
+        this.countdownEvent = null;
+      }
+      this.countdownText.setText('FALSE START!');
+      this.countdownText.setColor('#ef4444');
+      this.countdownText.setScale(1);
       this.countdownText.setAlpha(1);
 
       if (!this.retryButton) {
-        this.retryButton = this.add.text(this.cameras.main.width / 2, 340, 'Retry', {
-          fontSize: '28px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffcc00', backgroundColor: '#0f172a',
-          padding: { x: 16, y: 8 }
-        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+        this.retryButton = this.add.text(this.cameras.main.width / 2, 310, 'RETRY', {
+          fontSize: '26px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15', backgroundColor: '#0f172a',
+          padding: { x: 24, y: 10 }
+        }).setOrigin(0.5).setDepth(1200).setInteractive({ useHandCursor: true });
         this.retryButton.on('pointerdown', () => this.restartRace());
       }
       return;
@@ -989,7 +1040,9 @@ export default class RaceScene extends Phaser.Scene {
     const totalTime = this.raceStartTime !== null ? (performance.now() - this.raceStartTime) / 1000 : 0;
     const speedKmh = this.physicsScene.getSpeedKmh();
     const topSpeedKmh = this.physicsScene.topSpeed * 3.6;
-    this.timerText.setText(`Finish! ${totalTime.toFixed(2)}s`);
+    if (this.raceHud?.timerText) {
+      this.raceHud.timerText.setText(`${totalTime.toFixed(3)}s`);
+    }
     this.physicsScene.setThrottle(0);
 
     // Determine winner
@@ -1024,9 +1077,12 @@ export default class RaceScene extends Phaser.Scene {
     // Rewards (+ 2x Cash Wager payout on win + Sponsor bonus & milestone)
     const baseReward = Math.max(100, Math.floor(20000 / Math.max(1.0, totalTime)));
     let reward = won ? baseReward : Math.floor(baseReward * 0.4);
-    if (this.activeWager > 0 && won) {
-      reward += this.activeWager * 2;
-      this.showFloatingCallout(`WAGER WON! +$${(this.activeWager * 2).toLocaleString()}`, '#facc15');
+    if (this.activeWager > 0) {
+      if (won) {
+        reward += this.activeWager * 2;
+        this.showFloatingCallout(`WAGER WON! +$${(this.activeWager * 2).toLocaleString()}`, '#facc15');
+      }
+      this.activeWager = 0;
     }
     let repReward = won ? 25 : 10;
 
@@ -1258,8 +1314,25 @@ export default class RaceScene extends Phaser.Scene {
     this.raceStartTime = null;
     this.unlockedAchievements = [];
     this.challengeCompleted = false;
+    this.tireTemp = 0;
+    this.antiLagCharge = 0;
+    this.lastShiftTime = 0;
+    this.pointerThrottleDown = false;
+    this.pointerBurnoutDown = false;
+    this.pointerTwoStepDown = false;
+    this.prevShiftUpDown = false;
+    this.prevShiftDownPressed = false;
+    this.queuedReplayShift = false;
+
+    if (this.touchControls) {
+      this.touchControls.resetState();
+      this.touchControls.setModalHidden(false);
+    }
+
     this.countdown = 3;
-    this.countdownText.setText('Amber 3');
+    this.countdownText.setText('3');
+    this.countdownText.setColor('#facc15');
+    this.countdownText.setScale(1);
     this.countdownText.setAlpha(1);
     this.countdownEvent = this.time.addEvent({
       delay: 1000, callback: this.updateCountdown, callbackScope: this, loop: true
@@ -1267,10 +1340,18 @@ export default class RaceScene extends Phaser.Scene {
 
     if (this.retryButton) { this.retryButton.destroy(); this.retryButton = null; }
     if (this.resultsContainer) { this.resultsContainer.destroy(); this.resultsContainer = null; }
+    if (this.timeSlipModal) { this.timeSlipModal.destroy(true); this.timeSlipModal = null; }
 
     this.car.x = this.startDistance;
-    if (this.physicsScene) this.physicsScene.reset();
-    if (this.aiPhysics) { this.aiPhysics.reset(); if (this.aiCar) this.aiCar.x = this.startDistance; }
+    if (this.physicsScene) {
+      this.physicsScene.traction = this.baseTraction;
+      this.physicsScene.reset();
+    }
+    if (this.aiCar) {
+      this.aiCar.destroy();
+      this.aiCar = null;
+    }
+    this.aiPhysics = null;
     this.aiNitrousActive = false;
     this.aiShiftTimer = 0;
 
@@ -1292,8 +1373,42 @@ export default class RaceScene extends Phaser.Scene {
       });
     }
 
+    if (this.burnoutHintText) {
+      this.burnoutHintText.setVisible(true);
+      this.burnoutHintText.setText('HOLD [SHIFT] BURNOUT (0%)  |  [L] 2-STEP ANTI-LAG');
+      this.burnoutHintText.setColor('#f59e0b');
+    }
+
     if (this.engineAudio) { this.engineAudio.stop(); this.engineAudio.start(); }
-    if (this.raceTrack) { this.raceTrack.setCountdown(3); this.raceTrack.drawFinishLine(this.finishDistance); }
+    if (this.raceTrack) {
+      this.raceTrack.setCountdown(3);
+      this.raceTrack.drawFinishLine(this.finishDistance);
+      this.raceTrack.update(this.startDistance, 0, false, false, this.startDistance, 0, false, false, 0);
+      if (this.isGhostRace) {
+        this.raceTrack.setGhostCarPosition(this.startDistance, false);
+      }
+    }
+    this.updateProgressBar(0, 0);
+    if (this.gapText) this.gapText.setText('');
+
+    if (this.raceHud) {
+      this.raceHud.update({
+        rpm: this.physicsScene?.idleRPM || 900,
+        redline: this.physicsScene?.redline || 7000,
+        speedKmh: 0,
+        gearIndex: 0,
+        turboMultiplier: 1,
+        nitrousActive: false,
+        elapsedTime: 0,
+        engineTemp: 190,
+        oilTemp: 185,
+        transTemp: 175,
+        wheelspin: false,
+        split60ft: null,
+        split330ft: null,
+        split18mi: null,
+      });
+    }
 
     this.nitrousActive = false;
     this.nitrousUsed = false;
@@ -1302,18 +1417,27 @@ export default class RaceScene extends Phaser.Scene {
 
   showResultsPanel(totalTime, topSpeed, reactionTime, reward, repReward, isNewBest, splitTimes, won) {
     if (this.resultsContainer) this.resultsContainer.destroy();
-    this.resultsContainer = this.add.container(0, 0);
+    if (this.touchControls) {
+      this.touchControls.resetState();
+      this.touchControls.setModalHidden(true);
+    }
+    this.resultsContainer = this.add.container(0, 0).setDepth(1200);
     
-    const { width } = this.cameras.main;
-    const panelW = Math.min(600, width - 40);
-    const panelH = 480;
+    const { width, height } = this.cameras.main;
+    const panelW = Math.min(600, width - 24);
+    const panelH = Math.min(490, height - 36);
+    const panelCy = Math.round(height / 2);
+
+    // Dim backdrop covering whole canvas so clicks cannot pass through
+    const backdrop = this.add.rectangle(width / 2, height / 2, width, height, 0x020617, 0.72).setInteractive();
+    this.resultsContainer.add(backdrop);
     
-    const bg = this.add.rectangle(width / 2, 300, panelW, panelH, 0x000000, 0.88);
+    const bg = this.add.rectangle(width / 2, panelCy, panelW, panelH, 0x060b18, 0.96);
     this.resultsContainer.add(bg);
     
     const border = this.add.graphics();
-    border.lineStyle(2, 0x1e293b, 1);
-    border.strokeRoundedRect(width / 2 - panelW / 2, 300 - panelH / 2, panelW, panelH, 12);
+    border.lineStyle(2, 0x334155, 1);
+    border.strokeRoundedRect(width / 2 - panelW / 2, panelCy - panelH / 2, panelW, panelH, 12);
     this.resultsContainer.add(border);
     
     const personalBest = getPersonalBest(this.raceMode);
@@ -1321,25 +1445,26 @@ export default class RaceScene extends Phaser.Scene {
     
     const trapKmh = Math.round((topSpeed || 0) * 3.6);
     const trapMph = Math.round((topSpeed || 0) * 2.237);
+    const isNarrow = panelW < 500;
     const texts = [
-      { text: `${this.raceConfig.name} Result`, color: '#facc15', size: '24px' },
-      { text: '', color: '#fff', size: '16px' },
-      // Win/Loss
-      { text: won ? '🏆 YOU WON!' : `💀 ${this.rival.name} WON`, color: won ? '#22c55e' : '#ef4444', size: '28px', bold: true },
+      { text: `${this.raceConfig.name} Result`, color: '#facc15', size: isNarrow ? '20px' : '24px' },
       { text: '', color: '#fff', size: '12px' },
-      { text: `ET: ${totalTime.toFixed(3)}s  |  Trap: ${trapKmh} KM/H (${trapMph} MPH)`, color: '#fff', size: '18px' },
-      { text: `60ft: ${splitTimes && splitTimes['60ft']?.time ? splitTimes['60ft'].time.toFixed(3) : '---'}s  |  330ft: ${splitTimes && splitTimes['330ft']?.time ? splitTimes['330ft'].time.toFixed(3) : '---'}s  |  1/8mi: ${splitTimes && splitTimes['1/8mi']?.time ? splitTimes['1/8mi'].time.toFixed(3) : '---'}s`, color: '#38bdf8', size: '13px' },
-      { text: `Reaction: ${reactionTime !== null ? reactionTime.toFixed(3) : 'N/A'}s  |  Payout: $${reward.toLocaleString()}  |  Rep: +${repReward}`, color: '#22c55e', size: '14px' },
+      // Win/Loss
+      { text: won ? '🏆 YOU WON!' : `💀 ${this.rival.name} WON`, color: won ? '#22c55e' : '#ef4444', size: isNarrow ? '24px' : '28px', bold: true },
+      { text: '', color: '#fff', size: '10px' },
+      { text: `ET: ${totalTime.toFixed(3)}s  |  Trap: ${trapKmh} KM/H (${trapMph} MPH)`, color: '#fff', size: isNarrow ? '15px' : '18px' },
+      { text: `60ft: ${splitTimes && splitTimes['60ft']?.time ? splitTimes['60ft'].time.toFixed(3) : '---'}s  |  330ft: ${splitTimes && splitTimes['330ft']?.time ? splitTimes['330ft'].time.toFixed(3) : '---'}s  |  1/8mi: ${splitTimes && splitTimes['1/8mi']?.time ? splitTimes['1/8mi'].time.toFixed(3) : '---'}s`, color: '#38bdf8', size: isNarrow ? '11px' : '13px' },
+      { text: `Reaction: ${reactionTime !== null ? reactionTime.toFixed(3) : 'N/A'}s  |  Payout: $${reward.toLocaleString()}  |  Rep: +${repReward}`, color: '#22c55e', size: isNarrow ? '12px' : '14px' },
     ];
     
     if (winStreak >= 3) {
-      texts.push({ text: `🔥 ${winStreak} Win Streak!`, color: '#f59e0b', size: '16px', bold: true });
+      texts.push({ text: `🔥 ${winStreak} Win Streak!`, color: '#f59e0b', size: '15px', bold: true });
     }
     
     if (isNewBest) {
-      texts.push({ text: '⭐ NEW PERSONAL BEST!', color: '#facc15', size: '18px', bold: true });
+      texts.push({ text: '⭐ NEW PERSONAL BEST!', color: '#facc15', size: '16px', bold: true });
     } else if (personalBest !== null) {
-      texts.push({ text: `Best: ${personalBest.toFixed(3)}s`, color: '#94a3b8', size: '14px' });
+      texts.push({ text: `Best: ${personalBest.toFixed(3)}s`, color: '#94a3b8', size: '13px' });
     }
     
     // Rival post-race taunt or ghost info
@@ -1348,12 +1473,12 @@ export default class RaceScene extends Phaser.Scene {
       texts.push({ text: `Ghost time: ${ghostTime}`, color: '#38bdf8', size: '12px', italic: true });
     } else {
       const taunt = getTaunt(this.rival, won ? 'lose' : 'win');
-      texts.push({ text: `"${taunt}" - ${this.rival.name}`, color: '#64748b', size: '12px', italic: true });
+      texts.push({ text: `"${taunt}" - ${this.rival.name}`, color: '#94a3b8', size: '12px', italic: true });
     }
     
     // Daily challenge completion
     if (this.challengeCompleted) {
-      texts.push({ text: '', color: '#fff', size: '10px' });
+      texts.push({ text: '', color: '#fff', size: '8px' });
       texts.push({ text: `🌟 DAILY CHALLENGE COMPLETE!`, color: '#a855f7', size: '14px', bold: true });
       texts.push({ text: `Bonus: $${this.challengeBonusReward} | Rep: +${this.challengeBonusRep}`, color: '#22c55e', size: '12px' });
       if (this.challengeStreak >= 3) {
@@ -1361,7 +1486,7 @@ export default class RaceScene extends Phaser.Scene {
       }
     }
     
-    let yPos = 300 - panelH / 2 + 28;
+    let yPos = panelCy - panelH / 2 + 26;
     texts.forEach((item) => {
       const txt = this.add.text(width / 2, yPos, item.text, {
         fontSize: item.size,
@@ -1370,27 +1495,29 @@ export default class RaceScene extends Phaser.Scene {
         color: item.color
       }).setOrigin(0.5);
       this.resultsContainer.add(txt);
-      yPos += item.text === '' ? 8 : parseInt(item.size, 10) + 6;
+      yPos += item.text === '' ? 6 : parseInt(item.size, 10) + 6;
     });
 
     // Achievement notifications
     if (this.unlockedAchievements && this.unlockedAchievements.length > 0) {
-      this.unlockedAchievements.forEach((ach) => {
+      this.unlockedAchievements.slice(0, 2).forEach((ach) => {
+        const achW = Math.min(300, panelW - 36);
         const achBg = this.add.graphics();
         achBg.fillStyle(0xa855f7, 0.9);
-        achBg.fillRoundedRect(width / 2 - 140, yPos, 280, 30, 6);
+        achBg.fillRoundedRect(width / 2 - achW / 2, yPos, achW, 28, 6);
         this.resultsContainer.add(achBg);
 
-        const achText = this.add.text(width / 2, yPos + 15, `${ach.icon} ${ach.name} - ${ach.description}`, {
+        const achText = this.add.text(width / 2, yPos + 14, `${ach.icon} ${ach.name}`, {
           fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ffffff'
         }).setOrigin(0.5);
         this.resultsContainer.add(achText);
-        yPos += 36;
+        yPos += 34;
       });
     }
 
     // Official Thermal-Paper Drag Time Slip button
-    const slipBtn = this.add.text(width / 2, yPos + 8, 'VIEW OFFICIAL TIME SLIP', {
+    const slipY = Math.min(yPos + 10, panelCy + panelH / 2 - 96);
+    const slipBtn = this.add.text(width / 2, slipY, 'VIEW OFFICIAL TIME SLIP', {
       fontSize: '12px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#0a0f1d',
       backgroundColor: '#f8fafc', padding: { x: 14, y: 6 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
@@ -1398,75 +1525,48 @@ export default class RaceScene extends Phaser.Scene {
       totalTime, trapKmh, trapMph, reactionTime, splitTimes, won
     }));
     this.resultsContainer.add(slipBtn);
-    yPos += 30;
 
-    // Buttons (4 buttons centered cleanly)
-    const btnY = yPos + 10;
-    const btnW = 115;
-    const btnGap = 14;
+    // Responsive 4 action buttons with full-box hit areas
+    const btnY = panelCy + panelH / 2 - 58;
+    const btnGap = 10;
+    const btnW = Math.min(115, Math.floor((panelW - 32 - btnGap * 3) / 4));
     const totalBtnW = btnW * 4 + btnGap * 3;
     const btnStartX = width / 2 - totalBtnW / 2;
-    
-    // Retry
-    const retryBg = this.add.graphics();
-    retryBg.fillStyle(0x0284c7, 0.9);
-    retryBg.fillRoundedRect(btnStartX, btnY, btnW, 40, 8);
-    this.resultsContainer.add(retryBg);
-    const retryBtn = this.add.text(btnStartX + btnW / 2, btnY + 20, 'Retry', {
-      fontSize: '16px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ffffff'
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    retryBtn.on('pointerdown', () => this.restartRace());
-    retryBtn.on('pointerover', () => retryBg.setAlpha(0.8));
-    retryBtn.on('pointerout', () => retryBg.setAlpha(1));
-    this.resultsContainer.add(retryBtn);
-    
-    // Garage
-    const garageX = btnStartX + btnW + btnGap;
-    const garageBg = this.add.graphics();
-    garageBg.fillStyle(0x0f172a, 0.9);
-    garageBg.fillRoundedRect(garageX, btnY, btnW, 40, 8);
-    garageBg.lineStyle(1, 0x334155, 1);
-    garageBg.strokeRoundedRect(garageX, btnY, btnW, 40, 8);
-    this.resultsContainer.add(garageBg);
-    const garageBtn = this.add.text(garageX + btnW / 2, btnY + 20, 'Garage', {
-      fontSize: '16px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15'
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    garageBtn.on('pointerdown', () => { if (this.engineAudio) this.engineAudio.stop(); this.scene.start('GarageScene'); this.scene.stop(); });
-    garageBtn.on('pointerover', () => garageBg.setAlpha(0.8));
-    garageBtn.on('pointerout', () => garageBg.setAlpha(1));
-    this.resultsContainer.add(garageBtn);
-    
-    // Menu
-    const menuX = garageX + btnW + btnGap;
-    const menuBg = this.add.graphics();
-    menuBg.fillStyle(0x0f172a, 0.9);
-    menuBg.fillRoundedRect(menuX, btnY, btnW, 40, 8);
-    menuBg.lineStyle(1, 0x334155, 1);
-    menuBg.strokeRoundedRect(menuX, btnY, btnW, 40, 8);
-    this.resultsContainer.add(menuBg);
-    const menuBtn = this.add.text(menuX + btnW / 2, btnY + 20, 'Menu', {
-      fontSize: '16px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    menuBtn.on('pointerdown', () => { if (this.engineAudio) this.engineAudio.stop(); this.scene.start('MenuScene'); this.scene.stop(); });
-    menuBtn.on('pointerover', () => menuBg.setAlpha(0.8));
-    menuBtn.on('pointerout', () => menuBg.setAlpha(1));
-    this.resultsContainer.add(menuBtn);
+    const btnH = 42;
 
-    // Share Result button
-    const shareX = menuX + btnW + btnGap;
-    const shareBg = this.add.graphics();
-    shareBg.fillStyle(0x0f172a, 0.9);
-    shareBg.fillRoundedRect(shareX, btnY, btnW, 40, 8);
-    shareBg.lineStyle(1, 0x334155, 1);
-    shareBg.strokeRoundedRect(shareX, btnY, btnW, 40, 8);
-    this.resultsContainer.add(shareBg);
-    const shareBtn = this.add.text(shareX + btnW / 2, btnY + 20, '📤 Share', {
-      fontSize: '14px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#a855f7'
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    shareBtn.on('pointerdown', () => this.shareRaceResult(totalTime, won, topSpeed));
-    shareBtn.on('pointerover', () => shareBg.setAlpha(0.8));
-    shareBtn.on('pointerout', () => shareBg.setAlpha(1));
-    this.resultsContainer.add(shareBtn);
+    const addResultBtn = (index, label, fillColor, borderColor, textColor, onClick) => {
+      const bx = btnStartX + index * (btnW + btnGap);
+      const gfx = this.add.graphics();
+      gfx.fillStyle(fillColor, 0.94);
+      gfx.fillRoundedRect(bx, btnY, btnW, btnH, 8);
+      if (borderColor) {
+        gfx.lineStyle(1.5, borderColor, 1);
+        gfx.strokeRoundedRect(bx, btnY, btnW, btnH, 8);
+      }
+      const hit = this.add.rectangle(bx + btnW / 2, btnY + btnH / 2, btnW, btnH, 0x000000, 0)
+        .setInteractive({ useHandCursor: true });
+      const txt = this.add.text(bx + btnW / 2, btnY + btnH / 2, label, {
+        fontSize: isNarrow ? '14px' : '16px',
+        fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
+        fontStyle: 'bold',
+        color: textColor,
+      }).setOrigin(0.5);
+      hit.on('pointerdown', onClick);
+      hit.on('pointerover', () => gfx.setAlpha(0.8));
+      hit.on('pointerout', () => gfx.setAlpha(1));
+      this.resultsContainer.add([gfx, hit, txt]);
+    };
+
+    addResultBtn(0, 'Retry', 0x0284c7, 0x38bdf8, '#ffffff', () => this.restartRace());
+    addResultBtn(1, 'Garage', 0x0f172a, 0x334155, '#facc15', () => {
+      if (this.engineAudio) this.engineAudio.stop();
+      this.scene.start('GarageScene');
+    });
+    addResultBtn(2, 'Menu', 0x0f172a, 0x334155, '#38bdf8', () => {
+      if (this.engineAudio) this.engineAudio.stop();
+      this.scene.start('MenuScene');
+    });
+    addResultBtn(3, 'Share', 0x0f172a, 0x334155, '#a855f7', () => this.shareRaceResult(totalTime, won, topSpeed));
   }
 
   // === KONAMI CODE HANDLER ===
@@ -1663,7 +1763,7 @@ export default class RaceScene extends Phaser.Scene {
     const { width, height } = this.cameras.main;
     const cx = width / 2;
     const cy = height / 2;
-    const modal = this.add.container(0, 0).setDepth(300);
+    const modal = this.add.container(0, 0).setDepth(1300);
     this.timeSlipModal = modal;
 
     const backdrop = this.add.rectangle(cx, cy, width, height, 0x000000, 0.78).setInteractive();

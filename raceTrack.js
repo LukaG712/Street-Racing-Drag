@@ -800,6 +800,18 @@ export class RaceTrack {
       this.opponentCarVisual = null;
     }
     this.destroyGhostCar();
+    this.roadMotionGraphics = null;
+    this.nitrousVignette = null;
+    this.speedLines = null;
+    this.stars = null;
+    this.finishGraphics = null;
+    this.flameGraphics = null;
+    this.opponentFlameGraphics = null;
+    this.bloomOverlay = null;
+    this.motionBlurGraphics = null;
+    this.rainParticles = null;
+    this.weatherOverlay = null;
+    this.bulbs = {};
     this.particles = [];
     this.parallaxGraphics = [];
     this.particlePool = [];

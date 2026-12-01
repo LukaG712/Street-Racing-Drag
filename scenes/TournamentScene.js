@@ -107,6 +107,8 @@ export default class TournamentScene extends Phaser.Scene {
         this.registry.set('raceMode', 'quartermile');
         this.registry.set('isTournamentRace', true);
         this.registry.set('isGhostRace', false);
+        this.registry.set('pinkSlipBossId', null);
+        this.registry.set('raceWager', 0);
         this.registry.set('tournamentRound', currentRound);
         this.registry.set('tournamentOpponent', roundInfo.opponent);
         this.registry.set('tournamentReward', roundInfo.reward);

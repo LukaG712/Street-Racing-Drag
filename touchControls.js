@@ -132,6 +132,11 @@ class TouchControls {
 
     hit.on('pointerdown', () => this.onButtonDown(key));
     hit.on('pointerup', () => this.onButtonUp(key));
+    hit.on('pointerupoutside', () => {
+      if (this.buttons[key]?.pressed) {
+        this.onButtonUp(key);
+      }
+    });
     hit.on('pointerout', () => {
       if (this.buttons[key]?.pressed) {
         this.onButtonUp(key);
@@ -194,6 +199,29 @@ class TouchControls {
     } else if (key === 'nitrous') {
       this.nitrousPressed = false;
       this.scene.events.emit('touchNitrousUp');
+    }
+  }
+
+  resetState() {
+    Object.keys(this.buttons).forEach((key) => {
+      const btn = this.buttons[key];
+      if (!btn) return;
+      btn.pressed = false;
+      if (btn.drawPedal) btn.drawPedal(false);
+      if (btn.bg) btn.bg.setScale(1);
+    });
+    this.throttlePressed = false;
+    this.burnoutPressed = false;
+    this.twoStepPressed = false;
+    this.nitrousPressed = false;
+  }
+
+  setModalHidden(hidden) {
+    if (this.container) {
+      this.container.setVisible(!hidden && this.isVisible);
+    }
+    if (this.toggleBtn) {
+      this.toggleBtn.setVisible(!hidden);
     }
   }
 
