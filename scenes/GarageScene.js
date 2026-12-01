@@ -47,17 +47,20 @@ export default class GarageScene extends Phaser.Scene {
       if (this.workshop) this.workshop.destroy();
     });
 
-    // 2. Build UI Panels
+    // 2. Build UI Panels (clean vertical column on mobile, full workshop dashboard on desktop)
+    const isMobile = this.cameras.main.width < 760;
     this.createHeader();
     this.createStatusCard();
     this.createCarShop();
     this.createUpgradeShop();
     this.createPaintShop();
-    this.createUsedPartsMarket();
-    this.createAuctionHouse();
-    this.createVehicleTrading();
-    this.createCarComparison();
-    this.createBuildPresets();
+    if (!isMobile) {
+      this.createUsedPartsMarket();
+      this.createAuctionHouse();
+      this.createVehicleTrading();
+      this.createCarComparison();
+      this.createBuildPresets();
+    }
     this.createBottomDock();
 
     // 3. Update Displays and Initial Car Model
@@ -70,87 +73,115 @@ export default class GarageScene extends Phaser.Scene {
     const curCar = getCurrentCarId();
     this.refreshWorkshopCar(curCar);
 
-    // Enable vertical scrolling if panels extend past viewport height
+    // Enable smooth wheel + mobile touch-drag vertical scrolling
     const { width, height } = this.cameras.main;
-    const contentHeight = 960;
+    const contentHeight = isMobile ? 1560 : 960;
     const maxScrollY = Math.max(0, contentHeight - height);
     if (maxScrollY > 0) {
       this.cameras.main.setBounds(0, 0, width, contentHeight);
       this.input.on('wheel', (_pointer, _gameObjects, _dx, dy) => {
         this.cameras.main.scrollY = Phaser.Math.Clamp(this.cameras.main.scrollY + dy * 0.6, 0, maxScrollY);
       });
+      let dragStartY = null;
+      let dragStartScroll = 0;
+      this.input.on('pointerdown', (p) => {
+        if (this.chassisModal || this.engineModal || this.turboModal) return;
+        dragStartY = p.y;
+        dragStartScroll = this.cameras.main.scrollY;
+      });
+      this.input.on('pointermove', (p) => {
+        if (p.isDown && dragStartY !== null) {
+          this.cameras.main.scrollY = Phaser.Math.Clamp(dragStartScroll + (dragStartY - p.y), 0, maxScrollY);
+        }
+      });
+      this.input.on('pointerup', () => { dragStartY = null; });
     }
   }
 
   createHeader() {
     const { width } = this.cameras.main;
-    const bar = this.add.graphics();
-    bar.fillStyle(0x090d16, 0.88);
+    const bar = this.add.graphics().setScrollFactor(0).setDepth(50);
+    bar.fillStyle(0x090d16, 0.92);
     bar.fillRect(0, 0, width, 48);
     bar.lineStyle(1, 0x1e293b, 1);
     bar.lineBetween(0, 48, width, 48);
 
     // Menu button
-    const menuBtn = this.add.text(70, 24, '◀ MENU', {
+    const menuBtn = this.add.text(64, 24, '◀ MENU', {
       fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8',
       backgroundColor: '#0f172a',
       padding: { x: 12, y: 6 }
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(55).setInteractive({ useHandCursor: true });
     menuBtn.on('pointerdown', () => this.scene.start('MenuScene'));
     menuBtn.on('pointerover', () => menuBtn.setStyle({ color: '#ffffff', backgroundColor: '#1e293b' }));
     menuBtn.on('pointerout', () => menuBtn.setStyle({ color: '#38bdf8', backgroundColor: '#0f172a' }));
 
     // Bank Account Text Badge
-    this.moneyText = this.add.text(width - 25, 24, '', {
-      fontFamily: '"Chakra Petch", sans-serif',
+    this.moneyText = this.add.text(width - 18, 24, '', {
+      fontFamily: '"JetBrains Mono", "Chakra Petch", monospace',
       fontStyle: 'bold',
       color: '#facc15'
-    }).setOrigin(1, 0.5);
+    }).setOrigin(1, 0.5).setScrollFactor(0).setDepth(55);
   }
 
   createStatusCard() {
+    const { width } = this.cameras.main;
+    const isMobile = width < 760;
+    const cardX = isMobile ? 12 : 20;
+    const cardY = isMobile ? 395 : 60;
+    const cardW = isMobile ? width - 24 : 310;
     const card = this.add.graphics();
-    card.fillStyle(0x0a0f1d, 0.88);
-    card.fillRoundedRect(20, 60, 310, 235, 8);
+    card.fillStyle(0x0a0f1d, 0.9);
+    card.fillRoundedRect(cardX, cardY, cardW, 235, 8);
     card.lineStyle(1, 0x1e293b, 1);
-    card.strokeRoundedRect(20, 60, 310, 235, 8);
+    card.strokeRoundedRect(cardX, cardY, cardW, 235, 8);
 
-    this.add.text(175, 75, 'ACTIVE VEHICLE SPECS', {
+    this.add.text(cardX + cardW / 2, cardY + 15, 'ACTIVE VEHICLE SPECS', {
       fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
     }).setOrigin(0.5);
 
-    this.carsText = this.add.text(35, 96, '', { 
-      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0', wordWrap: { width: 280 } });
-    this.engineText = this.add.text(35, 126, '', { 
-      fontFamily: '"Chakra Petch", sans-serif', color: '#facc15', wordWrap: { width: 280 } });
-    this.turboText = this.add.text(35, 168, '', { 
-      fontFamily: '"Chakra Petch", sans-serif', color: '#c084fc', wordWrap: { width: 280 } });
-    this.upgradesText = this.add.text(35, 196, '', { 
-      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8', wordWrap: { width: 280 } });
-    this.healthText = this.add.text(35, 260, '', { 
+    const wrapW = cardW - 28;
+    this.carsText = this.add.text(cardX + 14, cardY + 34, '', {
+      fontSize: isMobile ? '12px' : '13px',
+      fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0', wordWrap: { width: wrapW } });
+    this.engineText = this.add.text(cardX + 14, cardY + 66, '', {
+      fontSize: isMobile ? '12px' : '13px',
+      fontFamily: '"Chakra Petch", sans-serif', color: '#facc15', wordWrap: { width: wrapW } });
+    this.turboText = this.add.text(cardX + 14, cardY + 106, '', {
+      fontSize: isMobile ? '12px' : '13px',
+      fontFamily: '"Chakra Petch", sans-serif', color: '#c084fc', wordWrap: { width: wrapW } });
+    this.upgradesText = this.add.text(cardX + 14, cardY + 132, '', {
+      fontSize: isMobile ? '11px' : '12px',
+      fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8', wordWrap: { width: wrapW } });
+    this.healthText = this.add.text(cardX + 14, cardY + 188, '', {
+      fontSize: '12px',
       fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#22c55e' });
-    this.repText = this.add.text(35, 285, '', { 
+    this.repText = this.add.text(cardX + 14, cardY + 206, '', {
+      fontSize: '12px',
       fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15' });
-    this.classText = this.add.text(35, 310, '', { 
-      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#a855f7' });
+    this.classText = this.add.text(cardX + cardW - 14, cardY + 206, '', {
+      fontSize: '12px',
+      fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#a855f7' }).setOrigin(1, 0);
   }
   createCarShop() {
     const { width } = this.cameras.main;
-    const shopX = Math.max(width - 330, 560);
-    const shopY = 60;
+    const isMobile = width < 760;
+    const shopX = isMobile ? 12 : Math.max(width - 330, 560);
+    const shopY = isMobile ? 642 : 60;
+    const shopW = isMobile ? width - 24 : 320;
 
     const bg = this.add.graphics();
-    bg.fillStyle(0x0a0f1d, 0.88);
+    bg.fillStyle(0x0a0f1d, 0.9);
     const panelH = Math.max(255, 42 + this.parts.cars.length * 20);
-    bg.fillRoundedRect(shopX - 10, shopY, 320, panelH, 8);
+    bg.fillRoundedRect(isMobile ? shopX : shopX - 10, shopY, shopW, panelH, 8);
     bg.lineStyle(1, 0x1e293b, 1);
-    bg.strokeRoundedRect(shopX - 10, shopY, 320, panelH, 8);
+    bg.strokeRoundedRect(isMobile ? shopX : shopX - 10, shopY, shopW, panelH, 8);
 
-    this.add.text(shopX + 150, shopY + 15, 'CAR SHOWROOM', {
+    this.add.text((isMobile ? shopX : shopX - 10) + shopW / 2, shopY + 15, 'CAR SHOWROOM', {
       fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: '#38bdf8'
@@ -159,12 +190,12 @@ export default class GarageScene extends Phaser.Scene {
     this.carShopItems = new Map();
     this.parts.cars.forEach((car, index) => {
       const y = shopY + 34 + index * 20;
-      const btn = this.add.text(shopX + 6, y, '', {
+      const btn = this.add.text(shopX + 8, y, '', {
         fontSize: '12px',
         fontFamily: '"Chakra Petch", sans-serif',
         color: '#22c55e'
       }).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.buyCar(car));
-      this.carShopItems.set(car.id, { car, x: shopX + 6, y, button: btn });
+      this.carShopItems.set(car.id, { car, x: shopX + 8, y, button: btn });
     });
     this.refreshCarShop();
   }
@@ -179,12 +210,14 @@ export default class GarageScene extends Phaser.Scene {
 
       if (owned && !item.tuneButton) {
         item.tuneButton = this.add.text(item.x + 195, item.y, 'Tune', {
-      fontFamily: '"Chakra Petch", sans-serif',
+          fontSize: '12px',
+          fontFamily: '"Chakra Petch", sans-serif',
           color: '#facc15'
         }).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.startTuningScene(item.car.id));
 
         item.sellButton = this.add.text(item.x + 245, item.y, 'Sell', {
-      fontFamily: '"Chakra Petch", sans-serif',
+          fontSize: '12px',
+          fontFamily: '"Chakra Petch", sans-serif',
           color: '#ef4444'
         }).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.sellCar(item.car));
       } else if (!owned && item.tuneButton) {
@@ -198,45 +231,46 @@ export default class GarageScene extends Phaser.Scene {
 
   createBottomDock() {
     const { width, height } = this.cameras.main;
-    const dockY = Math.max(420, height - 38);
     const cx = width / 2;
+    const isMobile = width < 760;
 
-    const dockBg = this.add.rectangle(0, dockY - 26, width, 54, 0x060913, 0.92).setOrigin(0, 0).setScrollFactor(0).setDepth(55);
-    dockBg.setStrokeStyle(1, 0x1e293b);
+    const actions = [
+      { label: 'RACE', color: '#ffffff', bg: '#0284c7', fn: () => this.scene.start('RaceScene') },
+      { label: 'NEXT CAR', color: '#e2e8f0', bg: '#1e293b', fn: () => this.switchCar() },
+      { label: 'ENGINES', color: '#facc15', bg: '#1e293b', fn: () => this.swapEngine() },
+      { label: 'TURBOS', color: '#c084fc', bg: '#1e293b', fn: () => this.swapTurbo() },
+      { label: 'CHASSIS', color: '#38bdf8', bg: '#1e293b', fn: () => { const c = getCurrentCarId(); if (c) this.showChassisShopModal(c, 'upgrades'); } },
+      { label: 'CRATES', color: '#fbbf24', bg: '#312e81', fn: () => this.scene.start('CrateScene') },
+      { label: 'DYNO', color: '#22c55e', bg: '#1e293b', fn: () => this.scene.start('DynoScene', { carId: getCurrentCarId() }) },
+      { label: 'REPAIR', color: '#ef4444', bg: '#1e293b', fn: () => { const c = getCurrentCarId(); if (c) this.repairEngine(c); } },
+    ];
 
-    this.createDockButton(cx - 380, dockY, 'RACE', '#ffffff', '#0284c7', () => {
-      this.scene.start('RaceScene');
-    });
+    if (isMobile) {
+      // Responsive 2x4 touch-friendly grid dock pinned at the bottom of phone screens
+      const dockH = 88;
+      const dockTop = height - dockH;
+      const dockBg = this.add.rectangle(0, dockTop, width, dockH, 0x060913, 0.96).setOrigin(0, 0).setScrollFactor(0).setDepth(55);
+      dockBg.setStrokeStyle(1, 0x1e293b);
 
-    this.createDockButton(cx - 295, dockY, 'NEXT CAR', '#e2e8f0', '#1e293b', () => {
-      this.switchCar();
-    });
+      const cols = 4;
+      const cellW = Math.floor((width - 20) / cols);
+      actions.forEach((act, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const bx = 10 + col * cellW + cellW / 2;
+        const by = dockTop + 23 + row * 40;
+        this.createDockButton(bx, by, act.label, act.color, act.bg, act.fn, true);
+      });
+    } else {
+      const dockY = Math.max(420, height - 38);
+      const dockBg = this.add.rectangle(0, dockY - 26, width, 54, 0x060913, 0.92).setOrigin(0, 0).setScrollFactor(0).setDepth(55);
+      dockBg.setStrokeStyle(1, 0x1e293b);
 
-    this.createDockButton(cx - 190, dockY, 'ENGINES', '#facc15', '#1e293b', () => {
-      this.swapEngine();
-    });
-
-    this.createDockButton(cx - 90, dockY, 'TURBOS', '#c084fc', '#1e293b', () => {
-      this.swapTurbo();
-    });
-
-    this.createDockButton(cx + 15, dockY, 'CHASSIS', '#38bdf8', '#1e293b', () => {
-      const current = getCurrentCarId();
-      if (current) this.showChassisShopModal(current, 'upgrades');
-    });
-
-    this.createDockButton(cx + 120, dockY, 'CRATES', '#fbbf24', '#312e81', () => {
-      this.scene.start('CrateScene');
-    });
-
-    this.createDockButton(cx + 225, dockY, 'DYNO', '#22c55e', '#1e293b', () => {
-      this.scene.start('DynoScene', { carId: getCurrentCarId() });
-    });
-
-    this.createDockButton(cx + 325, dockY, 'REPAIR', '#ef4444', '#1e293b', () => {
-      const current = getCurrentCarId();
-      if (current) this.repairEngine(current);
-    });
+      const xs = [cx - 380, cx - 295, cx - 190, cx - 90, cx + 15, cx + 120, cx + 225, cx + 325];
+      actions.forEach((act, idx) => {
+        this.createDockButton(xs[idx], dockY, act.label, act.color, act.bg, act.fn, false);
+      });
+    }
   }
 
   showChassisShopModal(carId, activeTab = 'upgrades') {
@@ -257,8 +291,8 @@ export default class GarageScene extends Phaser.Scene {
     });
     modal.add(backdrop);
 
-    const panelW = Math.min(640, width - 36);
-    const panelH = 440;
+    const panelW = Math.min(640, width - 20);
+    const panelH = Math.min(440, height - 40);
     const panel = this.add.graphics();
     panel.fillStyle(0x0a0f1d, 0.98);
     panel.fillRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 12);
@@ -267,23 +301,25 @@ export default class GarageScene extends Phaser.Scene {
     modal.add(panel);
 
     modal.add(this.add.text(cx, cy - panelH / 2 + 22, 'PIXEL CHASSIS & BODY SHOP', {
-      fontSize: '18px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#38bdf8'
+      fontSize: width < 480 ? '14px' : '18px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#38bdf8'
     }).setOrigin(0.5));
 
-    // Tabs: Chassis | Bodies | Wheels | Aero & Neon
+    // Tabs: evenly spaced inside panelW so all 4 tabs fit cleanly on 360px phones
     const tabY = cy - panelH / 2 + 54;
+    const tabStep = (panelW - 24) / 4;
+    const tabLeft = cx - panelW / 2 + 12 + tabStep / 2;
     const tabs = [
-      { id: 'upgrades', label: 'CHASSIS', color: '#38bdf8', x: cx - 210 },
-      { id: 'bodies', label: 'BODIES (10)', color: '#facc15', x: cx - 75 },
-      { id: 'wheels', label: `WHEELS (${WHEEL_STYLES.length})`, color: '#22c55e', x: cx + 65 },
-      { id: 'aero', label: 'AERO & NEON', color: '#ec4899', x: cx + 205 },
+      { id: 'upgrades', label: 'CHASSIS', color: '#38bdf8', x: tabLeft },
+      { id: 'bodies', label: width < 480 ? 'BODIES' : 'BODIES (10)', color: '#facc15', x: tabLeft + tabStep },
+      { id: 'wheels', label: width < 480 ? 'WHEELS' : `WHEELS (${WHEEL_STYLES.length})`, color: '#22c55e', x: tabLeft + tabStep * 2 },
+      { id: 'aero', label: 'AERO', color: '#ec4899', x: tabLeft + tabStep * 3 },
     ];
     tabs.forEach((tb) => {
       const tBtn = this.add.text(tb.x, tabY, tb.label, {
-        fontSize: '10px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
+        fontSize: width < 480 ? '9px' : '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
         color: activeTab === tb.id ? '#0a0f1d' : '#94a3b8',
         backgroundColor: activeTab === tb.id ? tb.color : '#1e293b',
-        padding: { x: 9, y: 6 }
+        padding: { x: width < 480 ? 6 : 9, y: 6 }
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       tBtn.on('pointerdown', () => this.showChassisShopModal(carId, tb.id));
       modal.add(tBtn);
@@ -535,14 +571,14 @@ export default class GarageScene extends Phaser.Scene {
     modal.add(closeBtn);
   }
 
-  createDockButton(x, y, text, textColor, bgColor, onClick) {
+  createDockButton(x, y, text, textColor, bgColor, onClick, isMobile = false) {
     const btn = this.add.text(x, y, text, {
-      fontSize: '12px',
+      fontSize: isMobile ? '10px' : '12px',
       fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: textColor,
       backgroundColor: bgColor,
-      padding: { x: 10, y: 7 }
+      padding: isMobile ? { x: 6, y: 7 } : { x: 10, y: 7 }
     }).setOrigin(0.5).setScrollFactor(0).setDepth(60).setInteractive({ useHandCursor: true });
     btn.on('pointerdown', onClick);
     btn.on('pointerover', () => btn.setAlpha(0.85));
@@ -671,10 +707,11 @@ export default class GarageScene extends Phaser.Scene {
   }
 
   createUpgradeShop() {
-    const { width, height } = this.cameras.main;
-    const shopX = 340;
-    const shopY = 310;
-    const shopW = 300;
+    const { width } = this.cameras.main;
+    const isMobile = width < 760;
+    const shopX = isMobile ? 12 : 340;
+    const shopY = isMobile ? 1015 : 310;
+    const shopW = isMobile ? width - 24 : 300;
     const shopH = 200;
 
     const bg = this.add.graphics();
@@ -1132,10 +1169,11 @@ export default class GarageScene extends Phaser.Scene {
 
   // ============ PAINT & LIVERY SHOP ============
   createPaintShop() {
-    const { width, height } = this.cameras.main;
-    const x = 340;
-    const y = 520;
-    const w = 300;
+    const { width } = this.cameras.main;
+    const isMobile = width < 760;
+    const x = isMobile ? 12 : 340;
+    const y = isMobile ? 1315 : 520;
+    const w = isMobile ? width - 24 : 300;
     const h = 130;
     const bg = this.add.graphics();
     bg.fillStyle(0x0a0f1d, 0.88);

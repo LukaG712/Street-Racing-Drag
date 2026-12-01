@@ -1,7 +1,7 @@
-// RaceHUD - High-octane instrument cluster and heads-up display
+// RaceHUD - High-octane responsive instrument cluster and heads-up display
+// Adapts cleanly between wide desktop/landscape dashboards and compact portrait mobile screens.
 // Includes digital speedometer, segmented LED tachometer, shift light,
-// gear indicator, turbo boost gauge, nitrous status, and race timing.
-// Supports colorblind mode with patterns and text scaling.
+// gear indicator, turbo boost gauge, nitrous status, temperatures, and race timing.
 
 import { getColorblindMode, getTextScale } from './save.js';
 
@@ -13,6 +13,7 @@ export class RaceHUD {
     this.numBlocks = 22;
     this.colorblindMode = false;
     this.textScale = 1.0;
+    this.layout = null;
   }
 
   async loadAccessibilitySettings() {
@@ -25,29 +26,195 @@ export class RaceHUD {
     const { width, height } = this.scene.cameras.main;
     this.container = this.scene.add.container(0, 0);
 
+    const isMobile = width < 640;
+
+    if (isMobile) {
+      // === COMPACT PORTRAIT MOBILE INSTRUMENT CLUSTER (sits cleanly above the 186px thumb deck) ===
+      const hudW = width - 16;
+      const hudH = 158;
+      const hudX = 8;
+      const hudY = Math.max(368, Math.min(height - 196 - hudH, 396));
+      const centerX = width / 2;
+
+      this.layout = {
+        isMobile: true,
+        hudX, hudY, hudW, hudH, centerX,
+        shiftLightX: centerX,
+        shiftLightY: hudY + 8,
+        tachX: hudX + 12,
+        tachY: hudY + 24,
+        tachW: hudW - 24,
+        tachH: 14,
+        rightX: centerX + 46,
+        barW: hudX + hudW - (centerX + 46) - 12,
+        boostBarY: hudY + 72,
+        nosBarY: hudY + 104,
+      };
+
+      const bg = this.scene.add.graphics();
+      bg.fillStyle(0x060b18, 0.94);
+      bg.fillRoundedRect(hudX, hudY, hudW, hudH, 10);
+      bg.lineStyle(2, 0x1e293b, 1);
+      bg.strokeRoundedRect(hudX, hudY, hudW, hudH, 10);
+      bg.lineStyle(2, 0x38bdf8, 0.9);
+      bg.lineBetween(hudX + 14, hudY + 1, hudX + hudW - 14, hudY + 1);
+      this.container.add(bg);
+
+      this.shiftLight = this.scene.add.graphics();
+      this.container.add(this.shiftLight);
+      this.updateShiftLight(false, centerX, this.layout.shiftLightY);
+
+      this.tachGraphics = this.scene.add.graphics();
+      this.container.add(this.tachGraphics);
+
+      this.rpmText = this.scene.add.text(centerX, hudY + 46, '0 RPM', {
+        fontSize: '11px',
+        fontFamily: '"JetBrains Mono", monospace',
+        fontStyle: 'bold',
+        color: '#94a3b8'
+      }).setOrigin(0.5);
+      this.container.add(this.rpmText);
+
+      // Left: Speedometer
+      const speedX = hudX + Math.floor((centerX - 38 - hudX) / 2);
+      this.speedText = this.scene.add.text(speedX, hudY + 82, '0', {
+        fontSize: '38px',
+        fontFamily: '"JetBrains Mono", monospace',
+        fontStyle: 'bold',
+        color: '#ffffff'
+      }).setOrigin(0.5);
+      const kmhLabel = this.scene.add.text(speedX, hudY + 108, 'KM/H', {
+        fontSize: '10px',
+        fontFamily: '"Chakra Petch", sans-serif',
+        fontStyle: 'bold',
+        color: '#38bdf8'
+      }).setOrigin(0.5);
+      this.mphText = this.scene.add.text(speedX, hudY + 122, '0 MPH', {
+        fontSize: '10px',
+        fontFamily: '"JetBrains Mono", monospace',
+        color: '#64748b'
+      }).setOrigin(0.5);
+      this.container.add([this.speedText, kmhLabel, this.mphText]);
+
+      // Center: Gear Box
+      this.gearBox = this.scene.add.graphics();
+      this.gearBox.fillStyle(0x0b1326, 1);
+      this.gearBox.fillRoundedRect(centerX - 30, hudY + 58, 60, 58, 8);
+      this.gearBox.lineStyle(2, 0x38bdf8, 0.85);
+      this.gearBox.strokeRoundedRect(centerX - 30, hudY + 58, 60, 58, 8);
+      this.container.add(this.gearBox);
+
+      this.gearText = this.scene.add.text(centerX, hudY + 85, '1', {
+        fontSize: '36px',
+        fontFamily: '"JetBrains Mono", monospace',
+        fontStyle: 'bold',
+        color: '#38bdf8'
+      }).setOrigin(0.5);
+      const gearLabel = this.scene.add.text(centerX, hudY + 125, 'GEAR', {
+        fontSize: '9px',
+        fontFamily: '"Chakra Petch", sans-serif',
+        fontStyle: 'bold',
+        color: '#94a3b8'
+      }).setOrigin(0.5);
+      this.container.add([this.gearText, gearLabel]);
+
+      // Right: Boost + NOS + Wheelspin
+      const rx = this.layout.rightX;
+      const rw = this.layout.barW;
+      const boostLabel = this.scene.add.text(rx, hudY + 56, 'BOOST', {
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#a855f7'
+      });
+      this.boostValText = this.scene.add.text(rx + rw, hudY + 56, '0.0', {
+        fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#c084fc'
+      }).setOrigin(1, 0);
+      this.boostBar = this.scene.add.graphics();
+
+      const nosLabel = this.scene.add.text(rx, hudY + 88, 'NOS', {
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      });
+      this.nosValText = this.scene.add.text(rx + rw, hudY + 88, 'READY', {
+        fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#38bdf8'
+      }).setOrigin(1, 0);
+      this.nosBar = this.scene.add.graphics();
+
+      this.tempValText = this.scene.add.text(rx, hudY + 120, '180°F', {
+        fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#fbbf24'
+      });
+      this.wheelspinText = this.scene.add.text(rx + rw, hudY + 120, '', {
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ef4444'
+      }).setOrigin(1, 0);
+
+      // Hidden temp/oil/trans optional refs on compact mobile
+      this.oilValText = null;
+      this.transValText = null;
+      this.tempBar = null;
+      this.oilBar = null;
+      this.transBar = null;
+
+      this.container.add([boostLabel, this.boostValText, this.boostBar, nosLabel, this.nosValText, this.nosBar, this.tempValText, this.wheelspinText]);
+
+      // Bottom single-line split strip
+      const splitY = hudY + 144;
+      this.split60Text = this.scene.add.text(hudX + 12, splitY, '60ft: ---', {
+        fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#38bdf8'
+      }).setOrigin(0, 0.5);
+      this.split330Text = this.scene.add.text(centerX, splitY, '330ft: ---', {
+        fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#38bdf8'
+      }).setOrigin(0.5);
+      this.split18Text = this.scene.add.text(hudX + hudW - 12, splitY, '1/8mi: ---', {
+        fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#38bdf8'
+      }).setOrigin(1, 0.5);
+      this.container.add([this.split60Text, this.split330Text, this.split18Text]);
+
+      this.positionText = this.scene.add.text(width - 14, 34, '1st', {
+        fontSize: '16px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15'
+      }).setOrigin(1, 0.5);
+      this.container.add(this.positionText);
+
+      this.createTopBanner(width, true);
+      return;
+    }
+
+    // === FULL WIDE DESKTOP / LANDSCAPE INSTRUMENT CLUSTER ===
     const hudY = Math.max(375, height - 216);
     const hudW = Math.min(840, width - 40);
     const hudX = (width - hudW) / 2;
+    const centerX = hudX + hudW / 2;
+    const rightX = centerX + 65;
+    const rightBarW = hudX + hudW - rightX - 25;
 
-    // 1. Dashboard Cluster Background (Carbon obsidian with neon cyan bezel)
+    this.layout = {
+      isMobile: false,
+      hudX, hudY, hudW, hudH: 204, centerX,
+      shiftLightX: centerX,
+      shiftLightY: hudY + 14,
+      tachX: hudX + 168,
+      tachY: hudY + 72,
+      tachW: (centerX - 50) - (hudX + 168),
+      tachH: 20,
+      rightX,
+      barW: rightBarW,
+      boostBarY: hudY + 54,
+      nosBarY: hudY + 102,
+      tempBarY: hudY + 146,
+      oilBarY: hudY + 166,
+      transBarY: hudY + 186,
+    };
+
     const bg = this.scene.add.graphics();
     bg.fillStyle(0x060b18, 0.94);
     bg.fillRoundedRect(hudX, hudY, hudW, 204, 12);
     bg.lineStyle(2, 0x1e293b, 1);
     bg.strokeRoundedRect(hudX, hudY, hudW, 204, 12);
-
-    // Dual-layer neon accent strip at top of dashboard
     bg.lineStyle(3, 0x38bdf8, 0.9);
     bg.lineBetween(hudX + 24, hudY + 1, hudX + hudW - 24, hudY + 1);
     bg.lineStyle(1, 0xfacc15, 0.5);
     bg.lineBetween(hudX + 60, hudY + 4, hudX + hudW - 60, hudY + 4);
     this.container.add(bg);
 
-    // 2. Center: Shift Light & Gear Display
-    const centerX = hudX + hudW / 2;
     this.shiftLight = this.scene.add.graphics();
     this.container.add(this.shiftLight);
-    this.updateShiftLight(false, centerX, hudY + 18);
+    this.updateShiftLight(false, centerX, this.layout.shiftLightY);
 
     this.gearBox = this.scene.add.graphics();
     this.gearBox.fillStyle(0x0b1326, 1);
@@ -72,8 +239,8 @@ export class RaceHUD {
     }).setOrigin(0.5);
     this.container.add(gearLabel);
 
-    // 3. Left Section: Digital Speedometer
-    const speedX = hudX + 75;
+    // Left Section: Digital Speedometer
+    const speedX = hudX + 78;
     this.speedText = this.scene.add.text(speedX, hudY + 62, '0', {
       fontSize: '54px',
       fontFamily: '"JetBrains Mono", monospace',
@@ -97,145 +264,83 @@ export class RaceHUD {
     }).setOrigin(0.5);
     this.container.add(this.mphText);
 
-    // 4. Tachometer (LED Segmented Bar)
-    const tachStartX = hudX + 175;
-    const tachY = hudY + 28;
-    const blockW = Math.floor((centerX - 60 - tachStartX) / (this.numBlocks / 2));
+    // Tachometer
     this.tachGraphics = this.scene.add.graphics();
     this.container.add(this.tachGraphics);
 
-    this.rpmText = this.scene.add.text(tachStartX + 60, hudY + 54, '0 RPM', {
-      fontSize: '15px',
+    this.rpmText = this.scene.add.text(this.layout.tachX, hudY + 52, '0 RPM', {
+      fontSize: '14px',
       fontFamily: '"JetBrains Mono", monospace',
       fontStyle: 'bold',
       color: '#e2e8f0'
     }).setOrigin(0, 0.5);
     this.container.add(this.rpmText);
 
-    // 5. Right Section: Boost & Nitrous Gauges
-    const rightX = centerX + 65;
-    const rightBarW = hudX + hudW - rightX - 25;
-
-    // Boost meter
-    const boostLabel = this.scene.add.text(rightX, hudY + 36, 'BOOST', {
-      fontSize: '12px',
-      fontFamily: '"Chakra Petch", sans-serif',
-      fontStyle: 'bold',
-      color: '#a855f7'
+    // Right Section: Boost, Nitrous & Temps
+    const boostLabel = this.scene.add.text(rightX, hudY + 34, 'BOOST', {
+      fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#a855f7'
     });
-    this.boostValText = this.scene.add.text(rightX + rightBarW, hudY + 36, '0.0 PSI', {
-      fontSize: '12px',
-      fontFamily: '"Chakra Petch", sans-serif',
-      color: '#c084fc'
+    this.boostValText = this.scene.add.text(rightX + rightBarW, hudY + 34, '0.0 PSI', {
+      fontSize: '12px', fontFamily: '"JetBrains Mono", monospace', color: '#c084fc'
     }).setOrigin(1, 0);
     this.container.add([boostLabel, this.boostValText]);
-
     this.boostBar = this.scene.add.graphics();
     this.container.add(this.boostBar);
 
-    // Nitrous meter
-    const nosLabel = this.scene.add.text(rightX, hudY + 84, 'NITROUS [N]', {
-      fontSize: '12px',
-      fontFamily: '"Chakra Petch", sans-serif',
-      fontStyle: 'bold',
-      color: '#38bdf8'
+    const nosLabel = this.scene.add.text(rightX, hudY + 82, 'NITROUS [N]', {
+      fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     });
-    this.nosValText = this.scene.add.text(rightX + rightBarW, hudY + 84, 'READY', {
-      fontSize: '12px',
-      fontFamily: '"Chakra Petch", sans-serif',
-      color: '#38bdf8'
+    this.nosValText = this.scene.add.text(rightX + rightBarW, hudY + 82, 'READY', {
+      fontSize: '12px', fontFamily: '"JetBrains Mono", monospace', color: '#38bdf8'
     }).setOrigin(1, 0);
     this.container.add([nosLabel, this.nosValText]);
-
     this.nosBar = this.scene.add.graphics();
     this.container.add(this.nosBar);
 
-    // Engine Temperature gauge
-    const tempLabel = this.scene.add.text(rightX, hudY + 132, 'ENGINE TEMP', {
-      fontSize: '11px',
-      fontFamily: '"Chakra Petch", sans-serif',
-      fontStyle: 'bold',
-      color: '#f59e0b'
+    const tempLabel = this.scene.add.text(rightX, hudY + 130, 'ENGINE', {
+      fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#f59e0b'
     });
-    this.tempValText = this.scene.add.text(rightX + rightBarW, hudY + 132, '180°F', {
-      fontSize: '11px',
-      fontFamily: '"Chakra Petch", sans-serif',
-      color: '#fbbf24'
+    this.tempValText = this.scene.add.text(rightX + rightBarW, hudY + 130, '180°F', {
+      fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#fbbf24'
     }).setOrigin(1, 0);
-    this.container.add([tempLabel, this.tempValText]);
-
     this.tempBar = this.scene.add.graphics();
-    this.container.add(this.tempBar);
+    this.container.add([tempLabel, this.tempValText, this.tempBar]);
 
-    // Oil Temperature gauge
-    const oilLabel = this.scene.add.text(rightX, hudY + 150, 'OIL TEMP', {
-      fontSize: '11px',
-      fontFamily: '"Chakra Petch", sans-serif',
-      fontStyle: 'bold',
-      color: '#a855f7'
+    const oilLabel = this.scene.add.text(rightX, hudY + 150, 'OIL', {
+      fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#a855f7'
     });
     this.oilValText = this.scene.add.text(rightX + rightBarW, hudY + 150, '180°F', {
-      fontSize: '11px',
-      fontFamily: '"Chakra Petch", sans-serif',
-      color: '#c084fc'
+      fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#c084fc'
     }).setOrigin(1, 0);
-    this.container.add([oilLabel, this.oilValText]);
-
     this.oilBar = this.scene.add.graphics();
-    this.container.add(this.oilBar);
+    this.container.add([oilLabel, this.oilValText, this.oilBar]);
 
-    // Transmission Temperature gauge
-    const transLabel = this.scene.add.text(rightX, hudY + 168, 'TRANS TEMP', {
-      fontSize: '11px',
-      fontFamily: '"Chakra Petch", sans-serif',
-      fontStyle: 'bold',
-      color: '#38bdf8'
+    const transLabel = this.scene.add.text(rightX, hudY + 170, 'TRANS', {
+      fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
     });
-    this.transValText = this.scene.add.text(rightX + rightBarW, hudY + 168, '170°F', {
-      fontSize: '11px',
-      fontFamily: '"Chakra Petch", sans-serif',
-      color: '#67e8f9'
+    this.transValText = this.scene.add.text(rightX + rightBarW, hudY + 170, '170°F', {
+      fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#67e8f9'
     }).setOrigin(1, 0);
-    this.container.add([transLabel, this.transValText]);
-
     this.transBar = this.scene.add.graphics();
-    this.container.add(this.transBar);
+    this.container.add([transLabel, this.transValText, this.transBar]);
 
-    // Wheelspin indicator
-    this.wheelspinText = this.scene.add.text(rightX, hudY + 186, '', {
-      fontSize: '11px',
-      fontFamily: '"Chakra Petch", sans-serif',
-      fontStyle: 'bold',
-      color: '#ef4444'
-    });
+    this.wheelspinText = this.scene.add.text(centerX, hudY + 142, '', {
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ef4444'
+    }).setOrigin(0.5);
     this.container.add(this.wheelspinText);
 
-    // Split times (left side, below speedometer)
-    this.split60Text = this.scene.add.text(hudX + 75, hudY + 144, '60ft: ---', {
-      fontSize: '12px',
-      fontFamily: '"Chakra Petch", sans-serif',
-      fontStyle: 'bold',
-      color: '#38bdf8'
+    // Split times
+    this.split60Text = this.scene.add.text(hudX + 20, hudY + 146, '60ft: ---', {
+      fontSize: '11px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold', color: '#38bdf8'
     });
-    this.container.add(this.split60Text);
-
-    this.split330Text = this.scene.add.text(hudX + 75, hudY + 162, '330ft: ---', {
-      fontSize: '12px',
-      fontFamily: '"Chakra Petch", sans-serif',
-      fontStyle: 'bold',
-      color: '#38bdf8'
+    this.split330Text = this.scene.add.text(hudX + 20, hudY + 164, '330ft: ---', {
+      fontSize: '11px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold', color: '#38bdf8'
     });
-    this.container.add(this.split330Text);
-
-    this.split18Text = this.scene.add.text(hudX + 75, hudY + 180, '1/8mi: ---', {
-      fontSize: '12px',
-      fontFamily: '"Chakra Petch", sans-serif',
-      fontStyle: 'bold',
-      color: '#38bdf8'
+    this.split18Text = this.scene.add.text(hudX + 20, hudY + 182, '1/8mi: ---', {
+      fontSize: '11px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold', color: '#38bdf8'
     });
-    this.container.add(this.split18Text);
+    this.container.add([this.split60Text, this.split330Text, this.split18Text]);
 
-    // Position indicator (1st/2nd place)
     this.positionText = this.scene.add.text(width / 2 + 160, 35, '1st', {
       fontSize: `${Math.round(20 * this.textScale)}px`,
       fontFamily: '"Chakra Petch", sans-serif',
@@ -244,24 +349,23 @@ export class RaceHUD {
     }).setOrigin(0.5);
     this.container.add(this.positionText);
 
-    // 6. Top Screen Timing Banner
-    this.createTopBanner(width);
+    this.createTopBanner(width, false);
   }
 
-  createTopBanner(width) {
-    const bannerW = 280;
-    const bannerH = 46;
+  createTopBanner(width, isMobile = false) {
+    const bannerW = isMobile ? Math.min(200, width - 110) : 280;
+    const bannerH = isMobile ? 38 : 46;
     const bannerX = (width - bannerW) / 2;
     const bannerBg = this.scene.add.graphics();
-    bannerBg.fillStyle(0x090d16, 0.85);
-    bannerBg.fillRoundedRect(bannerX, 12, bannerW, bannerH, 6);
-    bannerBg.lineStyle(1, 0x1e293b, 1);
-    bannerBg.strokeRoundedRect(bannerX, 12, bannerW, bannerH, 6);
+    bannerBg.fillStyle(0x060b18, 0.9);
+    bannerBg.fillRoundedRect(bannerX, 12, bannerW, bannerH, 8);
+    bannerBg.lineStyle(1, 0x38bdf8, 0.55);
+    bannerBg.strokeRoundedRect(bannerX, 12, bannerW, bannerH, 8);
     this.container.add(bannerBg);
 
-    this.timerText = this.scene.add.text(width / 2, 35, 'TIME: 0.00s', {
-      fontSize: '22px',
-      fontFamily: '"Chakra Petch", sans-serif',
+    this.timerText = this.scene.add.text(width / 2, 12 + bannerH / 2, 'TIME: 0.00s', {
+      fontSize: isMobile ? '16px' : '22px',
+      fontFamily: '"JetBrains Mono", monospace',
       fontStyle: 'bold',
       color: '#facc15'
     }).setOrigin(0.5);
@@ -272,10 +376,8 @@ export class RaceHUD {
     if (!this.shiftLight) return;
     this.shiftLight.clear();
     if (this.colorblindMode && isShiftTime) {
-      // Colorblind mode: use striped pattern instead of just red
       this.shiftLight.fillStyle(0xfacc15, 1);
       this.shiftLight.fillRoundedRect(cx - 30, cy, 60, 10, 3);
-      // Add striped pattern
       for (let i = 0; i < 6; i++) {
         this.shiftLight.fillStyle(0x000000, 0.5);
         this.shiftLight.fillRect(cx - 30 + i * 10, cy, 5, 10);
@@ -294,65 +396,60 @@ export class RaceHUD {
   }
 
   update({ rpm, redline, speedKmh, gearIndex, turboMultiplier, nitrousActive, elapsedTime, engineTemp, oilTemp, transTemp, wheelspin, split60ft, split330ft, split18mi }) {
-    if (!this.container) return;
+    if (!this.container || !this.layout) return;
 
-    // Speedometer
     const kmh = Math.max(0, Math.round(speedKmh));
     const mph = Math.max(0, Math.round(speedKmh * 0.621371));
     this.speedText.setText(kmh.toString());
     this.mphText.setText(`${mph} MPH`);
 
-    // Gear
     this.gearText.setText((gearIndex + 1).toString());
 
-    // Shift Light (triggers at 91% redline)
     const isShiftNow = rpm >= redline * 0.91;
-    const { width, height } = this.scene.cameras.main;
-    const hudY = Math.max(400, height - 190);
-    this.updateShiftLight(isShiftNow, width / 2, hudY + 18);
+    this.updateShiftLight(isShiftNow, this.layout.shiftLightX, this.layout.shiftLightY);
 
-    // Tachometer segments
     this.rpmText.setText(`${Math.round(rpm)} / ${redline} RPM`);
     this.drawTachometer(rpm, redline);
 
-    // Boost bar (14.7 psi per bar of boost above 1.0)
     const boostPsi = Math.max(0, (turboMultiplier - 1.0) * 14.7);
-    this.boostValText.setText(`${boostPsi.toFixed(1)} PSI`);
+    this.boostValText.setText(this.layout.isMobile ? `${boostPsi.toFixed(1)}` : `${boostPsi.toFixed(1)} PSI`);
     this.drawBoostBar(Math.min(1, boostPsi / 25.0));
 
-    // Nitrous Bar
     this.drawNitrousBar(nitrousActive);
 
-    // Engine Temperature
     const temp = engineTemp !== undefined ? engineTemp : 180;
     const tempNormalized = Math.min(1, Math.max(0, (temp - 160) / 240));
-    this.tempValText.setText(`${temp}°F`);
-    this.drawTempBar(tempNormalized, this.tempBar);
-    this.tempValText.setStyle({ color: temp > 240 ? '#ef4444' : (temp > 200 ? '#f59e0b' : '#fbbf24') });
+    if (this.tempValText) {
+      this.tempValText.setText(`${temp}°F`);
+      this.tempValText.setStyle({ color: temp > 240 ? '#ef4444' : (temp > 200 ? '#f59e0b' : '#fbbf24') });
+    }
+    if (this.tempBar) this.drawTempBar(tempNormalized, this.tempBar, this.layout.tempBarY);
 
-    // Oil Temperature
-    const oil = oilTemp !== undefined ? oilTemp : 180;
-    const oilNorm = Math.min(1, Math.max(0, (oil - 160) / 240));
-    this.oilValText.setText(`${oil}°F`);
-    this.drawTempBar(oilNorm, this.oilBar);
-    this.oilValText.setStyle({ color: oil > 260 ? '#ef4444' : (oil > 220 ? '#f59e0b' : '#c084fc') });
-
-    // Transmission Temperature
-    const trans = transTemp !== undefined ? transTemp : 170;
-    const transNorm = Math.min(1, Math.max(0, (trans - 160) / 240));
-    this.transValText.setText(`${trans}°F`);
-    this.drawTempBar(transNorm, this.transBar);
-    this.transValText.setStyle({ color: trans > 250 ? '#ef4444' : (trans > 210 ? '#f59e0b' : '#67e8f9') });
-
-    // Wheelspin indicator
-    if (wheelspin) {
-      this.wheelspinText.setText('WHEELSPIN');
-      this.wheelspinText.setColor('#ef4444');
-    } else {
-      this.wheelspinText.setText('');
+    if (this.oilValText) {
+      const oil = oilTemp !== undefined ? oilTemp : 180;
+      const oilNorm = Math.min(1, Math.max(0, (oil - 160) / 240));
+      this.oilValText.setText(`${oil}°F`);
+      this.oilValText.setStyle({ color: oil > 260 ? '#ef4444' : (oil > 220 ? '#f59e0b' : '#c084fc') });
+      if (this.oilBar) this.drawTempBar(oilNorm, this.oilBar, this.layout.oilBarY);
     }
 
-    // Split times (values are already extracted as numbers from RaceScene)
+    if (this.transValText) {
+      const trans = transTemp !== undefined ? transTemp : 170;
+      const transNorm = Math.min(1, Math.max(0, (trans - 160) / 240));
+      this.transValText.setText(`${trans}°F`);
+      this.transValText.setStyle({ color: trans > 250 ? '#ef4444' : (trans > 210 ? '#f59e0b' : '#67e8f9') });
+      if (this.transBar) this.drawTempBar(transNorm, this.transBar, this.layout.transBarY);
+    }
+
+    if (this.wheelspinText) {
+      if (wheelspin) {
+        this.wheelspinText.setText('WHEELSPIN');
+        this.wheelspinText.setColor('#ef4444');
+      } else {
+        this.wheelspinText.setText('');
+      }
+    }
+
     const s60 = split60ft !== null && split60ft !== undefined ? split60ft : (typeof split60ft === 'object' && split60ft?.time !== undefined ? split60ft.time : null);
     const s330 = split330ft !== null && split330ft !== undefined ? split330ft : (typeof split330ft === 'object' && split330ft?.time !== undefined ? split330ft.time : null);
     const s18 = split18mi !== null && split18mi !== undefined ? split18mi : (typeof split18mi === 'object' && split18mi?.time !== undefined ? split18mi.time : null);
@@ -360,95 +457,69 @@ export class RaceHUD {
     this.split330Text.setText(s330 !== null && s330 !== undefined ? `330ft: ${s330.toFixed(3)}s` : '330ft: ---');
     this.split18Text.setText(s18 !== null && s18 !== undefined ? `1/8mi: ${s18.toFixed(3)}s` : '1/8mi: ---');
 
-    // Timer
     if (elapsedTime !== null) {
       this.timerText.setText(`TIME: ${elapsedTime.toFixed(2)}s`);
     }
   }
 
-  drawTempBar(progress, barGraphics) {
-    if (!barGraphics) return;
+  drawTempBar(progress, barGraphics, barY) {
+    if (!barGraphics || !this.layout) return;
     barGraphics.clear();
-    const { width, height } = this.scene.cameras.main;
-    const hudY = Math.max(400, height - 190);
-    const hudW = Math.min(840, width - 40);
-    const hudX = (width - hudW) / 2;
-    const rightX = hudX + hudW / 2 + 65;
-    const barW = hudX + hudW - rightX - 25;
-
+    const { rightX, barW } = this.layout;
     const color = progress > 0.8 ? 0xef4444 : (progress > 0.5 ? 0xf59e0b : 0x22c55e);
     barGraphics.fillStyle(0x1e1b4b, 1);
-    barGraphics.fillRoundedRect(rightX, barGraphics === this.tempBar ? hudY + 150 : (barGraphics === this.oilBar ? hudY + 170 : hudY + 190), barW, 12, 3);
+    barGraphics.fillRoundedRect(rightX, barY, barW, 8, 3);
     if (progress > 0) {
       barGraphics.fillStyle(color, 1);
-      barGraphics.fillRoundedRect(rightX, barGraphics === this.tempBar ? hudY + 150 : (barGraphics === this.oilBar ? hudY + 170 : hudY + 190), Math.max(4, barW * progress), 12, 3);
+      barGraphics.fillRoundedRect(rightX, barY, Math.max(4, barW * progress), 8, 3);
     }
   }
 
   drawTachometer(rpm, redline) {
-    if (!this.tachGraphics) return;
+    if (!this.tachGraphics || !this.layout) return;
     this.tachGraphics.clear();
-    const { width, height } = this.scene.cameras.main;
-    const hudY = Math.max(400, height - 190);
-    const hudW = Math.min(840, width - 40);
-    const hudX = (width - hudW) / 2;
-    const startX = hudX + 175;
-    const startY = hudY + 70;
-    const totalW = (hudX + hudW / 2) - 50 - startX;
-    const blockW = Math.max(6, Math.floor(totalW / this.numBlocks) - 2);
+    const { tachX, tachY, tachW, tachH } = this.layout;
+    const gap = 2;
+    const blockW = Math.max(4, Math.floor((tachW - gap * (this.numBlocks - 1)) / this.numBlocks));
 
     const ratio = Math.max(0, Math.min(1, rpm / redline));
     const activeBlocks = Math.floor(ratio * this.numBlocks);
 
     for (let i = 0; i < this.numBlocks; i++) {
-      const bx = startX + i * (blockW + 2);
-      let color = 0x1e293b; // off
+      const bx = tachX + i * (blockW + gap);
+      let color = 0x1e293b;
       if (i < activeBlocks) {
-        if (i < this.numBlocks * 0.65) color = 0x06b6d4; // cyan
-        else if (i < this.numBlocks * 0.85) color = 0xfacc15; // yellow
-        else color = 0xef4444; // redline
+        if (i < this.numBlocks * 0.65) color = 0x06b6d4;
+        else if (i < this.numBlocks * 0.85) color = 0xfacc15;
+        else color = 0xef4444;
       }
       this.tachGraphics.fillStyle(color, 1);
-      this.tachGraphics.fillRoundedRect(bx, startY, blockW, 20, 2);
+      this.tachGraphics.fillRoundedRect(bx, tachY, blockW, tachH, 2);
     }
   }
 
   drawBoostBar(progress) {
-    if (!this.boostBar) return;
+    if (!this.boostBar || !this.layout) return;
     this.boostBar.clear();
-    const { width, height } = this.scene.cameras.main;
-    const hudY = Math.max(400, height - 190);
-    const hudW = Math.min(840, width - 40);
-    const hudX = (width - hudW) / 2;
-    const rightX = hudX + hudW / 2 + 65;
-    const barW = hudX + hudW - rightX - 25;
-
-    // Track background
+    const { rightX, barW, boostBarY } = this.layout;
     this.boostBar.fillStyle(0x1e1b4b, 1);
-    this.boostBar.fillRoundedRect(rightX, hudY + 54, barW, 12, 3);
-    // Filled bar
+    this.boostBar.fillRoundedRect(rightX, boostBarY, barW, 10, 3);
     if (progress > 0) {
       this.boostBar.fillStyle(0xa855f7, 1);
-      this.boostBar.fillRoundedRect(rightX, hudY + 54, Math.max(4, barW * progress), 12, 3);
+      this.boostBar.fillRoundedRect(rightX, boostBarY, Math.max(4, barW * progress), 10, 3);
     }
   }
 
   drawNitrousBar(isActive) {
-    if (!this.nosBar) return;
+    if (!this.nosBar || !this.layout) return;
     this.nosBar.clear();
-    const { width, height } = this.scene.cameras.main;
-    const hudY = Math.max(400, height - 190);
-    const hudW = Math.min(840, width - 40);
-    const hudX = (width - hudW) / 2;
-    const rightX = hudX + hudW / 2 + 65;
-    const barW = hudX + hudW - rightX - 25;
-
+    const { rightX, barW, nosBarY } = this.layout;
     this.nosBar.fillStyle(0x0f172a, 1);
-    this.nosBar.fillRoundedRect(rightX, hudY + 102, barW, 12, 3);
+    this.nosBar.fillRoundedRect(rightX, nosBarY, barW, 10, 3);
     const color = isActive ? 0x38bdf8 : 0x0284c7;
     this.nosBar.fillStyle(color, 1);
-    this.nosBar.fillRoundedRect(rightX, hudY + 102, barW, 12, 3);
-    this.nosValText.setText(isActive ? 'BOOSTING' : 'READY');
+    this.nosBar.fillRoundedRect(rightX, nosBarY, barW, 10, 3);
+    this.nosValText.setText(isActive ? 'BOOST' : 'READY');
     this.nosValText.setStyle({ color: isActive ? '#38bdf8' : '#94a3b8' });
   }
 
@@ -459,4 +530,3 @@ export class RaceHUD {
     }
   }
 }
-

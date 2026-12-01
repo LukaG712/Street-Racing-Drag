@@ -259,8 +259,11 @@ async function startGame() {
     width: window.innerWidth,
     height: window.innerHeight,
     backgroundColor: 0x060913,
+    input: {
+      activePointers: 4,
+    },
     scale: {
-      mode: Phaser.Scale.FIT,
+      mode: Phaser.Scale.RESIZE,
       autoCenter: Phaser.Scale.CENTER_BOTH
     },
     scene: [BootScene, MenuScene]
@@ -271,11 +274,14 @@ async function startGame() {
   warmPreloadScenes(game);
   registerServiceWorkerLater();
 
-  // Resize the game canvas when the window size changes
-  window.addEventListener('resize', () => {
-    const { innerWidth, innerHeight } = window;
-    game.scale.resize(innerWidth, innerHeight);
-  });
+  // Resize the game canvas smoothly on window resize or mobile orientation change
+  const handleViewportChange = () => {
+    const w = window.visualViewport ? Math.round(window.visualViewport.width) : window.innerWidth;
+    const h = window.visualViewport ? Math.round(window.visualViewport.height) : window.innerHeight;
+    game.scale.resize(w, h);
+  };
+  window.addEventListener('resize', handleViewportChange);
+  window.addEventListener('orientationchange', () => setTimeout(handleViewportChange, 150));
 
   // Workaround for browsers that block AudioContext autoplay.
   const resumeAudio = () => {

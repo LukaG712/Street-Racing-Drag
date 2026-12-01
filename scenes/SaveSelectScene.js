@@ -18,7 +18,7 @@ export default class SaveSelectScene extends Phaser.Scene {
 
     // Title
     this.add.text(width / 2, 60, 'SELECT SAVE SLOT', {
-      fontFamily: ""Racing Sans One", "Chakra Petch", sans-serif",
+      fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
       fontSize: '36px',
       color: '#38bdf8',
       stroke: '#0284c7',
@@ -27,7 +27,7 @@ export default class SaveSelectScene extends Phaser.Scene {
 
     // Subtitle
     this.add.text(width / 2, 100, 'Choose your save file or create a new one', {
-      fontFamily: ""Chakra Petch", sans-serif",
+      fontFamily: '"Chakra Petch", sans-serif',
       fontSize: '14px',
       color: '#64748b'
     }).setOrigin(0.5, 0);
@@ -65,7 +65,7 @@ export default class SaveSelectScene extends Phaser.Scene {
 
       // Slot number
       this.add.text(cardX, cardY - cardHeight / 2 + 14, `SLOT ${i + 1}`, {
-        fontFamily: ""Chakra Petch", sans-serif",
+        fontFamily: '"Chakra Petch", sans-serif',
         fontSize: '15px',
         color: isNew ? '#64748b' : '#38bdf8'
       }).setOrigin(0.5, 0);
@@ -78,26 +78,26 @@ export default class SaveSelectScene extends Phaser.Scene {
         const lastSaved = slotData.lastSaved ? new Date(slotData.lastSaved).toLocaleDateString() : 'Unknown';
 
         this.add.text(cardX, cardY - 32, `$${money.toLocaleString()}`, {
-          fontFamily: ""Chakra Petch", sans-serif",
+          fontFamily: '"Chakra Petch", sans-serif',
           fontSize: '13px',
           color: '#fbbf24'
         }).setOrigin(0.5, 0);
 
         this.add.text(cardX, cardY - 10, `Rep: ${reputation}  |  Races: ${totalRaces}`, {
-          fontFamily: ""Chakra Petch", sans-serif",
+          fontFamily: '"Chakra Petch", sans-serif',
           fontSize: '12px',
           color: '#34d399'
         }).setOrigin(0.5, 0);
 
         this.add.text(cardX, cardY + 12, `Saved: ${lastSaved}`, {
-          fontFamily: ""Chakra Petch", sans-serif",
+          fontFamily: '"Chakra Petch", sans-serif',
           fontSize: '11px',
           color: '#64748b'
         }).setOrigin(0.5, 0);
 
         // Load button
         const loadBtn = this.add.text(cardX - 52, cardY + cardHeight / 2 - 34, 'LOAD', {
-          fontFamily: ""Racing Sans One", "Chakra Petch", sans-serif",
+          fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
           fontSize: '13px',
           color: '#fff',
           backgroundColor: '#0284c7',
@@ -113,7 +113,7 @@ export default class SaveSelectScene extends Phaser.Scene {
 
         // Delete button
         const deleteBtn = this.add.text(cardX + 52, cardY + cardHeight / 2 - 34, 'DELETE', {
-          fontFamily: ""Racing Sans One", "Chakra Petch", sans-serif",
+          fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
           fontSize: '12px',
           color: '#fff',
           backgroundColor: '#991b1b',
@@ -130,13 +130,13 @@ export default class SaveSelectScene extends Phaser.Scene {
       } else {
         // New slot - create button
         this.add.text(cardX, cardY - 14, 'EMPTY SLOT', {
-          fontFamily: ""Chakra Petch", sans-serif",
+          fontFamily: '"Chakra Petch", sans-serif',
           fontSize: '13px',
           color: '#475569'
         }).setOrigin(0.5, 0);
 
         const createBtn = this.add.text(cardX, cardY + 16, '+ NEW GAME', {
-          fontFamily: ""Racing Sans One", "Chakra Petch", sans-serif",
+          fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
           fontSize: '14px',
           color: '#fff',
           backgroundColor: '#047857',
@@ -158,7 +158,7 @@ export default class SaveSelectScene extends Phaser.Scene {
 
     // Back button
     const backBtn = this.add.text(width / 2, height - 44, '< BACK TO MENU', {
-      fontFamily: ""Racing Sans One", "Chakra Petch", sans-serif",
+      fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
       fontSize: '16px',
       color: '#94a3b8',
       padding: { x: 16, y: 8 }

@@ -216,6 +216,7 @@ export default class RaceScene extends Phaser.Scene {
 
     this.pointerThrottleDown = false;
     this.pointerBurnoutDown = false;
+    this.pointerTwoStepDown = false;
     this.prevShiftUpDown = false;
     this.prevShiftDownPressed = false;
     this.queuedReplayShift = false;
@@ -236,6 +237,8 @@ export default class RaceScene extends Phaser.Scene {
     this.events.on('touchThrottleUp', () => { this.pointerThrottleDown = false; });
     this.events.on('touchBurnoutDown', () => { this.pointerBurnoutDown = true; });
     this.events.on('touchBurnoutUp', () => { this.pointerBurnoutDown = false; });
+    this.events.on('touchTwoStepDown', () => { this.pointerTwoStepDown = true; });
+    this.events.on('touchTwoStepUp', () => { this.pointerTwoStepDown = false; });
     this.events.on('touchShift', () => { this.performShiftUp(); });
     this.events.on('touchShiftDown', () => { this.performShiftDown(); });
     this.events.on('touchNitrousDown', () => {
@@ -636,7 +639,7 @@ export default class RaceScene extends Phaser.Scene {
       this.throttleKey?.isDown || this.altThrottleKey?.isDown || this.pointerThrottleDown
     );
     const isBurnoutHeld = Boolean(this.burnoutKey?.isDown || this.pointerBurnoutDown);
-    const isTwoStepHeld = Boolean(this.twoStepKey?.isDown);
+    const isTwoStepHeld = Boolean(this.twoStepKey?.isDown || this.pointerTwoStepDown);
 
     // False start check
     if (!this.raceStarted && !this.falseStart && !this.raceFinished && isThrottleHeld) {
