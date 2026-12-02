@@ -210,10 +210,12 @@ export default class MenuScene extends Phaser.Scene {
     const twoCol = !isMobile;
     const modeColX = twoCol ? cx - 185 : cx;
     const navColX = twoCol ? cx + 185 : cx;
-    const startY = Math.max(146, stripY + 46 + extraTopOffset);
+    const startY = twoCol
+      ? Math.max(170, stripY + 72 + extraTopOffset)
+      : Math.max(146, stripY + 46 + extraTopOffset);
     const cardW = twoCol ? 330 : Math.floor((Math.min(472, width - 28) - 10) / 2);
-    const cardH = isMobile ? 46 : 36;
-    const cardGap = isMobile ? 9 : 7;
+    const cardH = isMobile ? 46 : 38;
+    const cardGap = isMobile ? 9 : 8;
 
     // Column Header: RACE EVENTS
     const eventHeaderX = twoCol ? (modeColX - cardW / 2 + 4) : (cx - (cardW * 2 + 10) / 2 + 2);
@@ -276,23 +278,34 @@ export default class MenuScene extends Phaser.Scene {
 
     // 4. Primary Navigation Buttons + Risk/Reward Cash Wager Selector
     const modesHeight = (twoCol ? modes.length : Math.ceil(modes.length / 2)) * (cardH + cardGap);
-    const btnStartY = twoCol ? startY + 12 : startY + modesHeight + 56;
-    const navW = twoCol ? 300 : Math.min(472, width - 28);
+    const navW = twoCol ? 310 : Math.min(472, width - 28);
     const step = 36;
 
     this.selectedWager = this.registry.get('raceWager') || 0;
     const playerMoney = save.getMoney();
     if (this.selectedWager > playerMoney) this.selectedWager = 0;
 
-    const wagerY = btnStartY - 40;
+    // Align right column cleanly below hero bar on desktop (mirrors RACE EVENTS header!)
+    if (twoCol) {
+      this.add.text(navColX - navW / 2 + 4, startY - 18, 'STAKES & ENEMY DIFFICULTY', {
+        fontSize: '12px',
+        fontFamily: '"Chakra Petch", sans-serif',
+        fontStyle: 'bold',
+        color: '#facc15'
+      }).setOrigin(0, 0.5);
+    }
+
+    const wagerY = twoCol ? startY + 14 : startY + modesHeight + 16;
+    const wagerInfoY = wagerY + 23;
+    const btnStartY = twoCol ? startY + 56 : startY + modesHeight + 56;
     const wagerGap = 5;
     const wagerPillW = Math.floor((navW - wagerGap * (WAGER_TIERS.length - 1)) / WAGER_TIERS.length);
     const wagerStartX = navColX - navW / 2;
     this.wagerPills = [];
 
     const initialProfile = getWagerDifficultyProfile(this.selectedWager);
-    this.wagerInfoText = this.add.text(navColX, btnStartY - 17, initialProfile.summary, {
-      fontSize: isMobile ? '10.5px' : '9.5px',
+    this.wagerInfoText = this.add.text(navColX, wagerInfoY, initialProfile.summary, {
+      fontSize: isMobile ? '10.5px' : '10px',
       fontFamily: '"Chakra Petch", sans-serif',
       fontStyle: 'bold',
       color: initialProfile.color,
