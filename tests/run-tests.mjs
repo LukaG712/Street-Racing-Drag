@@ -269,22 +269,36 @@ test('sponsors.js: evaluates per-race bonuses and contract milestones cleanly', 
 
 test('pixelArt.js & crates.js: all 85 engines have pixel-art layouts, palettes, and crate engine entries (incl. 15 crate-exclusives)', async () => {
   const {
-    ENGINE_GRIDS, getCarStyleForId, getEngineVisualProfile,
+    ENGINE_GRIDS, CAR_STYLE_KEYS, getCarStyleForId, getEngineVisualProfile,
     getEngineSpriteKey, getCrateEngineSpriteKey, getTurboSpriteKey
   } = await import('../pixelArt.js');
+  const { hasCarStyle } = await import('../carSprites.js');
   const { CRATE_TIERS, rollCrateDrop, getCrateEnginesCatalog, getCrateExclusiveEngines } = await import('../crates.js');
 
   assert.equal(getCarStyleForId(1), 'hatch');
   assert.equal(getCarStyleForId(2), 'roadster');
   assert.equal(getCarStyleForId(3), 'muscle');
-  assert.equal(getCarStyleForId(8), 'truck');
-  assert.equal(getCarStyleForId(9), 'wagon');
-  assert.equal(getCarStyleForId(12), 'jdm');
-  assert.equal(getCarStyleForId(14), 'supercar');
+  assert.equal(getCarStyleForId(8), 'muscle');
+  assert.equal(getCarStyleForId(9), 'truck');
+  assert.equal(getCarStyleForId(11), 'hypercar');
+  assert.equal(getCarStyleForId(12), 'gtr');
+  assert.equal(getCarStyleForId(13), 'drag_muscle');
+  assert.equal(getCarStyleForId(14), 'valkyrie');
   assert.equal(getCarStyleForId(15), 'promod');
-  assert.equal(getCarStyleForId(16), 'hatch');
-  assert.equal(getCarStyleForId(21), 'muscle');
-  assert.equal(getCarStyleForId(25), 'promod');
+  assert.equal(getCarStyleForId(16), 'ek9');
+  assert.equal(getCarStyleForId(17), 's13');
+  assert.equal(getCarStyleForId(18), 'rx7');
+  assert.equal(getCarStyleForId(19), 'e46');
+  assert.equal(getCarStyleForId(20), 'rs6');
+  assert.equal(getCarStyleForId(21), 'hellcat');
+  assert.equal(getCarStyleForId(22), 'c8z06');
+  assert.equal(getCarStyleForId(23), 'porsche911');
+  assert.equal(getCarStyleForId(24), 'huracan');
+  assert.equal(getCarStyleForId(25), 'topfuel');
+  assert.ok(CAR_STYLE_KEYS.length >= 25);
+  for (const car of partsData.cars) {
+    assert.ok(hasCarStyle(getCarStyleForId(car.id)), `Missing car renderer for car #${car.id} (${car.name})`);
+  }
 
   // Verify every single engine in parts.json has a valid pixel-art grid, palette, and crate entry
   const catalog = getCrateEnginesCatalog(partsData);
@@ -329,7 +343,7 @@ test('pixelArt.js & crates.js: all 85 engines have pixel-art layouts, palettes, 
 test('chassis.js: chassis upgrades reduce weight, increase traction, and persist cleanly', async () => {
   const { CHASSIS_UPGRADES, BODY_STYLES, getChassisById } = await import('../chassis.js');
   assert.equal(CHASSIS_UPGRADES.length, 6);
-  assert.equal(BODY_STYLES.length, 10);
+  assert.equal(BODY_STYLES.length, 24);
 
   const stock = buildCar(partsData, 1, 1, [], null, 100, 'stock');
   const promod = buildCar(partsData, 1, 1, [], null, 100, 'promod_frame');

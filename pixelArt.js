@@ -1,7 +1,11 @@
 // pixelArt.js
 // Authentic Pixel Car Racer-style procedural pixel-art sprite generator.
 // Renders crisp pixel-grid bitmaps onto Phaser canvas textures with NEAREST filtering,
-// including unique per-engine pixel art & shipping crate sprites for all 52 engines.
+// including unique per-engine pixel art & shipping crate sprites for all 85 engines,
+// plus 25 model-accurate side-profile car silhouettes via carSprites.js.
+
+import { renderCarSpriteCanvas, hasCarStyle, CAR_STYLE_KEYS } from './carSprites.js';
+export { CAR_STYLE_KEYS };
 
 function shadeHex(hex, factor) {
   const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 0xff) * factor)));
@@ -451,210 +455,6 @@ const PAINT_GRID = [
   '................',
 ];
 
-// 48x18 Side-Profile Pixel Cars (facing RIGHT)
-const CAR_GRIDS = {
-  coupe: [
-    '................................................',
-    '................................................',
-    '....bbbb........................................',
-    '.....bb.........bbbbbbbbbbbb....................',
-    '.....bb.......bbggggggggggggbb..................',
-    '.....bb.....bbggGGGGGGGGGGggggbb................',
-    '....bbbbbbbbbbggGGGGGGGGGGggggggbbbbbb..........',
-    '..bbHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHbb........',
-    '.bBbbbbBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBbb......',
-    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb.....',
-    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb.....',
-    '.bDDDDDDbbbbbbDDDDDDDDDDDDDDDDbbbbbbDDDDIIb.....',
-    '.bbDDDDbwwwwwwbDDDDDDDDDDDDDDbwwwwwwbDDDIIb.....',
-    '...bbbbbwwAAwwbbbbbbbbbbbbbbbbwwAAwwbbbbbb......',
-    '.......bwwAAwwb..............bwwAAwwb...........',
-    '........bwwwwb................bwwwwb............',
-    '.........bbbb..................bbbb.............',
-    '................................................',
-  ],
-  muscle: [
-    '................................................',
-    '................................................',
-    '................................................',
-    '..............bbbbbbbbbbbbbb....................',
-    '....bbbb.....bggggggggggggggb...................',
-    '.....bb.....bgggGGGGGGGGGGgggb.....bbb..........',
-    '...bbbbbbbbbbgggGGGGGGGGGGggggbbbbbbSSbbb.......',
-    '.bbHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHb......',
-    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb.....',
-    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb.....',
-    '.bBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb.....',
-    '.bDDDDDDbbbbbbDDDDDDDDDDDDDDDDbbbbbbDDDDIIb.....',
-    '.bbDDDDbwwwwwwbDDDDDDDDDDDDDDbwwwwwwbDDDIIb.....',
-    '...bbbbbwwAAwwbbbbbbbbbbbbbbbbwwAAwwbbbbbb......',
-    '.......bwwAAwwb..............bwwAAwwb...........',
-    '........bwwwwb................bwwwwb............',
-    '.........bbbb..................bbbb.............',
-    '................................................',
-  ],
-  jdm: [
-    '................................................',
-    '...bbbbbb.......................................',
-    '....bb.bb.......................................',
-    '....bb........bbbbbbbbbbbbbb....................',
-    '....bb......bbggggggggggggggbb..................',
-    '....bb....bbggGGGGGGGGGGGGggggbb................',
-    '...bbbbbbbbbggGGGGGGGGGGGGggggggbbbbbbb.........',
-    '..bHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHbb.......',
-    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBbb.....',
-    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb.....',
-    '.bBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb.....',
-    '.bDDDDDDbbbbbbDDDDDDDDDDDDDDDDbbbbbbDDDDIIb.....',
-    '.bbDDDDbwwwwwwbDDDDDDDDDDDDDDbwwwwwwbDDDIIb.....',
-    '...bbbbbwwAAwwbbbbbbbbbbbbbbbbwwAAwwbbbbbb......',
-    '.......bwwAAwwb..............bwwAAwwb...........',
-    '........bwwwwb................bwwwwb............',
-    '.........bbbb..................bbbb.............',
-    '................................................',
-  ],
-  supercar: [
-    '................................................',
-    '................................................',
-    '..bbbbbb........................................',
-    '...bb...........................................',
-    '...bb..........bbbbbbbbbbbbbb...................',
-    '...bb.......bbbggggggggggggggbbb................',
-    '..bbbbbbbbbbgggGGGGGGGGGGGGgggggbbbbbbbb........',
-    '.bHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHbbb.....',
-    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb...',
-    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb...',
-    '.bDDDDDDbbbbbbDDDDDDDDDDDDDDDDDDbbbbbbDDDDIIb...',
-    '.bbDDDDbwwwwwwbDDDDDDDDDDDDDDDDbwwwwwwbDDDIIb...',
-    '...bbbbbwwAAwwbbbbbbbbbbbbbbbbbbwwAAwwbbbbbb....',
-    '.......bwwAAwwb................bwwAAwwb.........',
-    '........bwwwwb..................bwwwwb..........',
-    '.........bbbb....................bbbb...........',
-    '................................................',
-    '................................................',
-  ],
-  promod: [
-    '..bbbbbb........................................',
-    '...bb.bb........................................',
-    '...bb..........bbbbbbbbbbbbb....................',
-    '...bb........bbgggggggggggggbb..................',
-    '...bb......bbggGGGGGGGGGGGGgggbb....bbbb........',
-    '..bbbbbbbbbbbggGGGGGGGGGGGGgggggbbbbSSSSbb......',
-    '.bHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHbbb...',
-    'bPPbRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb.',
-    'bPPbRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb.',
-    '.bbbDDDDbbbbbbbDDDDDDDDDDDDDDDDDDbbbbbDDDDDDIIb.',
-    '...bDDDbwwwwwwwbDDDDDDDDDDDDDDDDbwwwwwbDDDDDIIb.',
-    '...bbbbbwwwAAwwbbbbbbbbbbbbbbbbbbwwAAwbbbbbbbb..',
-    '.......bwwwAAwwb................bwwAAwb.........',
-    '.......bwwwwwwwb.................bwwwb..........',
-    '........bbbbbbb...................bbb...........',
-    '................................................',
-    '................................................',
-    '................................................',
-  ],
-  hatch: [
-    '................................................',
-    '................................................',
-    '........bbbbbbbbbbbbbbbb........................',
-    '.......bggggggggggggggggbb......................',
-    '......bgggGGGGGGGGGGGGggggbb....................',
-    '......bgggGGGGGGGGGGGGggggggbbbbbb..............',
-    '.....bHHHHHHHHHHHHHHHHHHHHHHHHHHHHbb............',
-    '....bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBbb..........',
-    '....bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb........',
-    '....bBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb........',
-    '....bDDDDDbbbbbbDDDDDDDDDDDDDDbbbbbbDIIb........',
-    '....bbDDDbwwwwwwbDDDDDDDDDDDDbwwwwwwbIIb........',
-    '......bbbbwwAAwwbbbbbbbbbbbbbbwwAAwwbbbb........',
-    '.........bwwAAwwb............bwwAAwwb...........',
-    '..........bwwwwb..............bwwwwb............',
-    '...........bbbb................bbbb.............',
-    '................................................',
-    '................................................',
-  ],
-  roadster: [
-    '................................................',
-    '................................................',
-    '................................................',
-    '................................................',
-    '.............bbb.........bb.....................',
-    '............bSSb........bGGb....................',
-    '....bbbb....bSSb.......bGGb.....................',
-    '..bbHHHHHHHHbbbbbbbbbbbbGGbbbbbbbbbbbbb.........',
-    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBbb.......',
-    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb.....',
-    '.bDDDDDDbbbbbbDDDDDDDDDDDDDDDDbbbbbbDDDDIIb.....',
-    '.bbDDDDbwwwwwwbDDDDDDDDDDDDDDbwwwwwwbDDDIIb.....',
-    '...bbbbbwwAAwwbbbbbbbbbbbbbbbbwwAAwwbbbbbb......',
-    '.......bwwAAwwb..............bwwAAwwb...........',
-    '........bwwwwb................bwwwwb............',
-    '.........bbbb..................bbbb.............',
-    '................................................',
-    '................................................',
-  ],
-  drift: [
-    '................................................',
-    '..bbbbbbb.......................................',
-    '...bb..bb.......................................',
-    '...bb.........bbbbbbbbbbbbb.....................',
-    '...bb.......bbgggggggggggggbb...................',
-    '...bb.....bbggGGGGGGGGGGGGgggbb.................',
-    '..bbbbbbbbbbggGGGGGGGGGGGGgggggbbbbbbbb.........',
-    '.bHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHbb.......',
-    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBbb.....',
-    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb...',
-    '.bDDDDDDbbbbbbDDDDDDDDDDDDDDDDDDbbbbbbDDDDIIb...',
-    '.bbDDDDbwwwwwwbDDDDDDDDDDDDDDDDbwwwwwwbDDDIIb...',
-    '...bbbbbwwAAwwbbbbbbbbbbbbbbbbbbwwAAwwbbbbbbb...',
-    '.......bwwAAwwb................bwwAAwwb.........',
-    '........bwwwwb..................bwwwwb..........',
-    '.........bbbb....................bbbb...........',
-    '................................................',
-    '................................................',
-  ],
-  wagon: [
-    '................................................',
-    '................................................',
-    '....bbbbbbbbbbbbbbbbbbbbbbbb....................',
-    '...bggggggggggggggggggggggggbb..................',
-    '...bggGGGGGGggGGGGGGggGGGGggggbb................',
-    '...bggGGGGGGggGGGGGGggGGGGggggggbbbbbbb.........',
-    '..bHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHbb.......',
-    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBbb.....',
-    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb...',
-    '.bBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb...',
-    '.bDDDDDDbbbbbbDDDDDDDDDDDDDDDDDDbbbbbbDDDDIIb...',
-    '.bbDDDDbwwwwwwbDDDDDDDDDDDDDDDDbwwwwwwbDDDIIb...',
-    '...bbbbbwwAAwwbbbbbbbbbbbbbbbbbbwwAAwwbbbbbb....',
-    '.......bwwAAwwb................bwwAAwwb.........',
-    '........bwwwwb..................bwwwwb..........',
-    '.........bbbb....................bbbb...........',
-    '................................................',
-    '................................................',
-  ],
-  truck: [
-    '................................................',
-    '................................................',
-    '..................bbbbbbbbbbb...................',
-    '.................bgggggggggggbb.................',
-    '................bggGGGGGGGGggggbb...............',
-    '................bggGGGGGGGGggggggbbbbbb.........',
-    '..bbbbbbbbbbbbbbbHHHHHHHHHHHHHHHHHHHHHHbb.......',
-    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBbb.....',
-    '.bRRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb...',
-    '.bBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBWWb...',
-    '.bDDDDDDbbbbbbDDDDDDDDDDDDDDDDDDbbbbbbDDDDIIb...',
-    '.bbDDDDbwwwwwwbDDDDDDDDDDDDDDDDbwwwwwwbDDDIIb...',
-    '...bbbbbwwAAwwbbbbbbbbbbbbbbbbbbwwAAwwbbbbbb....',
-    '.......bwwAAwwb................bwwAAwwb.........',
-    '........bwwwwb..................bwwwwb..........',
-    '.........bbbb....................bbbb...........',
-    '................................................',
-    '................................................',
-  ],
-};
-
 // ==================== ENGINE ARCHITECTURE & SIGNATURE PALETTE ====================
 
 /**
@@ -755,31 +555,31 @@ export function getEngineVisualProfile(engineDef) {
 export function getCarStyleForId(carId) {
   const id = Number(carId) || 1;
   const map = {
-    1: 'hatch',     // Speedster
-    2: 'roadster',  // Roadster
-    3: 'muscle',    // Muscle
-    4: 'drift',     // Slick Street
-    5: 'jdm',       // Ninja
-    6: 'coupe',     // Mako
-    7: 'drift',     // Speed Demon
-    8: 'truck',     // Thunder
-    9: 'wagon',     // Lightning
-    10: 'supercar', // Phantom
-    11: 'supercar', // Eclipse
-    12: 'jdm',      // Apex GTR
-    13: 'muscle',   // Hellhound Dragster
-    14: 'supercar', // Valkyrie Carbon
-    15: 'promod',   // Nova Top-Fuel
-    16: 'hatch',    // Civic EK9 Type R
-    17: 'drift',    // 240SX S13 Rocket
-    18: 'jdm',      // RX-7 FD3S Spirit
-    19: 'coupe',    // M3 E46 GTR
-    20: 'wagon',    // RS6 Avant Drag
-    21: 'muscle',   // Challenger Hellcat
-    22: 'supercar', // Corvette C8 Z06
-    23: 'supercar', // 911 GT2 RS Club
-    24: 'supercar', // Huracan Twin-Turbo
-    25: 'promod',   // NHRA Top-Fuel Rail
+    1: 'hatch',       // Speedster
+    2: 'roadster',    // Roadster
+    3: 'muscle',      // Muscle
+    4: 'coupe',       // Slick Street
+    5: 'jdm',         // Ninja
+    6: 'coupe',       // Mako
+    7: 'drift',       // Speed Demon
+    8: 'muscle',      // Thunder (Classic Muscle)
+    9: 'truck',       // Lightning (Sport Drag Pickup)
+    10: 'supercar',   // Phantom
+    11: 'hypercar',   // Eclipse
+    12: 'gtr',        // Apex GTR
+    13: 'drag_muscle',// Hellhound Dragster
+    14: 'valkyrie',   // Valkyrie Carbon
+    15: 'promod',     // Nova Top-Fuel
+    16: 'ek9',        // Civic EK9 Type R
+    17: 's13',        // 240SX S13 Rocket
+    18: 'rx7',        // RX-7 FD3S Spirit
+    19: 'e46',        // M3 E46 GTR
+    20: 'rs6',        // RS6 Avant Drag
+    21: 'hellcat',    // Challenger Hellcat
+    22: 'c8z06',      // Corvette C8 Z06
+    23: 'porsche911', // 911 GT2 RS Club
+    24: 'huracan',    // Huracan Twin-Turbo
+    25: 'topfuel',    // NHRA Top-Fuel Rail
   };
   return map[id] || 'coupe';
 }
@@ -950,68 +750,15 @@ export function registerCorePixelArt(scene, partsData = null) {
   }, 3);
 }
 
-function applySpoilerOverlay(baseGrid, spoilerId) {
-  if (!spoilerId || spoilerId === 'none') return baseGrid;
-  const rows = baseGrid.map((r) => r.split(''));
-  const put = (x, y, ch) => {
-    if (y >= 0 && y < rows.length && x >= 0 && x < rows[y].length) {
-      rows[y][x] = ch;
-    }
-  };
-
-  if (spoilerId === 'lip') {
-    // Low street ducktail lip at rear decklid
-    for (let x = 2; x <= 6; x++) put(x, 6, 'b');
-    for (let x = 3; x <= 6; x++) put(x, 7, 'H');
-  } else if (spoilerId === 'gt') {
-    // Mid-height Carbon GT Wing with uprights
-    for (let x = 1; x <= 8; x++) put(x, 3, 'b');
-    for (let x = 2; x <= 7; x++) put(x, 4, 'S');
-    put(4, 5, 'b'); put(4, 6, 'b');
-    put(6, 5, 'b'); put(6, 6, 'b');
-  } else if (spoilerId === 'bigwang') {
-    // Tall Time-Attack Chassis-Mount Big Wang
-    for (let x = 0; x <= 9; x++) put(x, 1, 'b');
-    for (let x = 1; x <= 8; x++) put(x, 2, 'P');
-    put(0, 2, 'b'); put(9, 2, 'b');
-    for (let y = 3; y <= 6; y++) { put(3, y, 'b'); put(6, y, 'b'); }
-  } else if (spoilerId === 'drag') {
-    // Extended Pro-Mod Drag Wing + spill plates
-    for (let x = 0; x <= 10; x++) put(x, 4, 'b');
-    for (let x = 1; x <= 9; x++) put(x, 5, 'I');
-    put(0, 5, 'b'); put(0, 6, 'b');
-    put(1, 6, 'b'); put(5, 6, 'b'); put(8, 6, 'b');
-  }
-  return rows.map((r) => r.join(''));
-}
-
 /**
- * Create (or retrieve cached) crisp pixel-art car sprite texture for a given silhouette, paint, wheels, and spoiler.
+ * Create (or retrieve cached) high-detail model-accurate car sprite texture for a given silhouette, paint, wheels, and spoiler.
  */
 export function createPixelCarTexture(scene, style, bodyColor, pixelScale = 2, wheelColor = '#94a3b8', spoilerId = 'none') {
-  const safeStyle = CAR_GRIDS[style] ? style : 'coupe';
+  const safeStyle = hasCarStyle(style) ? style : 'coupe';
   const hex = parseColorToHex(bodyColor, 0xd97706);
   const wheelTag = String(wheelColor || '#94a3b8').replace('#', '');
   const spTag = spoilerId || 'none';
-  const key = `px_car_${safeStyle}_${hex.toString(16).padStart(6, '0')}_w${wheelTag}_sp${spTag}_s${pixelScale}`;
-  if (scene?.textures?.exists(key)) return key;
-
-  const palette = {
-    b: '#090d16',
-    B: shadeHex(hex, 1.0),
-    H: shadeHex(hex, 1.28),
-    D: shadeHex(hex, 0.65),
-    g: '#1e293b',
-    G: '#38bdf8',
-    R: '#ef4444',
-    W: '#fef08a',
-    I: '#cbd5e1',
-    S: '#e2e8f0',
-    P: '#f97316',
-    w: '#18181b',
-    A: wheelColor || '#94a3b8',
-  };
-
-  const grid = applySpoilerOverlay(CAR_GRIDS[safeStyle], spTag);
-  return renderPixelGrid(scene, key, grid, palette, pixelScale);
+  const key = `px_car_v2_${safeStyle}_${hex.toString(16).padStart(6, '0')}_w${wheelTag}_sp${spTag}_s${pixelScale}`;
+  return renderCarSpriteCanvas(scene, key, safeStyle, hex, pixelScale, wheelColor || '#94a3b8', spTag);
 }
+

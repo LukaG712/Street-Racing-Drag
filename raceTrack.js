@@ -512,11 +512,11 @@ export class RaceTrack {
 
     const boss = this.scene?.pinkSlipBoss || null;
     const isSecretVan = Boolean(this.scene?.isSecretVaultRace);
-    const rivalStyles = ['jdm', 'muscle', 'drift', 'supercar', 'coupe', 'promod'];
-    const rivalColors = [0xdc2626, 0x7c3aed, 0x059669, 0x2563eb, 0xea580c, 0xe11d48];
-    const rivalIdx = Math.abs((this.scene?.rival?.requiredRep || 0) / 50) % rivalStyles.length;
-    const style = isSecretVan ? 'truck' : (boss ? boss.bodyStyle : (rivalStyles[Math.floor(rivalIdx)] || 'jdm'));
-    const color = isSecretVan ? 0xfacc15 : (boss ? boss.paintColor : (rivalColors[Math.floor(rivalIdx)] || 0xdc2626));
+    const rivalStyles = ['ek9', 's13', 'rx7', 'e46', 'hellcat', 'gtr', 'c8z06', 'porsche911', 'huracan', 'valkyrie'];
+    const rivalColors = [0xdc2626, 0x7c3aed, 0x059669, 0x2563eb, 0xea580c, 0xe11d48, 0x0284c7, 0xd97706];
+    const rivalIdx = Math.abs(Math.floor((this.scene?.rival?.requiredRep || 0) / 50));
+    const style = isSecretVan ? 'armored_van' : (boss ? boss.bodyStyle : (rivalStyles[rivalIdx % rivalStyles.length] || 'gtr'));
+    const color = isSecretVan ? 0xfacc15 : (boss ? boss.paintColor : (rivalColors[rivalIdx % rivalColors.length] || 0xdc2626));
     const wheelColor = isSecretVan ? '#78350f' : (boss ? boss.wheelColor : '#94a3b8');
 
     const texKey = createPixelCarTexture(this.scene, style, color, 2, wheelColor);

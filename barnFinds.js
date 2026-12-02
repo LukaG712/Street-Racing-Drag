@@ -32,7 +32,7 @@ export const BARN_FINDS = [
     scoutCost: 3000,
     rewardCarId: 12,
     rewardEngineId: 18, // RB26DETT
-    bodyStyle: 'jdm',
+    bodyStyle: 'gtr',
     paintColor: 0x0284c7,
     wheelStyle: 'bronze',
     spoilerId: 'gt',
@@ -54,7 +54,7 @@ export const BARN_FINDS = [
     scoutCost: 4800,
     rewardCarId: 7,
     rewardEngineId: 4, // 2JZ-GTE
-    bodyStyle: 'drift',
+    bodyStyle: 'jdm',
     paintColor: 0xdc2626,
     wheelStyle: 'white',
     spoilerId: 'bigwang',
@@ -76,7 +76,7 @@ export const BARN_FINDS = [
     scoutCost: 7500,
     rewardCarId: 13,
     rewardEngineId: 50, // Hellcat HEMI 707hp
-    bodyStyle: 'muscle',
+    bodyStyle: 'drag_muscle',
     paintColor: 0xea580c,
     wheelStyle: 'chrome',
     spoilerId: 'drag',
