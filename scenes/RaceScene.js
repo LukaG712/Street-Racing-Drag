@@ -17,7 +17,7 @@ import { buildCar } from '../carBuilder.js';
 import { EngineAudio } from '../engineAudio.js';
 import { RaceTrack } from '../raceTrack.js';
 import { RaceHUD } from '../raceHud.js';
-import { getRandomRival, getTaunt, buildAIStats, getAIBehavior } from '../aiRivals.js';
+import { getRandomRival, getTaunt, buildAIStats, getAIBehavior, getWagerDifficultyProfile } from '../aiRivals.js';
 import { getGameState } from '../gameState.js';
 import { ACHIEVEMENTS, getAchievement, checkAchievementConditions } from '../achievements.js';
 import TouchControls from '../touchControls.js';
@@ -214,6 +214,16 @@ export default class RaceScene extends Phaser.Scene {
     const savedUiVol = save.getUiVolume();
     this.sfx.setUiVolume(savedUiVol / 100);
 
+    // === CASH WAGER & AI RIVAL DIFFICULTY SCALING ===
+    const requestedWager = (this.isGhostRace || this.pinkSlipBoss) ? 0 : (this.registry.get('raceWager') || 0);
+    this.activeWager = 0;
+    if (requestedWager > 0 && save.getMoney() >= requestedWager) {
+      this.activeWager = requestedWager;
+      save.setMoney(save.getMoney() - this.activeWager);
+    }
+    this.wagerProfile = getWagerDifficultyProfile(this.activeWager);
+    this.aiReactionTimer = 0;
+
     // === AI RIVAL (initialized BEFORE RaceTrack so opponent car sprite matches current rival) ===
     const rep = getReputation();
     if (this.pinkSlipBoss) {
@@ -224,10 +234,10 @@ export default class RaceScene extends Phaser.Scene {
         taunts: { before: [this.pinkSlipBoss.taunt], win: [this.pinkSlipBoss.taunt], lose: ['You earned those keys!'] },
         difficulty: 1.0,
       };
-      this.rivalBehavior = { throttleBase: 0.98, throttleVariance: 0.04, shiftPoint: 0.94, nitrousGear: 2, nitrousChance: 0.25 };
+      this.rivalBehavior = { throttleBase: 0.96, throttleVariance: 0.04, shiftPoint: 0.94, reactionTime: 0.16, nitrousGear: 2, nitrousChance: 0.25 };
     } else {
       this.rival = getRandomRival(rep);
-      this.rivalBehavior = getAIBehavior(this.rival);
+      this.rivalBehavior = getAIBehavior(this.rival, this.activeWager);
     }
 
     // Track & HUD - Apply visual settings, custom car paint, body style, wheels, spoiler & neon underglow
@@ -416,16 +426,15 @@ export default class RaceScene extends Phaser.Scene {
       });
     }
 
-    // Cash Wager setup (only for normal rival races)
-    const requestedWager = this.isGhostRace ? 0 : (this.registry.get('raceWager') || 0);
-    this.activeWager = 0;
-    if (requestedWager > 0 && save.getMoney() >= requestedWager) {
-      this.activeWager = requestedWager;
-      save.setMoney(save.getMoney() - this.activeWager);
-      this.add.text(this.cameras.main.width - 16, 26, `WAGER: $${this.activeWager.toLocaleString()}`, {
-        fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
-        color: '#facc15', backgroundColor: '#0f172a', padding: { x: 8, y: 4 }
-      }).setOrigin(1, 0.5);
+    // Stakes & Enemy Difficulty Badge (for normal rival races)
+    if (!this.isGhostRace && !this.pinkSlipBoss && this.wagerProfile) {
+      const badgeText = this.activeWager > 0
+        ? `BET $${this.activeWager.toLocaleString()} • ${this.wagerProfile.tier} AI (${this.wagerProfile.payoutMultiplier}x)`
+        : `${this.wagerProfile.tier} AI (NO BET)`;
+      this.add.text(14, 34, badgeText, {
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+        color: this.wagerProfile.color, backgroundColor: '#090d16', padding: { x: 7, y: 3 }
+      }).setOrigin(0, 0.5);
     }
 
     // Tire warming / Burnout state (hold SHIFT during countdown)
@@ -870,10 +879,13 @@ export default class RaceScene extends Phaser.Scene {
               weight: this.physicsScene.weight,
               redline: this.physicsScene.redline,
               gearRatios: this.physicsScene.gearRatios,
+              finalDrive: this.physicsScene.finalDrive,
               traction: this.physicsScene.traction,
               launchRPM: this.physicsScene.launchRPM,
               launchBoost: this.physicsScene.launchBoost,
+              wearMultiplier: this.physicsScene.wearMultiplier,
               difficultyMultiplier: getGameState().getDifficultyMultiplier(),
+              wagerAmount: this.activeWager,
             });
         aiStats.pixelsPerMeter = this.pixelsPerMeter;
 
@@ -882,24 +894,34 @@ export default class RaceScene extends Phaser.Scene {
         this.aiPhysics.reset();
         this.aiNitrousActive = false;
         this.aiShiftTimer = 0;
+        this.aiReactionTimer = 0;
       }
 
       if (this.aiPhysics && this.raceStarted && !this.raceFinished) {
-        // AI throttle with variance
-        aiThrottle = Math.max(0, Math.min(1, this.rivalBehavior.throttleBase + (Math.random() - 0.5) * this.rivalBehavior.throttleVariance));
-        this.aiPhysics.setThrottle(aiThrottle);
+        // Enforce realistic AI reaction time off the starting line (scaled by wager stakes!)
+        this.aiReactionTimer = (this.aiReactionTimer || 0) + (this.game.loop.delta / 1000);
+        const aiReactDelay = this.rivalBehavior?.reactionTime ?? 0.3;
 
-        // AI shift logic
-        this.aiShiftTimer += this.game.loop.delta;
-        if (this.aiPhysics.rpm >= this.aiPhysics.redline * this.rivalBehavior.shiftPoint && this.aiShiftTimer > 200) {
-          this.aiPhysics.shiftUp();
-          this.aiShiftTimer = 0;
-        }
+        if (this.aiReactionTimer >= aiReactDelay) {
+          // AI throttle with variance
+          aiThrottle = Math.max(0, Math.min(1, this.rivalBehavior.throttleBase + (Math.random() - 0.5) * this.rivalBehavior.throttleVariance));
+          this.aiPhysics.setThrottle(aiThrottle);
 
-        // AI nitrous
-        if (this.aiPhysics.nitrous && !this.aiNitrousActive && this.aiPhysics.gearIndex >= this.rivalBehavior.nitrousGear && Math.random() < this.rivalBehavior.nitrousChance * 0.01) {
-          this.aiPhysics.activateNitrous();
-          this.aiNitrousActive = true;
+          // AI shift logic
+          this.aiShiftTimer += this.game.loop.delta;
+          if (this.aiPhysics.rpm >= this.aiPhysics.redline * this.rivalBehavior.shiftPoint && this.aiShiftTimer > 200) {
+            this.aiPhysics.shiftUp();
+            this.aiShiftTimer = 0;
+          }
+
+          // AI nitrous
+          if (this.aiPhysics.nitrous && !this.aiNitrousActive && this.aiPhysics.gearIndex >= this.rivalBehavior.nitrousGear && Math.random() < this.rivalBehavior.nitrousChance * 0.01) {
+            this.aiPhysics.activateNitrous();
+            this.aiNitrousActive = true;
+          }
+        } else {
+          aiThrottle = 0;
+          this.aiPhysics.setThrottle(0);
         }
 
         aiNitrous = this.aiNitrousActive;
@@ -1074,13 +1096,15 @@ export default class RaceScene extends Phaser.Scene {
     const wearSlots = ['engineInternal', 'forcedInduction', 'transmission', 'tires', 'brakes'];
     wearSlots.forEach((slot) => degradePartsWear(this.carId, slot, 5));
 
-    // Rewards (+ 2x Cash Wager payout on win + Sponsor bonus & milestone)
+    // Rewards (+ scaled Cash Wager payout on win + Sponsor bonus & milestone)
     const baseReward = Math.max(100, Math.floor(20000 / Math.max(1.0, totalTime)));
     let reward = won ? baseReward : Math.floor(baseReward * 0.4);
     if (this.activeWager > 0) {
       if (won) {
-        reward += this.activeWager * 2;
-        this.showFloatingCallout(`WAGER WON! +$${(this.activeWager * 2).toLocaleString()}`, '#facc15');
+        const mult = this.wagerProfile?.payoutMultiplier || 2;
+        const wagerWin = Math.round(this.activeWager * mult);
+        reward += wagerWin;
+        this.showFloatingCallout(`WAGER WON (${mult}x)! +$${wagerWin.toLocaleString()}`, '#facc15');
       }
       this.activeWager = 0;
     }
@@ -1354,6 +1378,7 @@ export default class RaceScene extends Phaser.Scene {
     this.aiPhysics = null;
     this.aiNitrousActive = false;
     this.aiShiftTimer = 0;
+    this.aiReactionTimer = 0;
 
     // Reset ghost car or restart recording
     if (this.isGhostRace) {

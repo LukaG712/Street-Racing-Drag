@@ -430,5 +430,35 @@ test('sfx.js: default export is constructible SFX class and safe without Web Aud
   assert.ok(sfx instanceof SFX);
 });
 
+test('aiRivals.js: higher wagers scale enemy power, reaction speed, and payout multiplier', async () => {
+  const { WAGER_TIERS, getWagerDifficultyProfile } = await import('../aiRivals.js');
+  assert.equal(WAGER_TIERS.length, 5);
+
+  const p0 = getWagerDifficultyProfile(0);
+  const p500 = getWagerDifficultyProfile(500);
+  const p1500 = getWagerDifficultyProfile(1500);
+  const p5000 = getWagerDifficultyProfile(5000);
+  const p15000 = getWagerDifficultyProfile(15000);
+
+  // Power multiplier and payout scale monotonically with wager
+  assert.ok(p0.powerMult < p500.powerMult && p500.powerMult < p1500.powerMult && p1500.powerMult < p5000.powerMult && p5000.powerMult < p15000.powerMult);
+  assert.ok(p0.payoutMultiplier < p500.payoutMultiplier && p500.payoutMultiplier < p1500.payoutMultiplier && p1500.payoutMultiplier < p5000.payoutMultiplier && p5000.payoutMultiplier < p15000.payoutMultiplier);
+
+  // Actual AI stats & reaction times scale monotonically for the same rival & player car
+  const rival = RIVALS[2];
+  const basePlayer = buildCar(partsData, 1, 1, []);
+  const sChill = buildAIStats(rival, { ...basePlayer, wagerAmount: 0 });
+  const sPro = buildAIStats(rival, { ...basePlayer, wagerAmount: 1500 });
+  const sAllIn = buildAIStats(rival, { ...basePlayer, wagerAmount: 15000 });
+  assert.ok(sChill.power < sPro.power && sPro.power < sAllIn.power);
+
+  const bChill = getAIBehavior(rival, 0);
+  const bPro = getAIBehavior(rival, 1500);
+  const bAllIn = getAIBehavior(rival, 15000);
+  assert.ok(bChill.reactionTime > bPro.reactionTime && bPro.reactionTime > bAllIn.reactionTime);
+  assert.ok(bChill.throttleBase < bAllIn.throttleBase);
+});
+
+
 
 

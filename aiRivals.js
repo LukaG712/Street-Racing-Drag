@@ -225,41 +225,130 @@ export function getTaunt(rival, situation) {
   return taunts[Math.floor(Math.random() * taunts.length)];
 }
 
+export const WAGER_TIERS = [
+  {
+    amount: 0,
+    label: 'NO BET',
+    tier: 'CHILL',
+    color: '#22c55e',
+    powerMult: 0.78,
+    tractionMult: 0.88,
+    reactionBonusSec: 0.36,
+    throttleMult: 0.84,
+    shiftOffset: -0.08,
+    payoutMultiplier: 1.0,
+    summary: 'ENEMY: CHILL (EASIER)  •  FREE RACE',
+  },
+  {
+    amount: 500,
+    label: '$500',
+    tier: 'STREET',
+    color: '#38bdf8',
+    powerMult: 0.90,
+    tractionMult: 0.94,
+    reactionBonusSec: 0.20,
+    throttleMult: 0.91,
+    shiftOffset: -0.04,
+    payoutMultiplier: 2.0,
+    summary: 'ENEMY: STREET  •  WIN $1,000 (2x)',
+  },
+  {
+    amount: 1500,
+    label: '$1.5K',
+    tier: 'PRO',
+    color: '#facc15',
+    powerMult: 1.02,
+    tractionMult: 0.99,
+    reactionBonusSec: 0.08,
+    throttleMult: 0.96,
+    shiftOffset: 0.0,
+    payoutMultiplier: 2.2,
+    summary: 'ENEMY: PRO  •  WIN $3,300 (2.2x)',
+  },
+  {
+    amount: 5000,
+    label: '$5K',
+    tier: 'HARD',
+    color: '#ef4444',
+    powerMult: 1.14,
+    tractionMult: 1.04,
+    reactionBonusSec: 0.0,
+    throttleMult: 1.0,
+    shiftOffset: 0.03,
+    payoutMultiplier: 2.5,
+    summary: 'ENEMY: HARD (+14%)  •  WIN $12,500 (2.5x)',
+  },
+  {
+    amount: 15000,
+    label: '$15K',
+    tier: 'ALL-IN',
+    color: '#ec4899',
+    powerMult: 1.24,
+    tractionMult: 1.08,
+    reactionBonusSec: -0.06,
+    throttleMult: 1.02,
+    shiftOffset: 0.05,
+    payoutMultiplier: 3.0,
+    summary: 'ENEMY: ALL-IN (+24%)  •  WIN $45,000 (3x)',
+  },
+];
+
 /**
- * Build AI physics stats based on rival and player car
+ * Resolve wager difficulty & payout profile for a given bet amount
+ */
+export function getWagerDifficultyProfile(wagerAmount = 0) {
+  const amt = Math.max(0, Number(wagerAmount) || 0);
+  let matched = WAGER_TIERS[0];
+  for (const tier of WAGER_TIERS) {
+    if (amt >= tier.amount) matched = tier;
+  }
+  return matched;
+}
+
+/**
+ * Build AI physics stats based on rival, player car, and wager stakes
  */
 export function buildAIStats(rival, playerStats) {
   const difficultyMult = playerStats.difficultyMultiplier || 1.0;
-  
+  const wagerProfile = getWagerDifficultyProfile(playerStats.wagerAmount || 0);
+  const totalPowerMult = rival.powerMultiplier * difficultyMult * wagerProfile.powerMult;
+  const wearMult = Number.isFinite(playerStats.wearMultiplier) ? Math.max(0.75, playerStats.wearMultiplier) : 1.0;
+
   return {
-    power: playerStats.power * rival.powerMultiplier * difficultyMult,
-    torque: playerStats.torque * rival.powerMultiplier * difficultyMult,
-    weight: playerStats.weight * (0.95 + Math.random() * 0.1),
+    power: playerStats.power * totalPowerMult * wearMult,
+    torque: playerStats.torque * totalPowerMult * wearMult,
+    weight: playerStats.weight * (0.97 + Math.random() * 0.08),
     redline: playerStats.redline,
     gearRatios: playerStats.gearRatios.slice(),
-    traction: playerStats.traction * (0.9 + rival.throttleControl * 0.1),
+    finalDrive: playerStats.finalDrive || 3.7,
+    traction: playerStats.traction * (0.9 + rival.throttleControl * 0.1) * wagerProfile.tractionMult,
     launchRPM: playerStats.launchRPM || 0,
     launchBoost: playerStats.launchBoost || 1.0,
   };
 }
 
 /**
- * AI driving behavior based on rival personality
+ * AI driving behavior based on rival personality and wager stakes
  */
-export function getAIBehavior(rival) {
+export function getAIBehavior(rival, wagerAmount = 0) {
+  const wagerProfile = getWagerDifficultyProfile(wagerAmount);
+  const shiftPoint = Math.min(0.96, Math.max(0.62, rival.shiftQuality * 0.94 + wagerProfile.shiftOffset));
+  const throttleBase = Math.min(1.0, Math.max(0.65, rival.throttleControl * wagerProfile.throttleMult));
+  const reactionTime = Math.max(0.08, Number((rival.reactionTime + wagerProfile.reactionBonusSec).toFixed(3)));
+
   return {
     // When to shift (percentage of redline)
-    shiftPoint: rival.shiftQuality * 0.95,
-    
+    shiftPoint,
+
     // Throttle consistency (how close to full throttle)
-    throttleBase: rival.throttleControl,
-    throttleVariance: 1 - rival.throttleControl,
-    
-    // Reaction time in seconds
-    reactionTime: rival.reactionTime,
-    
+    throttleBase,
+    throttleVariance: Math.max(0.02, 1 - throttleBase),
+
+    // Reaction time in seconds (enforced at launch!)
+    reactionTime,
+
     // When to use nitrous (gear index threshold)
     nitrousGear: rival.nitrousTiming > 0.9 ? 1 : (rival.nitrousTiming > 0.7 ? 2 : 3),
-    nitrousChance: rival.nitrousTiming,
+    nitrousChance: rival.nitrousTiming * (wagerAmount >= 5000 ? 1.25 : wagerAmount === 0 ? 0.4 : 1.0),
   };
 }

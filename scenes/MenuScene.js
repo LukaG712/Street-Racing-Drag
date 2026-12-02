@@ -8,6 +8,7 @@ import { t } from '../i18n.js';
 import { getDailyBonusReward, getWheelById } from '../pinkSlip.js';
 import { getUnderglowById } from '../cosmetics.js';
 import { createPixelCarTexture, getCarStyleForId } from '../pixelArt.js';
+import { WAGER_TIERS, getWagerDifficultyProfile } from '../aiRivals.js';
 
 export default class MenuScene extends Phaser.Scene {
   constructor() {
@@ -273,56 +274,70 @@ export default class MenuScene extends Phaser.Scene {
       this.modeButtons.push({ key: mode.key, cardBg, txt, badge, my, cardLeftX, special: mode.special });
     });
 
-    // 4. Primary Navigation Buttons + Cash Wager Selector
+    // 4. Primary Navigation Buttons + Risk/Reward Cash Wager Selector
     const modesHeight = (twoCol ? modes.length : Math.ceil(modes.length / 2)) * (cardH + cardGap);
-    const btnStartY = twoCol ? startY : startY + modesHeight + 42;
-    const navW = twoCol ? 290 : Math.min(472, width - 28);
+    const btnStartY = twoCol ? startY + 12 : startY + modesHeight + 56;
+    const navW = twoCol ? 300 : Math.min(472, width - 28);
     const step = 36;
 
-    const wagerOptions = [
-      { amount: 0, label: 'NO BET' },
-      { amount: 500, label: '$500' },
-      { amount: 1500, label: '$1.5K' },
-      { amount: 5000, label: '$5K' },
-    ];
     this.selectedWager = this.registry.get('raceWager') || 0;
     const playerMoney = save.getMoney();
     if (this.selectedWager > playerMoney) this.selectedWager = 0;
 
-    const wagerY = btnStartY - 22;
-    const wagerPillW = Math.floor((navW - 24) / 4);
+    const wagerY = btnStartY - 40;
+    const wagerGap = 5;
+    const wagerPillW = Math.floor((navW - wagerGap * (WAGER_TIERS.length - 1)) / WAGER_TIERS.length);
     const wagerStartX = navColX - navW / 2;
     this.wagerPills = [];
 
-    wagerOptions.forEach((opt, i) => {
-      const px = wagerStartX + i * (wagerPillW + 8) + wagerPillW / 2;
+    const initialProfile = getWagerDifficultyProfile(this.selectedWager);
+    this.wagerInfoText = this.add.text(navColX, btnStartY - 17, initialProfile.summary, {
+      fontSize: isMobile ? '10.5px' : '9.5px',
+      fontFamily: '"Chakra Petch", sans-serif',
+      fontStyle: 'bold',
+      color: initialProfile.color,
+    }).setOrigin(0.5);
+
+    WAGER_TIERS.forEach((opt, i) => {
+      const px = wagerStartX + i * (wagerPillW + wagerGap) + wagerPillW / 2;
       const canAfford = playerMoney >= opt.amount;
       const isSel = this.selectedWager === opt.amount;
-      const pill = this.add.text(px, wagerY, opt.label, {
-        fontSize: isMobile ? '13px' : '11px',
+      const pillBg = this.add.graphics();
+      const drawPill = (sel) => {
+        pillBg.clear();
+        const hex = Phaser.Display.Color.HexStringToColor(opt.color).color;
+        pillBg.fillStyle(sel ? hex : 0x0f172a, sel ? 0.96 : 0.92);
+        pillBg.fillRoundedRect(px - wagerPillW / 2, wagerY - 14, wagerPillW, 28, 6);
+        pillBg.lineStyle(1.3, !canAfford ? 0x1e293b : sel ? 0xffffff : hex, !canAfford ? 0.6 : 0.75);
+        pillBg.strokeRoundedRect(px - wagerPillW / 2, wagerY - 14, wagerPillW, 28, 6);
+      };
+      drawPill(isSel);
+
+      const pillTxt = this.add.text(px, wagerY, opt.label, {
+        fontSize: isMobile ? '11px' : '9.5px',
         fontFamily: '"JetBrains Mono", monospace',
         fontStyle: 'bold',
-        color: !canAfford ? '#475569' : isSel ? '#060913' : '#facc15',
-        backgroundColor: isSel ? '#facc15' : '#0f172a',
-        padding: isMobile ? { x: 10, y: 5 } : { x: 7, y: 4 }
+        color: !canAfford ? '#475569' : isSel ? '#060913' : opt.color,
       }).setOrigin(0.5);
 
+      const hit = this.add.rectangle(px, wagerY, wagerPillW, 28, 0x000000, 0);
       if (canAfford) {
-        pill.setInteractive({ useHandCursor: true });
-        pill.on('pointerdown', () => {
+        hit.setInteractive({ useHandCursor: true });
+        hit.on('pointerdown', () => {
           if (this.sfx) this.sfx.click();
           this.selectedWager = opt.amount;
           this.registry.set('raceWager', opt.amount);
+          this.wagerInfoText.setText(opt.summary).setColor(opt.color);
           this.wagerPills.forEach((w) => {
             const sel = w.amount === opt.amount;
-            w.pill.setStyle({
-              color: !w.canAfford ? '#475569' : sel ? '#060913' : '#facc15',
-              backgroundColor: sel ? '#facc15' : '#0f172a'
+            w.drawPill(sel);
+            w.pillTxt.setStyle({
+              color: !w.canAfford ? '#475569' : sel ? '#060913' : w.color,
             });
           });
         });
       }
-      this.wagerPills.push({ amount: opt.amount, canAfford, pill });
+      this.wagerPills.push({ amount: opt.amount, canAfford, color: opt.color, drawPill, pillTxt });
     });
 
     const playLabel = t('play') !== 'play' ? t('play').toUpperCase() : 'PLAY / RACE';
