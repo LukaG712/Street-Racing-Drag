@@ -52,10 +52,11 @@ export default class PinkSlipScene extends Phaser.Scene {
       fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', color: '#22c55e'
     }).setOrigin(1, 0.5).setScrollFactor(0).setDepth(21);
 
-    const cardW = Math.min(740, width - 50);
-    const cardH = 114;
-    const gap = 14;
-    const startY = 74;
+    const cardW = Math.min(720, width - 24);
+    const isMobile = width < 640;
+    const cardH = isMobile ? 132 : 114;
+    const gap = 12;
+    const startY = 70;
 
     PINK_SLIP_BOSSES.forEach((boss, idx) => {
       const y = startY + idx * (cardH + gap);
@@ -71,49 +72,55 @@ export default class PinkSlipScene extends Phaser.Scene {
       // Boss Pixel-Art Car preview!
       const texKey = createPixelCarTexture(this, boss.bodyStyle, boss.paintColor, 2, boss.wheelColor);
       if (texKey) {
-        this.add.image(cx - cardW / 2 + 70, y + cardH / 2, texKey).setScale(1.1);
+        this.add.image(cx - cardW / 2 + (isMobile ? 54 : 68), y + (isMobile ? 46 : cardH / 2), texKey).setScale(isMobile ? 0.95 : 1.1);
       }
 
-      const infoX = cx - cardW / 2 + 142;
-      this.add.text(infoX, y + 16, `${boss.name.toUpperCase()}  —  "${boss.carName}"`, {
-        fontSize: '14px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
-        color: isDefeated ? '#22c55e' : unlocked ? '#facc15' : '#64748b'
+      const infoX = cx - cardW / 2 + (isMobile ? 108 : 138);
+      const infoMaxW = cardW - (isMobile ? 120 : 275);
+      this.add.text(infoX, y + 14, `${boss.name.toUpperCase()} — "${boss.carName}"`, {
+        fontSize: isMobile ? '13px' : '14px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
+        color: isDefeated ? '#22c55e' : unlocked ? '#facc15' : '#64748b',
+        wordWrap: { width: infoMaxW },
       });
 
-      this.add.text(infoX, y + 38, `"${boss.taunt}"`, {
-        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'italic', color: '#94a3b8'
+      this.add.text(infoX, y + 36, `"${boss.taunt}"`, {
+        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'italic', color: '#94a3b8',
+        wordWrap: { width: infoMaxW },
       });
 
-      this.add.text(infoX, y + 58, `${boss.stats.power} HP  |  ${boss.stats.weight} kg  |  Entry: $${boss.entryFee.toLocaleString()}`, {
-        fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#e2e8f0'
+      this.add.text(infoX, y + 56, `${boss.stats.power} HP  |  ${boss.stats.weight} kg  |  Entry: $${boss.entryFee.toLocaleString()}`, {
+        fontSize: '10.5px', fontFamily: '"JetBrains Mono", monospace', color: '#e2e8f0',
       });
 
-      this.add.text(infoX, y + 80, isDefeated
-        ? 'DEFEATED — BOSS CAR & REWARD CLAIMED!'
-        : `WIN PRIZE: Boss Car + $${boss.cashReward.toLocaleString()} + ${boss.repReward} Rep`, {
-        fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif',
-        color: isDefeated ? '#22c55e' : '#38bdf8'
+      this.add.text(infoX, y + 74, isDefeated
+        ? '✓ DEFEATED — BOSS CAR CLAIMED!'
+        : `PRIZE: Boss Car + $${boss.cashReward.toLocaleString()} + ${boss.repReward} REP`, {
+        fontSize: '9.5px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+        color: isDefeated ? '#22c55e' : '#38bdf8',
+        wordWrap: { width: infoMaxW },
       });
 
-      // Right action button
-      const rightX = cx + cardW / 2 - 18;
+      // Action button (bottom-right on mobile so it never overlaps text!)
+      const rightX = cx + cardW / 2 - 14;
+      const btnY = isMobile ? y + cardH - 22 : y + cardH / 2;
       if (!unlocked) {
-        this.add.text(rightX, y + cardH / 2, `NEED ${boss.requiredRep} REP`, {
-          fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+        this.add.text(rightX, btnY, `LOCKED • NEED ${boss.requiredRep} REP`, {
+          fontSize: '10.5px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
           color: '#ef4444', backgroundColor: '#1e293b', padding: { x: 10, y: 6 }
         }).setOrigin(1, 0.5);
       } else {
         const label = isDefeated ? 'REMATCH' : 'RACE PINK SLIP';
         const bgHex = isDefeated ? '#1e293b' : '#dc2626';
-        const btn = this.add.text(rightX, y + cardH / 2, label, {
+        const btn = this.add.text(rightX, btnY, label, {
           fontSize: '12px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
-          color: '#ffffff', backgroundColor: bgHex, padding: { x: 12, y: 8 }
+          color: '#ffffff', backgroundColor: bgHex, padding: { x: 12, y: 7 }
         }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
 
         btn.on('pointerover', () => btn.setAlpha(0.85));
         btn.on('pointerout', () => btn.setAlpha(1));
         btn.on('pointerdown', () => {
           if (save.getMoney() < boss.entryFee) {
+            if (this.sfx) this.sfx.error();
             const msg = this.add.text(cx, height / 2, `Need $${boss.entryFee.toLocaleString()} entry stake!`, {
               fontSize: '16px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ef4444',
               backgroundColor: '#090d16', padding: { x: 14, y: 8 }
@@ -124,8 +131,9 @@ export default class PinkSlipScene extends Phaser.Scene {
           if (this.sfx) this.sfx.click();
           save.setMoney(save.getMoney() - boss.entryFee);
           this.registry.set('raceMode', 'quartermile');
-          this.registry.set('isGhostRace', false);
           this.registry.set('isTournamentRace', false);
+          this.registry.set('isSecretVaultRace', false);
+          this.registry.set('careerStageId', null);
           this.registry.set('raceWager', 0);
           this.registry.set('pinkSlipBossId', boss.id);
           this.scene.start('RaceScene');
@@ -140,6 +148,15 @@ export default class PinkSlipScene extends Phaser.Scene {
       this.input.on('wheel', (_pointer, _gameObjects, _dx, dy) => {
         this.cameras.main.scrollY = Phaser.Math.Clamp(this.cameras.main.scrollY + dy * 0.6, 0, maxScrollY);
       });
+      let dragStartY = null;
+      let dragStartScroll = 0;
+      this.input.on('pointerdown', (p) => { dragStartY = p.y; dragStartScroll = this.cameras.main.scrollY; });
+      this.input.on('pointermove', (p) => {
+        if (p.isDown && dragStartY !== null) {
+          this.cameras.main.scrollY = Phaser.Math.Clamp(dragStartScroll + (dragStartY - p.y), 0, maxScrollY);
+        }
+      });
+      this.input.on('pointerup', () => { dragStartY = null; });
     }
   }
 }

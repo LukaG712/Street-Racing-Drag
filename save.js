@@ -1169,4 +1169,16 @@ export function completeAssemblyPart(kitId) {
   return Promise.resolve();
 }
 
+// ==================== Secret Vault Race ====================
+
+export function getSecretRaceUnlocked() {
+  return Boolean(getData().secretRaceUnlocked);
+}
+
+export function setSecretRaceUnlocked(unlocked = true) {
+  getData().secretRaceUnlocked = Boolean(unlocked);
+  return persistSlot();
+}
+
+
 

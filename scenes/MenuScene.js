@@ -83,7 +83,7 @@ export default class MenuScene extends Phaser.Scene {
     this.menuHorizonY = horizonY;
     this.menuGridOffset = 0;
 
-    // 2. Game Title Banner (Slanted Motorsport Display with layered glow)
+    // 2. Game Title Banner (Slanted Motorsport Display with layered glow + Secret 3-tap trigger!)
     const titleY = Math.max(36, height * 0.055);
     const titleSize = width < 560 ? '36px' : '46px';
     this.add.text(cx + 3, titleY + 3, 'STREET RACING: DRAG', {
@@ -92,13 +92,40 @@ export default class MenuScene extends Phaser.Scene {
       color: '#78350f'
     }).setOrigin(0.5);
 
-    this.add.text(cx, titleY, 'STREET RACING: DRAG', {
+    this.secretTapCount = 0;
+    this.secretModal = null;
+    const titleText = this.add.text(cx, titleY, 'STREET RACING: DRAG', {
       fontSize: titleSize,
       fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
       color: '#facc15',
       stroke: '#060913',
       strokeThickness: 5
-    }).setOrigin(0.5);
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+
+    titleText.on('pointerdown', () => {
+      this.secretTapCount = (this.secretTapCount || 0) + 1;
+      if (this.secretTapCount >= 3) {
+        this.secretTapCount = 0;
+        this.openSecretVaultModal();
+      }
+    });
+
+    // Subtle glowing mystery badge in top-left corner for the Secret Vault Race
+    const secretUnlocked = save.getSecretRaceUnlocked();
+    const secretBadge = this.add.text(14, 22, secretUnlocked ? '💰 VAULT' : '???', {
+      fontSize: '11px',
+      fontFamily: '"JetBrains Mono", monospace',
+      fontStyle: 'bold',
+      color: secretUnlocked ? '#facc15' : '#64748b',
+      backgroundColor: secretUnlocked ? '#291c04' : '#0b1222',
+      padding: { x: 8, y: 4 },
+    }).setOrigin(0, 0.5).setInteractive({ useHandCursor: true }).setDepth(15);
+    secretBadge.on('pointerdown', () => {
+      this.openSecretVaultModal();
+    });
+    if (!secretUnlocked) {
+      this.tweens.add({ targets: secretBadge, alpha: { from: 0.42, to: 0.9 }, duration: 1400, yoyo: true, repeat: -1 });
+    }
 
     // Status Pill Bar + Live Current Pixel Car Showcase
     const parts = this.registry.get('parts');
@@ -359,8 +386,8 @@ export default class MenuScene extends Phaser.Scene {
 
     // PLAY Button (Hero CTA)
     this.createNavButton(navColX, btnStartY, playLabel, '#ffffff', 0x0284c7, 0x38bdf8, () => {
-      this.registry.set('isGhostRace', false);
       this.registry.set('isTournamentRace', false);
+      this.registry.set('isSecretVaultRace', false);
       this.registry.set('careerStageId', null);
       this.registry.set('pinkSlipBossId', null);
       this.registry.set('raceWager', this.selectedWager);
@@ -374,33 +401,6 @@ export default class MenuScene extends Phaser.Scene {
 
     const bossesDone = save.getDefeatedBosses().length;
     const activeSponsor = save.getActiveSponsor();
-    const startGhostRace = async () => {
-      const ReplaySystem = (await import('../replaySystem.js')).default;
-      const rs = new ReplaySystem();
-      const mode = this.selectedMode === 'career' ? 'quartermile' : this.selectedMode;
-      const bestReplay = await rs.getBestReplay(mode);
-
-      if (!bestReplay) {
-        const msg = this.add.text(width / 2, height / 2, 'No replays yet!\nComplete a race first.', {
-          fontSize: '18px',
-          fontFamily: '"Chakra Petch", sans-serif',
-          fontStyle: 'bold',
-          color: '#ef4444',
-          backgroundColor: '#060913',
-          padding: { x: 18, y: 12 },
-          align: 'center'
-        }).setOrigin(0.5).setScrollFactor(0);
-
-        this.time.delayedCall(2500, () => { if (msg.active) msg.destroy(); });
-        return;
-      }
-
-      this.registry.set('raceMode', mode);
-      this.registry.set('isGhostRace', true);
-      this.registry.set('isTournamentRace', false);
-      this.registry.set('pinkSlipBossId', null);
-      this.scene.start('RaceScene');
-    };
 
     let contentBottomY = btnStartY + 64;
 
@@ -408,11 +408,11 @@ export default class MenuScene extends Phaser.Scene {
       // Crisp 2-column touch-friendly grid on HD mobile phones
       const gridItems = [
         { label: 'GARAGE', color: '#facc15', bg: 0x0c152b, accent: 0xfacc15, fn: () => this.scene.start('GarageScene') },
+        { label: 'PARTS SHOP', color: '#38bdf8', bg: 0x0c152b, accent: 0x38bdf8, fn: () => this.scene.start('ShopScene', { tab: 'parts' }) },
         { label: `BOSSES (${bossesDone}/5)`, color: '#f87171', bg: 0x0c152b, accent: 0xef4444, fn: () => this.scene.start('PinkSlipScene') },
         { label: 'CRATES', color: '#fbbf24', bg: 0x161233, accent: 0xf59e0b, fn: () => this.scene.start('CrateScene') },
         { label: activeSponsor ? 'SPONSORS *' : 'SPONSORS', color: '#fb923c', bg: 0x0c152b, accent: 0xf97316, fn: () => this.scene.start('SponsorScene') },
         { label: 'TOURNAMENT', color: '#c084fc', bg: 0x0c152b, accent: 0xa855f7, fn: () => this.scene.start('TournamentScene') },
-        { label: 'RACE GHOST', color: '#38bdf8', bg: 0x0c152b, accent: 0x06b6d4, fn: startGhostRace },
         { label: 'STATISTICS', color: '#4ade80', bg: 0x0c152b, accent: 0x22c55e, fn: () => this.scene.start('StatisticsScene') },
         { label: settingsLabel, color: '#e2e8f0', bg: 0x0c152b, accent: 0x64748b, fn: () => this.scene.start('SettingsScene') },
       ];
@@ -423,7 +423,7 @@ export default class MenuScene extends Phaser.Scene {
         const row = Math.floor(i / 2);
         const ix = navColX - navW / 2 + col * (cellW + 10) + cellW / 2;
         const iy = btnStartY + 64 + row * (cellH + 10);
-        this.createNavButton(ix, iy, item.label, item.color, item.bg, item.accent, item.fn, cellW, cellH, '15px');
+        this.createNavButton(ix, iy, item.label, item.color, item.bg, item.accent, item.fn, cellW, cellH, '14px');
         contentBottomY = Math.max(contentBottomY, iy + cellH + 12);
       });
       this.createNavButton(navColX, contentBottomY, 'SAVE SLOTS', '#e2e8f0', 0x0c152b, 0x64748b, () => {
@@ -436,23 +436,25 @@ export default class MenuScene extends Phaser.Scene {
         this.scene.start('GarageScene');
       }, navW, 33, '13px');
 
-      this.createNavButton(navColX, btnStartY + step * 2 + 8, `PINK SLIP BOSSES (${bossesDone}/5)`, '#f87171', 0x0c152b, 0xef4444, () => {
+      this.createNavButton(navColX, btnStartY + step * 2 + 8, 'PERFORMANCE PARTS SHOP', '#38bdf8', 0x0c152b, 0x38bdf8, () => {
+        this.scene.start('ShopScene', { tab: 'parts' });
+      }, navW, 33, '13px');
+
+      this.createNavButton(navColX, btnStartY + step * 3 + 8, `PINK SLIP BOSSES (${bossesDone}/5)`, '#f87171', 0x0c152b, 0xef4444, () => {
         this.scene.start('PinkSlipScene');
       }, navW, 33, '13px');
 
-      this.createNavButton(navColX, btnStartY + step * 3 + 8, 'ENGINE & TURBO CRATES', '#fbbf24', 0x161233, 0xf59e0b, () => {
+      this.createNavButton(navColX, btnStartY + step * 4 + 8, 'ENGINE & TURBO CRATES', '#fbbf24', 0x161233, 0xf59e0b, () => {
         this.scene.start('CrateScene');
       }, navW, 33, '13px');
 
-      this.createNavButton(navColX, btnStartY + step * 4 + 8, activeSponsor ? 'SPONSORS (ACTIVE)' : 'SPONSOR CONTRACTS', '#fb923c', 0x0c152b, 0xf97316, () => {
+      this.createNavButton(navColX, btnStartY + step * 5 + 8, activeSponsor ? 'SPONSORS (ACTIVE)' : 'SPONSOR CONTRACTS', '#fb923c', 0x0c152b, 0xf97316, () => {
         this.scene.start('SponsorScene');
       }, navW, 33, '13px');
 
-      this.createNavButton(navColX, btnStartY + step * 5 + 8, 'TOURNAMENT', '#c084fc', 0x0c152b, 0xa855f7, () => {
+      this.createNavButton(navColX, btnStartY + step * 6 + 8, 'TOURNAMENT', '#c084fc', 0x0c152b, 0xa855f7, () => {
         this.scene.start('TournamentScene');
       }, navW, 33, '13px');
-
-      this.createNavButton(navColX, btnStartY + step * 6 + 8, 'RACE YOUR GHOST', '#38bdf8', 0x0c152b, 0x06b6d4, startGhostRace, navW, 33, '13px');
 
       this.createNavButton(navColX, btnStartY + step * 7 + 8, 'STATISTICS', '#4ade80', 0x0c152b, 0x22c55e, () => {
         this.scene.start('StatisticsScene');
@@ -474,18 +476,113 @@ export default class MenuScene extends Phaser.Scene {
     if (maxScrollY > 0) {
       this.cameras.main.setBounds(0, 0, width, contentBottomY);
       this.input.on('wheel', (_p, _go, _dx, dy) => {
+        if (this.secretModal) return;
         this.cameras.main.scrollY = Phaser.Math.Clamp(this.cameras.main.scrollY + dy * 0.6, 0, maxScrollY);
       });
       let dragStartY = null;
       let dragStartScroll = 0;
-      this.input.on('pointerdown', (p) => { dragStartY = p.y; dragStartScroll = this.cameras.main.scrollY; });
+      this.input.on('pointerdown', (p) => {
+        if (this.secretModal) return;
+        dragStartY = p.y;
+        dragStartScroll = this.cameras.main.scrollY;
+      });
       this.input.on('pointermove', (p) => {
+        if (this.secretModal) return;
         if (p.isDown && dragStartY !== null) {
           this.cameras.main.scrollY = Phaser.Math.Clamp(dragStartScroll + (dragStartY - p.y), 0, maxScrollY);
         }
       });
       this.input.on('pointerup', () => { dragStartY = null; });
     }
+  }
+
+  openSecretVaultModal() {
+    if (this.secretModal) {
+      this.secretModal.destroy(true);
+      this.secretModal = null;
+    }
+    save.setSecretRaceUnlocked(true);
+    if (this.sfx) this.sfx.achievement();
+
+    const { width, height } = this.cameras.main;
+    const cx = width / 2;
+    const cy = height / 2;
+    const modal = this.add.container(0, 0).setDepth(300).setScrollFactor(0);
+    this.secretModal = modal;
+
+    const backdrop = this.add.rectangle(cx, cy, width, height, 0x020617, 0.84).setInteractive();
+    backdrop.on('pointerdown', () => {
+      modal.destroy(true);
+      this.secretModal = null;
+    });
+    modal.add(backdrop);
+
+    const pw = Math.min(410, width - 28);
+    const ph = 250;
+    const card = this.add.graphics();
+    card.fillGradientStyle(0x2a1a05, 0x1c1205, 0x090d16, 0x090d16, 0.98);
+    card.fillRoundedRect(cx - pw / 2, cy - ph / 2, pw, ph, 14);
+    card.lineStyle(2.5, 0xfacc15, 0.98);
+    card.strokeRoundedRect(cx - pw / 2, cy - ph / 2, pw, ph, 14);
+    modal.add(card);
+
+    modal.add(this.add.text(cx, cy - 92, '🕵️ SECRET RACE DISCOVERED!', {
+      fontSize: '19px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15',
+    }).setOrigin(0.5));
+
+    modal.add(this.add.text(cx, cy - 60, 'MIDNIGHT VAULT HEIST: RUSTY\'S GOLD VAN', {
+      fontSize: '13px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ffffff',
+    }).setOrigin(0.5));
+
+    modal.add(this.add.text(cx, cy - 18, 'Opponent: Overloaded 55 HP / 2,950 KG Armored Gold Van\nDifficulty: ULTRA EASY (Even a stock starter destroys it!)\n\nJACKPOT PAYOUT: $250,000 CASH + 150 REP + SALVAGE PIECE!', {
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+      color: '#fde68a', align: 'center', wordWrap: { width: pw - 32 }, lineSpacing: 4,
+    }).setOrigin(0.5));
+
+    const btnW = Math.floor((pw - 40) / 2);
+    const btnY = cy + 66;
+
+    // Close button
+    const closeBg = this.add.graphics();
+    closeBg.fillStyle(0x1e293b, 1);
+    closeBg.fillRoundedRect(cx - pw / 2 + 14, btnY, btnW, 44, 9);
+    closeBg.lineStyle(1.5, 0x475569, 1);
+    closeBg.strokeRoundedRect(cx - pw / 2 + 14, btnY, btnW, 44, 9);
+    const closeHit = this.add.rectangle(cx - pw / 2 + 14 + btnW / 2, btnY + 22, btnW, 44, 0x000000, 0).setInteractive({ useHandCursor: true });
+    const closeTxt = this.add.text(cx - pw / 2 + 14 + btnW / 2, btnY + 22, 'MAYBE LATER', {
+      fontSize: '12px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#cbd5e1',
+    }).setOrigin(0.5);
+    closeHit.on('pointerdown', () => {
+      if (this.sfx) this.sfx.click();
+      modal.destroy(true);
+      this.secretModal = null;
+    });
+
+    // Launch Secret Race button
+    const goX = cx + 6;
+    const goBg = this.add.graphics();
+    goBg.fillStyle(0xfacc15, 1);
+    goBg.fillRoundedRect(goX, btnY, btnW, 44, 9);
+    goBg.lineStyle(1.5, 0xfef08a, 1);
+    goBg.strokeRoundedRect(goX, btnY, btnW, 44, 9);
+    const goHit = this.add.rectangle(goX + btnW / 2, btnY + 22, btnW, 44, 0x000000, 0).setInteractive({ useHandCursor: true });
+    const goTxt = this.add.text(goX + btnW / 2, btnY + 22, '💰 RACE FOR $250K!', {
+      fontSize: '12px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#040711',
+    }).setOrigin(0.5);
+    goHit.on('pointerdown', () => {
+      if (this.sfx) this.sfx.click();
+      modal.destroy(true);
+      this.secretModal = null;
+      this.registry.set('raceMode', 'eighthmile');
+      this.registry.set('isSecretVaultRace', true);
+      this.registry.set('isTournamentRace', false);
+      this.registry.set('careerStageId', null);
+      this.registry.set('pinkSlipBossId', null);
+      this.registry.set('raceWager', 0);
+      this.scene.start('RaceScene');
+    });
+
+    modal.add([closeBg, closeHit, closeTxt, goBg, goHit, goTxt]);
   }
 
   startCareerRace() {
@@ -500,18 +597,22 @@ export default class MenuScene extends Phaser.Scene {
       !careerProgress.includes(s.id) && s.requiredRep <= currentRep
     );
     if (!nextEvent) {
-      const msg = this.add.text(this.cameras.main.width / 2, this.cameras.main.height / 2,
-        'All available career races completed!\nEarn more Reputation to unlock higher tiers.', {
-          fontSize: '16px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15',
-          backgroundColor: '#060913', padding: { x: 18, y: 12 }, align: 'center'
-        }).setOrigin(0.5);
-      this.time.delayedCall(2500, () => { if (msg.active) msg.destroy(); });
+      const nextLocked = raceModes.career.series.find((s) => !careerProgress.includes(s.id));
+      const lockMsg = nextLocked
+        ? `Next Career Stage: "${nextLocked.name}"\nRequires ${nextLocked.requiredRep} REP (You have ${currentRep} REP)`
+        : '🏆 ALL 7 CAREER STAGES COMPLETED!\nYou are the Street Racing Drag Champion!';
+      const msg = this.add.text(this.cameras.main.width / 2, this.cameras.main.height / 2, lockMsg, {
+        fontSize: '15px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15',
+        backgroundColor: '#060913', padding: { x: 18, y: 12 }, align: 'center'
+      }).setOrigin(0.5).setScrollFactor(0).setDepth(200);
+      this.time.delayedCall(2600, () => { if (msg.active) msg.destroy(); });
       return;
     }
     this.registry.set('raceMode', nextEvent.race);
     this.registry.set('careerStageId', nextEvent.id);
     this.registry.set('careerEvent', nextEvent);
-    this.registry.set('isGhostRace', false);
+    this.registry.set('isTournamentRace', false);
+    this.registry.set('isSecretVaultRace', false);
     this.registry.set('pinkSlipBossId', null);
     this.registry.set('raceWager', 0);
     this.scene.start('RaceScene');

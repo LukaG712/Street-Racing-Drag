@@ -22,7 +22,6 @@ import { getGameState } from '../gameState.js';
 import { ACHIEVEMENTS, getAchievement, checkAchievementConditions } from '../achievements.js';
 import TouchControls from '../touchControls.js';
 import SFX from '../sfx.js';
-import ReplaySystem from '../replaySystem.js';
 import { checkChallengeCompletion, completeChallenge, getChallengeReward, getStreakBonus } from '../dailyChallenges.js';
 import { evaluateSponsorRace, getSponsorById } from '../sponsors.js';
 import { getBossById, getWheelById } from '../pinkSlip.js';
@@ -67,10 +66,7 @@ export default class RaceScene extends Phaser.Scene {
     this.aiCar = null;
     this.aiNitrousActive = false;
     this.aiShiftTimer = 0;
-    this.ghostPhysics = null;
-    this.ghostCar = null;
-    this.ghostReplay = null;
-    this.ghostInputStream = null;
+    this.aiSpeedFinishTime = null;
     this.physicsScene = null;
     this.countdownEvent = null;
     this.retryButton = null;
@@ -97,10 +93,21 @@ export default class RaceScene extends Phaser.Scene {
     const raceModes = this.cache.json.get('races');
     this.raceMode = this.registry.get('raceMode') || 'quartermile';
     this.raceConfig = raceModes[this.raceMode] || raceModes.quartermile;
-    this.targetDistanceMeters = this.raceConfig.distance_m || 402.3;
+    this.isSpeedRace = Boolean(this.raceConfig.target_speed_kmh);
+    this.isRollRace = this.raceMode === 'roll';
+    this.isTopSpeedRace = this.raceMode === 'topspeed';
+    this.rollStartKmh = Number(this.raceConfig.start_speed_kmh) || 0;
+    this.targetSpeedKmh = Number(this.raceConfig.target_speed_kmh) || 0;
+    this.targetDistanceMeters = this.raceConfig.distance_m
+      || (this.raceConfig.distance_km ? this.raceConfig.distance_km * 1000 : 402.336);
     this.pixelsPerMeter = (this.finishDistance - this.startDistance) / Math.max(50, this.targetDistanceMeters);
     this.pinkSlipBoss = getBossById(this.registry.get('pinkSlipBossId'));
-    this.isGhostRace = this.registry.get('isGhostRace') || false;
+    this.isSecretVaultRace = Boolean(this.registry.get('isSecretVaultRace'));
+    this.isTournamentRace = Boolean(this.registry.get('isTournamentRace'));
+    this.tournamentRound = Number(this.registry.get('tournamentRound')) || 0;
+    this.tournamentOpponent = this.registry.get('tournamentOpponent') || 'Tournament Rival';
+    this.tournamentReward = Number(this.registry.get('tournamentReward')) || 2500;
+    this.tournamentRepReward = Number(this.registry.get('tournamentRepReward')) || 50;
 
     // Car sprite (hidden, used for physics)
     this.car = this.add.rectangle(this.startDistance, 300, 32, 64, 0xff0000).setVisible(false);
@@ -128,12 +135,9 @@ export default class RaceScene extends Phaser.Scene {
       }
       this.aiPhysics = null;
       this.aiCar = null;
-      this.ghostPhysics = null;
-      this.ghostCar = null;
       this.physicsScene = null;
       this.retryButton = null;
       this.resultsContainer = null;
-      this.registry.set('pinkSlipBossId', null);
     });
 
     // Check engine health
@@ -218,7 +222,9 @@ export default class RaceScene extends Phaser.Scene {
     this.sfx.setUiVolume(savedUiVol / 100);
 
     // === CASH WAGER & AI RIVAL DIFFICULTY SCALING ===
-    const requestedWager = (this.isGhostRace || this.pinkSlipBoss) ? 0 : (this.registry.get('raceWager') || 0);
+    const requestedWager = (this.pinkSlipBoss || this.isSecretVaultRace || this.isTournamentRace)
+      ? 0
+      : (this.registry.get('raceWager') || 0);
     this.activeWager = 0;
     if (requestedWager > 0 && save.getMoney() >= requestedWager) {
       this.activeWager = requestedWager;
@@ -229,7 +235,27 @@ export default class RaceScene extends Phaser.Scene {
 
     // === AI RIVAL (initialized BEFORE RaceTrack so opponent car sprite matches current rival) ===
     const rep = getReputation();
-    if (this.pinkSlipBoss) {
+    if (this.isSecretVaultRace) {
+      this.rival = {
+        id: 'secret_vault_van',
+        name: "RUSTY'S ARMORED CASH VAN",
+        requiredRep: 0,
+        taunts: {
+          before: ['Whoa, this gold is heavy... go easy on me!'],
+          win: ['Wait... how did my rusty van win?!'],
+          lose: ['Take the $250,000! My transmission just fell out!'],
+        },
+        difficulty: 0.25,
+      };
+      this.rivalBehavior = {
+        throttleBase: 0.45,
+        throttleVariance: 0.05,
+        shiftPoint: 0.56,
+        reactionTime: 1.15,
+        nitrousGear: 9,
+        nitrousChance: 0,
+      };
+    } else if (this.pinkSlipBoss) {
       this.rival = {
         id: this.pinkSlipBoss.id,
         name: `PINK SLIP BOSS: ${this.pinkSlipBoss.name}`,
@@ -238,6 +264,27 @@ export default class RaceScene extends Phaser.Scene {
         difficulty: 1.0,
       };
       this.rivalBehavior = { throttleBase: 0.96, throttleVariance: 0.04, shiftPoint: 0.94, reactionTime: 0.16, nitrousGear: 2, nitrousChance: 0.25 };
+    } else if (this.isTournamentRace) {
+      const roundScale = [0.88, 0.95, 1.03][Math.min(2, this.tournamentRound)] || 0.92;
+      this.rival = {
+        id: `tournament_r${this.tournamentRound}`,
+        name: `BRACKET R${this.tournamentRound + 1}: ${this.tournamentOpponent.toUpperCase()}`,
+        requiredRep: this.tournamentRound * 150,
+        taunts: {
+          before: ['Only one car advances in this bracket!'],
+          win: ['Better luck next tournament!'],
+          lose: ['Clean run — go win the trophy!'],
+        },
+        difficulty: roundScale,
+      };
+      this.rivalBehavior = {
+        throttleBase: 0.88 + this.tournamentRound * 0.04,
+        throttleVariance: 0.05,
+        shiftPoint: 0.89 + this.tournamentRound * 0.025,
+        reactionTime: Math.max(0.16, 0.34 - this.tournamentRound * 0.08),
+        nitrousGear: 2,
+        nitrousChance: 0.08 + this.tournamentRound * 0.06,
+      };
     } else {
       this.rival = getRandomRival(rep);
       this.rivalBehavior = getAIBehavior(this.rival, this.activeWager);
@@ -272,11 +319,6 @@ export default class RaceScene extends Phaser.Scene {
     this.raceTrack.setChromaticAberration(chromaticEnabled);
     this.raceTrack.setReducedMotion(this.reducedMotion);
     this.raceTrack.create(this.startDistance, this.finishDistance, this.car);
-
-    // Hide AI rival sprite during Ghost Race so only player + translucent ghost appear
-    if (this.isGhostRace && this.raceTrack.opponentCarVisual) {
-      this.raceTrack.opponentCarVisual.setVisible(false);
-    }
 
     this.raceHud = new RaceHUD(this);
     await this.raceHud.create();
@@ -354,10 +396,8 @@ export default class RaceScene extends Phaser.Scene {
     });
     this.events.on('touchNitrousUp', () => { this.nitrousActive = false; });
 
-    // Show rival info (only in non-ghost races; ghost banner is shown below)
-    if (!this.isGhostRace) {
-      this.showRivalIntro();
-    }
+    // Show rival info banner
+    this.showRivalIntro();
 
     // === KONAMI CODE ===
     // ↑↑↓↓←→←→BA
@@ -394,55 +434,25 @@ export default class RaceScene extends Phaser.Scene {
     this.unlockedAchievements = [];
     this.challengeCompleted = false;
 
-    // === REPLAY SYSTEM ===
-    this.replaySystem = new ReplaySystem();
-
-    // === GHOST CAR MODE ===
-    if (this.isGhostRace) {
-      const bestReplay = await this.replaySystem.getBestReplay(this.raceMode);
-
-      if (bestReplay) {
-        this.ghostReplay = await this.replaySystem.loadReplay(bestReplay.id);
-        if (this.ghostReplay) {
-          this.ghostInputStream = this.replaySystem.getInputStream(this.ghostReplay);
-          this.showGhostIntro();
-        }
-      }
-
-      // Create ghost car physics
-      this.ghostCar = this.add.rectangle(this.startDistance, 300, 32, 64, 0x94a3b8).setVisible(false);
-      if (this.ghostReplay) {
-        const ghostStats = {
-          ...stats,
-          pixelsPerMeter: this.pixelsPerMeter,
-        };
-        this.ghostPhysics = new CarPhysics(this, this.ghostCar, ghostStats);
-        if (stats.turbo) this.ghostPhysics.setTurbo(stats.turbo);
-        if (stats.nitrous) this.ghostPhysics.setNitrous(stats.nitrous);
-        this.ghostPhysics.reset();
-      }
-
-      this.raceTrack.createGhostCarVisual();
-    } else {
-      // Normal race - start recording
-      this.replaySystem.startRecording({
-        carId: selectedCar,
-        carName: carDefinition.name,
-        engineId: selectedEngine.id,
-        raceMode: this.raceMode,
-        raceModeName: this.raceConfig.name,
-        opponent: this.rival ? this.rival.name : null,
-      });
-    }
-
-    // Stakes & Enemy Difficulty Badge (for normal rival races)
-    if (!this.isGhostRace && !this.pinkSlipBoss && this.wagerProfile) {
-      const badgeText = this.activeWager > 0
+    // Event / Stakes / Mode Badge
+    let badgeText = null;
+    let badgeColor = '#38bdf8';
+    if (this.isSecretVaultRace) {
+      badgeText = '💰 SECRET VAULT HEIST • $250,000 JACKPOT';
+      badgeColor = '#facc15';
+    } else if (this.isTournamentRace) {
+      badgeText = `🏆 TOURNAMENT R${this.tournamentRound + 1}/3 • PRIZE $${this.tournamentReward.toLocaleString()}`;
+      badgeColor = '#c084fc';
+    } else if (!this.pinkSlipBoss && this.wagerProfile) {
+      badgeText = this.activeWager > 0
         ? `BET $${this.activeWager.toLocaleString()} • ${this.wagerProfile.tier} AI (${this.wagerProfile.payoutMultiplier}x)`
         : `${this.wagerProfile.tier} AI (NO BET)`;
+      badgeColor = this.wagerProfile.color;
+    }
+    if (badgeText) {
       this.add.text(14, 34, badgeText, {
         fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
-        color: this.wagerProfile.color, backgroundColor: '#090d16', padding: { x: 7, y: 3 }
+        color: badgeColor, backgroundColor: '#090d16', padding: { x: 7, y: 3 }
       }).setOrigin(0, 0.5);
     }
 
@@ -452,12 +462,15 @@ export default class RaceScene extends Phaser.Scene {
     const isPortraitMobile = this.cameras.main.width < 640;
     const roadY = this.raceTrack?.roadY || 280;
     const hintY = isPortraitMobile ? roadY + 106 : 152;
+    const defaultHint = this.isRollRace
+      ? 'ROLLING START AT 60 KM/H  •  SLAM GAS ON GREEN!'
+      : 'HOLD BRAKE + GAS TO STAGE  •  RELEASE BRAKE ON GREEN!';
     this.burnoutHintText = this.add.text(
       this.cameras.main.width / 2,
       hintY,
-      'HOLD BRAKE + GAS TO STAGE  •  RELEASE BRAKE ON GREEN!',
+      defaultHint,
       {
-        fontSize: isPortraitMobile ? '11px' : '11px',
+        fontSize: '11px',
         fontFamily: '"Chakra Petch", sans-serif',
         fontStyle: 'bold',
         color: '#38bdf8',
@@ -485,8 +498,8 @@ export default class RaceScene extends Phaser.Scene {
 
     this.updateFinishDistance();
 
-    // Timer control
-    this.startTimer = this.raceConfig.target_speed_kmh ? (this.raceMode !== 'roll') : true;
+    // Timer starts immediately on GO!! for every mode (including rolling 60 km/h launch!)
+    this.startTimer = true;
     this.isReady = true;
   }
 
@@ -516,18 +529,26 @@ export default class RaceScene extends Phaser.Scene {
     const pX = x + Phaser.Math.Clamp(playerRatio, 0, 1) * w;
     const oX = x + Phaser.Math.Clamp(opponentRatio, 0, 1) * w;
 
-    // Opponent dot (red or purple for ghost)
-    g.fillStyle(this.isGhostRace ? 0xc084fc : 0xef4444, 1);
+    // Opponent dot (gold for secret van, red for rivals)
+    g.fillStyle(this.isSecretVaultRace ? 0xfacc15 : 0xef4444, 1);
     g.fillCircle(oX, y + 5, 5);
     // Player dot (cyan)
     g.fillStyle(0x38bdf8, 1);
     g.fillCircle(pX, y + 5, 6);
 
     if (this.gapText && this.raceStarted && !this.raceFinished) {
-      const gapMeters = Math.round((playerRatio - opponentRatio) * (this.targetDistanceMeters || 402));
-      const sign = gapMeters >= 0 ? '+' : '';
-      this.gapText.setText(`${sign}${gapMeters}m`);
-      this.gapText.setColor(gapMeters >= 0 ? '#22c55e' : '#ef4444');
+      if (this.isSpeedRace) {
+        const spanKmh = Math.max(1, (this.targetSpeedKmh || 100) - (this.rollStartKmh || 0));
+        const gapKmh = Math.round((playerRatio - opponentRatio) * spanKmh);
+        const sign = gapKmh >= 0 ? '+' : '';
+        this.gapText.setText(`${sign}${gapKmh}km/h`);
+        this.gapText.setColor(gapKmh >= 0 ? '#22c55e' : '#ef4444');
+      } else {
+        const gapMeters = Math.round((playerRatio - opponentRatio) * (this.targetDistanceMeters || 402));
+        const sign = gapMeters >= 0 ? '+' : '';
+        this.gapText.setText(`${sign}${gapMeters}m`);
+        this.gapText.setColor(gapMeters >= 0 ? '#22c55e' : '#ef4444');
+      }
     }
   }
 
@@ -637,45 +658,21 @@ export default class RaceScene extends Phaser.Scene {
     }
   }
   
-  showGhostIntro() {
-    const { width } = this.cameras.main;
-    const bannerW = Math.min(400, width - 24);
-    const bannerY = 82;
-    
-    // Ghost car banner
-    const ghostBg = this.add.graphics();
-    ghostBg.fillStyle(0x0a0f1d, 0.9);
-    ghostBg.fillRoundedRect(width / 2 - bannerW / 2, bannerY, bannerW, 50, 8);
-    ghostBg.lineStyle(1, 0x38bdf8, 0.8);
-    ghostBg.strokeRoundedRect(width / 2 - bannerW / 2, bannerY, bannerW, 50, 8);
-    
-    this.add.text(width / 2, bannerY + 15, `👻 RACE YOUR GHOST`, {
-      fontSize: '15px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
-    }).setOrigin(0.5);
-    
-    const bestTime = this.ghostReplay ? this.ghostReplay.totalTime.toFixed(3) + 's' : 'N/A';
-    this.add.text(width / 2, bannerY + 35, `Best time: ${bestTime} - Beat it!`, {
-      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'italic', color: '#94a3b8'
-    }).setOrigin(0.5);
-  }
-
   handleResize() {
     this.updateFinishDistance();
-    if (this.raceTrack) this.raceTrack.drawFinishLine(this.finishDistance);
+    if (this.raceTrack) this.raceTrack.drawFinishLine(this.isSpeedRace ? Infinity : this.finishDistance);
   }
 
   updateFinishDistance() {
+    this.finishDistance = Math.max(220, this.cameras.main.width - 70);
     const isDistanceRace = this.raceConfig && (this.raceConfig.distance_km || this.raceConfig.distance_m);
     if (isDistanceRace) {
-      this.finishDistance = Math.max(220, this.cameras.main.width - 70);
-      this.pixelsPerMeter = (this.finishDistance - this.startDistance) / Math.max(50, this.targetDistanceMeters || 402.3);
+      this.pixelsPerMeter = (this.finishDistance - this.startDistance) / Math.max(50, this.targetDistanceMeters || 402.336);
       if (this.physicsScene) this.physicsScene.pixelsPerMeter = this.pixelsPerMeter;
       if (this.aiPhysics) this.aiPhysics.pixelsPerMeter = this.pixelsPerMeter;
-    } else {
-      this.finishDistance = Infinity;
     }
     this.finishLine.setVisible(false);
-    if (this.raceTrack) this.raceTrack.drawFinishLine(this.finishDistance);
+    if (this.raceTrack) this.raceTrack.drawFinishLine(this.isSpeedRace ? Infinity : this.finishDistance);
   }
 
   updateCountdown() {
@@ -688,7 +685,7 @@ export default class RaceScene extends Phaser.Scene {
       if (this.sfx) this.sfx.countdownBeep(false);
       if (this.raceTrack) this.raceTrack.setCountdown(this.countdown);
     } else {
-      this.countdownText.setText('GO!!');
+      this.countdownText.setText(this.isRollRace ? 'ROLL GO!!' : 'GO!!');
       this.countdownText.setColor('#22c55e');
       this.countdownText.setScale(1.5);
       this.countdownText.setAlpha(1);
@@ -697,19 +694,26 @@ export default class RaceScene extends Phaser.Scene {
       this.countdownEvent.remove();
       this.countdownEvent = null;
       this.raceStarted = true;
+      this.aiSpeedFinishTime = null;
       if (this.raceTrack) {
         this.raceTrack.setGreen();
         this.raceTrack.pulseCameraZoom(1.028, 220);
       }
-      if (this.startTimer) this.raceStartTime = performance.now();
+      this.raceStartTime = performance.now();
       if (this.physicsScene) {
         const spooledTurboElapsed = this.physicsScene.turboElapsed || 0;
         const spooledTurboMult = this.physicsScene.turboMultiplier || 1;
         const stagedRpm = this.physicsScene.rpm || this.physicsScene.idleRPM;
         this.physicsScene.reset();
         this.physicsScene.setThrottle(0);
-        // Preserve pre-spooled turbo & launch RPM from Brake/Transbrake or 2-Step staging
-        if ((this.brakeLaunchCharge || 0) > 10 || (this.antiLagCharge || 0) > 10) {
+        if (this.isRollRace && this.rollStartKmh > 0) {
+          // True highway rolling start at 60 km/h in 2nd gear!
+          this.physicsScene.speed = this.rollStartKmh / 3.6;
+          this.physicsScene.topSpeed = this.physicsScene.speed;
+          this.physicsScene.gearIndex = Math.min(1, (this.physicsScene.gearRatios?.length || 5) - 1);
+          this.physicsScene.rpm = Math.round(this.physicsScene.redline * 0.56);
+        } else if ((this.brakeLaunchCharge || 0) > 10 || (this.antiLagCharge || 0) > 10) {
+          // Preserve pre-spooled turbo & launch RPM from Brake/Transbrake or 2-Step staging
           this.physicsScene.turboElapsed = spooledTurboElapsed;
           this.physicsScene.turboMultiplier = Math.max(this.physicsScene.turboMultiplier, spooledTurboMult);
           this.physicsScene.rpm = Math.max(this.physicsScene.rpm, stagedRpm);
@@ -973,130 +977,135 @@ export default class RaceScene extends Phaser.Scene {
     this.prevShiftDownPressed = shiftDownPressed;
     this.physicsScene.update(this.game.loop.delta);
 
-    // Record this frame's input for replay
-    if (!this.isGhostRace) {
-      this.replaySystem.recordFrame(throttleValue, shiftedThisFrame ? 1 : 0, nitrousValue ? 1 : 0);
-    }
-
     if (this.engineAudio) {
       this.engineAudio.update(this.physicsScene.rpm, this.physicsScene.throttle, this.physicsScene.turboMultiplier, this.game.loop.delta);
     }
 
-    // === AI OPPONENT (only in normal mode, not ghost race) ===
+    // === AI OPPONENT ===
     let aiX = this.startDistance;
     let aiThrottle = 0;
     let aiNitrous = false;
     let aiRevLimiter = false;
 
-    if (!this.isGhostRace) {
-      if (!this.aiPhysics && this.raceStarted && !this.raceFinished) {
-        const aiStats = this.pinkSlipBoss
-          ? {
-              ...this.pinkSlipBoss.stats,
-              launchRPM: Math.round(this.pinkSlipBoss.stats.redline * 0.42),
-              launchBoost: 1.08,
-              pixelsPerMeter: this.pixelsPerMeter,
-            }
-          : buildAIStats(this.rival, {
-              power: this.physicsScene.power,
-              torque: this.physicsScene.torque,
-              weight: this.physicsScene.weight,
-              redline: this.physicsScene.redline,
-              gearRatios: this.physicsScene.gearRatios,
-              finalDrive: this.physicsScene.finalDrive,
-              traction: this.physicsScene.traction,
-              launchRPM: this.physicsScene.launchRPM,
-              launchBoost: this.physicsScene.launchBoost,
-              wearMultiplier: this.physicsScene.wearMultiplier,
-              difficultyMultiplier: getGameState().getDifficultyMultiplier(),
-              wagerAmount: this.activeWager,
-            });
-        aiStats.pixelsPerMeter = this.pixelsPerMeter;
-
-        this.aiCar = this.add.rectangle(this.startDistance, 300, 32, 64, 0xff0000).setVisible(false);
-        this.aiPhysics = new CarPhysics(this, this.aiCar, aiStats);
-        this.aiPhysics.reset();
-        this.aiNitrousActive = false;
-        this.aiShiftTimer = 0;
-        this.aiReactionTimer = 0;
+    if (!this.aiPhysics && this.raceStarted && !this.raceFinished) {
+      let aiStats;
+      if (this.isSecretVaultRace) {
+        // Ultra-easy heavy overloaded armored gold van!
+        aiStats = {
+          power: 55,
+          torque: 85,
+          weight: 2950,
+          redline: 3800,
+          gearRatios: [3.2, 2.0, 1.35, 1.0, 0.8],
+          finalDrive: 3.1,
+          traction: 0.52,
+          launchRPM: 1400,
+          launchBoost: 1.0,
+          pixelsPerMeter: this.pixelsPerMeter,
+        };
+      } else if (this.pinkSlipBoss) {
+        aiStats = {
+          ...this.pinkSlipBoss.stats,
+          launchRPM: Math.round(this.pinkSlipBoss.stats.redline * 0.42),
+          launchBoost: 1.08,
+          pixelsPerMeter: this.pixelsPerMeter,
+        };
+      } else {
+        aiStats = buildAIStats(this.rival, {
+          power: this.physicsScene.power,
+          torque: this.physicsScene.torque,
+          weight: this.physicsScene.weight,
+          redline: this.physicsScene.redline,
+          gearRatios: this.physicsScene.gearRatios,
+          finalDrive: this.physicsScene.finalDrive,
+          traction: this.physicsScene.traction,
+          launchRPM: this.physicsScene.launchRPM,
+          launchBoost: this.physicsScene.launchBoost,
+          wearMultiplier: this.physicsScene.wearMultiplier,
+          difficultyMultiplier: this.isTournamentRace
+            ? ([0.88, 0.95, 1.03][Math.min(2, this.tournamentRound)] || 0.94)
+            : getGameState().getDifficultyMultiplier(),
+          wagerAmount: this.activeWager,
+        });
       }
+      aiStats.pixelsPerMeter = this.pixelsPerMeter;
 
-      if (this.aiPhysics && this.raceStarted && !this.raceFinished) {
-        // Enforce realistic AI reaction time off the starting line (scaled by wager stakes!)
-        this.aiReactionTimer = (this.aiReactionTimer || 0) + (this.game.loop.delta / 1000);
-        const aiReactDelay = this.rivalBehavior?.reactionTime ?? 0.3;
+      this.aiCar = this.add.rectangle(this.startDistance, 300, 32, 64, 0xff0000).setVisible(false);
+      this.aiPhysics = new CarPhysics(this, this.aiCar, aiStats);
+      this.aiPhysics.reset();
+      if (this.isRollRace && this.rollStartKmh > 0) {
+        this.aiPhysics.speed = this.rollStartKmh / 3.6;
+        this.aiPhysics.topSpeed = this.aiPhysics.speed;
+        this.aiPhysics.gearIndex = Math.min(1, (this.aiPhysics.gearRatios?.length || 5) - 1);
+        this.aiPhysics.rpm = Math.round(this.aiPhysics.redline * 0.56);
+      }
+      this.aiNitrousActive = false;
+      this.aiShiftTimer = 0;
+      this.aiReactionTimer = 0;
+    }
 
-        if (this.aiReactionTimer >= aiReactDelay) {
-          // AI throttle with variance
-          aiThrottle = Math.max(0, Math.min(1, this.rivalBehavior.throttleBase + (Math.random() - 0.5) * this.rivalBehavior.throttleVariance));
-          this.aiPhysics.setThrottle(aiThrottle);
+    if (this.aiPhysics && this.raceStarted && !this.raceFinished) {
+      this.aiReactionTimer = (this.aiReactionTimer || 0) + (this.game.loop.delta / 1000);
+      const aiReactDelay = this.rivalBehavior?.reactionTime ?? 0.3;
 
-          // AI shift logic
-          this.aiShiftTimer += this.game.loop.delta;
-          if (this.aiPhysics.rpm >= this.aiPhysics.redline * this.rivalBehavior.shiftPoint && this.aiShiftTimer > 200) {
-            this.aiPhysics.shiftUp();
-            this.aiShiftTimer = 0;
-          }
+      if (this.aiReactionTimer >= aiReactDelay) {
+        aiThrottle = Math.max(0, Math.min(1, this.rivalBehavior.throttleBase + (Math.random() - 0.5) * this.rivalBehavior.throttleVariance));
+        this.aiPhysics.setThrottle(aiThrottle);
 
-          // AI nitrous
-          if (this.aiPhysics.nitrous && !this.aiNitrousActive && this.aiPhysics.gearIndex >= this.rivalBehavior.nitrousGear && Math.random() < this.rivalBehavior.nitrousChance * 0.01) {
-            this.aiPhysics.activateNitrous();
-            this.aiNitrousActive = true;
-          }
-        } else {
-          aiThrottle = 0;
-          this.aiPhysics.setThrottle(0);
+        this.aiShiftTimer += this.game.loop.delta;
+        if (this.aiPhysics.rpm >= this.aiPhysics.redline * this.rivalBehavior.shiftPoint && this.aiShiftTimer > 200) {
+          this.aiPhysics.shiftUp();
+          this.aiShiftTimer = 0;
         }
 
-        aiNitrous = this.aiNitrousActive;
-        aiRevLimiter = this.aiPhysics.rpm >= this.aiPhysics.redline * 0.985;
-        this.aiPhysics.update(this.game.loop.delta);
-        aiX = this.aiCar.x;
+        if (this.aiPhysics.nitrous && !this.aiNitrousActive && this.aiPhysics.gearIndex >= this.rivalBehavior.nitrousGear && Math.random() < this.rivalBehavior.nitrousChance * 0.01) {
+          this.aiPhysics.activateNitrous();
+          this.aiNitrousActive = true;
+        }
+      } else {
+        aiThrottle = 0;
+        this.aiPhysics.setThrottle(0);
+      }
+
+      aiNitrous = this.aiNitrousActive;
+      aiRevLimiter = this.aiPhysics.rpm >= this.aiPhysics.redline * 0.985;
+      this.aiPhysics.update(this.game.loop.delta);
+      aiX = this.aiCar.x;
+
+      if (this.isSpeedRace && this.aiSpeedFinishTime === null && this.aiPhysics.getSpeedKmh() >= this.targetSpeedKmh) {
+        this.aiSpeedFinishTime = this.raceStartTime !== null ? (performance.now() - this.raceStartTime) / 1000 : 0;
       }
     }
 
-    // === GHOST CAR (replay input feeding) ===
-    let ghostX = this.startDistance;
-    let ghostNitrous = false;
+    // Compute normalized progress & visual X (clamped smoothly in frame for speed/roll sprints!)
+    const totalSpan = Math.max(1, this.finishDistance - this.startDistance);
+    const aiSpeedKmh = this.aiPhysics ? this.aiPhysics.getSpeedKmh() : 0;
+    let playerRatio = 0;
+    let opponentRatio = 0;
+    let visualPlayerX = this.car.x;
+    let visualAiX = aiX;
 
-    if (this.isGhostRace && this.ghostPhysics && this.ghostInputStream && this.raceStarted && !this.raceFinished) {
-      const inputResult = this.ghostInputStream.next();
-      if (!inputResult.done && inputResult.value) {
-        const { throttle, shift, nitrous } = inputResult.value;
-
-        this.ghostPhysics.setThrottle(throttle / 255);
-
-        if (shift) {
-          this.ghostPhysics.shiftUp();
-        }
-
-        if (nitrous && this.ghostPhysics.nitrous) {
-          this.ghostPhysics.activateNitrous();
-          ghostNitrous = true;
-        }
-      }
-
-      this.ghostPhysics.update(this.game.loop.delta);
-      ghostX = this.ghostCar.x;
+    if (this.isSpeedRace) {
+      const denom = Math.max(1, this.targetSpeedKmh - this.rollStartKmh);
+      playerRatio = Phaser.Math.Clamp((speedKmh - this.rollStartKmh) / denom, 0, 1);
+      opponentRatio = this.aiSpeedFinishTime !== null
+        ? 1
+        : Phaser.Math.Clamp((aiSpeedKmh - this.rollStartKmh) / denom, 0, 1);
+      visualPlayerX = this.startDistance + playerRatio * totalSpan;
+      visualAiX = this.startDistance + opponentRatio * totalSpan;
+    } else {
+      playerRatio = Phaser.Math.Clamp((this.car.x - this.startDistance) / totalSpan, 0, 1);
+      opponentRatio = this.aiCar ? Phaser.Math.Clamp((this.aiCar.x - this.startDistance) / totalSpan, 0, 1) : 0;
     }
 
     // Update track visuals
     if (this.raceTrack) {
       const isRevLimiter = this.physicsScene.rpm >= this.physicsScene.redline * 0.985;
       const speedRatio = Math.min(1, this.physicsScene.speed / 85);
-
-      if (this.isGhostRace) {
-        this.raceTrack.update(
-          this.car.x, this.physicsScene.throttle, this.nitrousActive, isRevLimiter,
-          0, 0, false, false, speedRatio
-        );
-        this.raceTrack.setGhostCarPosition(ghostX, ghostNitrous);
-      } else {
-        this.raceTrack.update(
-          this.car.x, this.physicsScene.throttle, this.nitrousActive, isRevLimiter,
-          aiX, aiThrottle, aiNitrous, aiRevLimiter, speedRatio
-        );
-      }
+      this.raceTrack.update(
+        visualPlayerX, this.physicsScene.throttle, this.nitrousActive, isRevLimiter,
+        visualAiX, aiThrottle, aiNitrous, aiRevLimiter, speedRatio
+      );
     }
 
     // Update touch controls
@@ -1104,20 +1113,13 @@ export default class RaceScene extends Phaser.Scene {
       this.touchControls.update({ nitrous: (this.physicsScene.nitrous && !this.nitrousUsed) ? 1 : 0 });
     }
 
-    // Position indicator
+    // Position indicator & progress bar
     if (this.raceHud && this.raceStarted && !this.raceFinished) {
-      let opponentDist = 0;
-
-      if (this.isGhostRace && this.ghostCar) {
-        opponentDist = this.ghostCar.x - this.startDistance;
-      } else if (this.aiPhysics && this.aiCar) {
-        opponentDist = this.aiCar.x - this.startDistance;
-      }
-
-      const playerDist = this.car.x - this.startDistance;
-      const totalSpan = Math.max(1, this.finishDistance - this.startDistance);
-      this.updateProgressBar(playerDist / totalSpan, opponentDist / totalSpan);
-      const position = playerDist >= opponentDist ? 1 : 2;
+      this.updateProgressBar(playerRatio, opponentRatio);
+      const isLeading = this.isTopSpeedRace
+        ? (this.physicsScene.topSpeed >= (this.aiPhysics?.topSpeed || 0))
+        : (playerRatio >= opponentRatio);
+      const position = isLeading ? 1 : 2;
       if (this.raceHud.positionText) {
         this.raceHud.positionText.setText(`${position}${position === 1 ? 'st' : 'nd'}`);
         this.raceHud.positionText.setColor(position === 1 ? '#facc15' : '#ef4444');
@@ -1165,11 +1167,11 @@ export default class RaceScene extends Phaser.Scene {
     }
 
     // Check finish
-    const distanceReached = this.raceConfig.distance_km && this.car.x >= this.finishDistance;
-    const targetSpeedReached = this.raceConfig.target_speed_kmh && speedKmh >= this.raceConfig.target_speed_kmh;
-    
+    const distanceReached = !this.isSpeedRace && this.car.x >= this.finishDistance;
+    const targetSpeedReached = this.isSpeedRace && speedKmh >= this.targetSpeedKmh;
+
     if (!distanceReached && !targetSpeedReached) return;
-    
+
     this.finishRace();
   }
 
@@ -1186,22 +1188,26 @@ export default class RaceScene extends Phaser.Scene {
     const totalTime = this.raceStartTime !== null ? (performance.now() - this.raceStartTime) / 1000 : 0;
     const speedKmh = this.physicsScene.getSpeedKmh();
     const topSpeedKmh = this.physicsScene.topSpeed * 3.6;
+    const aiTopSpeedKmh = (this.aiPhysics?.topSpeed || 0) * 3.6;
     if (this.raceHud?.timerText) {
       this.raceHud.timerText.setText(`${totalTime.toFixed(3)}s`);
     }
     this.physicsScene.setThrottle(0);
 
-    // Determine winner
-    const playerDist = this.car.x - this.startDistance;
-    let opponentDist = 0;
-
-    if (this.isGhostRace && this.ghostCar) {
-      opponentDist = this.ghostCar.x - this.startDistance;
-    } else if (this.aiCar) {
-      opponentDist = this.aiCar.x - this.startDistance;
+    // Determine winner accurately per race mode!
+    let won = false;
+    if (this.isSpeedRace) {
+      // Whoever reached the target speed (100 or 200 km/h) first wins!
+      won = this.aiSpeedFinishTime === null || totalTime <= this.aiSpeedFinishTime;
+    } else if (this.isTopSpeedRace) {
+      // Top Speed Challenge: highest peak speed over the 1km runway wins!
+      won = topSpeedKmh >= aiTopSpeedKmh;
+    } else {
+      const playerDist = this.car.x - this.startDistance;
+      const opponentDist = this.aiCar ? (this.aiCar.x - this.startDistance) : 0;
+      won = playerDist >= opponentDist;
     }
 
-    const won = playerDist >= opponentDist;
     if (won && this.raceTrack) {
       this.raceTrack.spawnVictoryConfetti();
     }
@@ -1220,9 +1226,17 @@ export default class RaceScene extends Phaser.Scene {
     const wearSlots = ['engineInternal', 'forcedInduction', 'transmission', 'tires', 'brakes'];
     wearSlots.forEach((slot) => degradePartsWear(this.carId, slot, 5));
 
-    // Rewards (+ scaled Cash Wager payout on win + Sponsor bonus & milestone)
+    // Rewards (+ Secret Vault Jackpot / Cash Wager / Tournament / Career / Sponsor!)
     const baseReward = Math.max(100, Math.floor(20000 / Math.max(1.0, totalTime)));
     let reward = won ? baseReward : Math.floor(baseReward * 0.4);
+    let repReward = won ? 25 : 10;
+
+    if (this.isSecretVaultRace && won) {
+      reward += 250000;
+      repReward += 150;
+      this.showFloatingCallout('💰 VAULT HEIST JACKPOT! +$250,000!', '#facc15');
+    }
+
     if (this.activeWager > 0) {
       if (won) {
         const mult = this.wagerProfile?.payoutMultiplier || 2;
@@ -1232,11 +1246,10 @@ export default class RaceScene extends Phaser.Scene {
       }
       this.activeWager = 0;
     }
-    let repReward = won ? 25 : 10;
 
-    // Multi-Piece Salvage Part drop on wins (guaranteed on $1.5K+ wagers, 55% on free/street wins)
-    if (won && !this.isGhostRace) {
-      const dropChance = (this.wagerProfile?.amount || 0) >= 1500 ? 1.0 : 0.55;
+    // Multi-Piece Salvage Part drop on wins (guaranteed on Secret Vault & $1.5K+ wagers, 55% on street wins)
+    if (won) {
+      const dropChance = (this.isSecretVaultRace || (this.wagerProfile?.amount || 0) >= 1500) ? 1.0 : 0.55;
       if (Math.random() < dropChance) {
         const drop = rollRandomSalvagePiece(save.getAssemblyPieces(), save.getCompletedAssemblyIds());
         if (drop) {
@@ -1280,7 +1293,7 @@ export default class RaceScene extends Phaser.Scene {
     const careerProgress = getCareerProgress();
     const currentRep = getReputation();
 
-    if (careerData && won) {
+    if (careerData && won && !this.isSecretVaultRace) {
       const careerEvent = activeCareerStageId
         ? careerData.series.find((s) => s.id === activeCareerStageId)
         : careerData.series.find((s) => s.race === this.raceMode && s.requiredRep <= currentRep && !careerProgress.includes(s.id));
@@ -1319,23 +1332,32 @@ export default class RaceScene extends Phaser.Scene {
       }
     }
 
-    // Tournament mode progression
-    if (this.registry.get('isTournamentRace')) {
+    // Tournament mode progression (pays round prize on every win + properly distinguishes champion vs eliminated!)
+    if (this.isTournamentRace) {
       this.registry.set('isTournamentRace', false);
-      const tState = save.getTournamentState();
-      if (tState && !tState.completed) {
+      const tState = save.getTournamentState() || { round: 0, wins: 0, losses: 0, completed: false, champion: false, eliminated: false };
+      if (!tState.completed) {
         if (won) {
           tState.wins = (tState.wins || 0) + 1;
           tState.round = (tState.round || 0) + 1;
+          reward += this.tournamentReward;
+          repReward += this.tournamentRepReward;
           if (tState.round >= 3) {
             tState.completed = true;
+            tState.champion = true;
+            tState.eliminated = false;
             save.incrementTournamentWins();
-            reward += 5000;
-            repReward += 100;
+            reward += 10000;
+            repReward += 250;
+            this.showFloatingCallout('🏆 TOURNAMENT CHAMPION! +$10,000 BONUS!', '#facc15');
+          } else {
+            this.showFloatingCallout(`ROUND WON! +$${this.tournamentReward.toLocaleString()} — ADVANCE TO R${tState.round + 1}!`, '#c084fc');
           }
         } else {
           tState.losses = (tState.losses || 0) + 1;
           tState.completed = true;
+          tState.champion = false;
+          tState.eliminated = true;
         }
         save.setTournamentState(tState);
       }
@@ -1372,22 +1394,6 @@ export default class RaceScene extends Phaser.Scene {
     // === HIDDEN ACHIEVEMENTS ===
     await this.checkHiddenAchievements(won, totalTime, this.physicsScene.topSpeed);
 
-    // === SAVE REPLAY ===
-    if (!this.isGhostRace) {
-      const splitTimes = this.physicsScene.splitTimes || {};
-      const raceResult = {
-        totalTime,
-        won,
-        topSpeed: this.physicsScene.topSpeed,
-        reactionTime: this.reactionTime,
-        split60ft: splitTimes['60ft']?.time || null,
-        split330ft: splitTimes['330ft']?.time || null,
-        split18mi: splitTimes['1/8mi']?.time || null,
-        reward,
-      };
-      await this.replaySystem.stopRecording(raceResult);
-    }
-
     // === DAILY CHALLENGE ===
     const weather = save.getWeather() || 'clear';
     const challengeResult = {
@@ -1397,9 +1403,8 @@ export default class RaceScene extends Phaser.Scene {
       nitrousUsed: this.nitrousUsed,
       reactionTime: this.reactionTime,
       topSpeedKmh: Math.max(speedKmh, topSpeedKmh),
-      split60ft: (this.physicsScene.splitTimes || {})['60ft']?.time || null,
+      split60ft: (this.physicsScene.splitTimes || {})['60ft']?.time ?? null,
       isCareer: Boolean(activeCareerStageId),
-      isGhostRace: this.isGhostRace,
       weather,
     };
 
@@ -1424,7 +1429,17 @@ export default class RaceScene extends Phaser.Scene {
     const gameState = getGameState();
     gameState.recordRaceResult(won, this.raceMode, totalTime);
 
-    this.showResultsPanel(totalTime, this.physicsScene.topSpeed, this.reactionTime, reward, repReward, isNewBest, this.physicsScene.splitTimes, won);
+    this.showResultsPanel(
+      totalTime,
+      this.physicsScene.topSpeed,
+      this.reactionTime,
+      reward,
+      repReward,
+      isNewBest,
+      this.physicsScene.splitTimes,
+      won,
+      aiTopSpeedKmh
+    );
   }
 
   checkAchievements(won, totalTime) {
@@ -1520,39 +1535,23 @@ export default class RaceScene extends Phaser.Scene {
     this.aiNitrousActive = false;
     this.aiShiftTimer = 0;
     this.aiReactionTimer = 0;
-
-    // Reset ghost car or restart recording
-    if (this.isGhostRace) {
-      if (this.ghostPhysics) {
-        this.ghostPhysics.reset();
-        if (this.ghostCar) this.ghostCar.x = this.startDistance;
-      }
-      if (this.ghostInputStream) this.ghostInputStream.reset();
-    } else if (this.replaySystem) {
-      this.replaySystem.startRecording({
-        carId: this.carId,
-        carName: this.carDefinition?.name || 'Car',
-        engineId: this.selectedEngine?.id || 1,
-        raceMode: this.raceMode,
-        raceModeName: this.raceConfig?.name || 'Race',
-        opponent: this.rival ? this.rival.name : null,
-      });
-    }
+    this.aiSpeedFinishTime = null;
 
     if (this.burnoutHintText) {
       this.burnoutHintText.setVisible(true);
-      this.burnoutHintText.setText('HOLD BRAKE + GAS TO STAGE  •  RELEASE BRAKE ON GREEN!');
+      this.burnoutHintText.setText(
+        this.isRollRace
+          ? 'ROLLING START AT 60 KM/H  •  SLAM GAS ON GREEN!'
+          : 'HOLD BRAKE + GAS TO STAGE  •  RELEASE BRAKE ON GREEN!'
+      );
       this.burnoutHintText.setColor('#38bdf8');
     }
 
     if (this.engineAudio) { this.engineAudio.stop(); this.engineAudio.start(); }
     if (this.raceTrack) {
       this.raceTrack.setCountdown(3);
-      this.raceTrack.drawFinishLine(this.finishDistance);
+      this.raceTrack.drawFinishLine(this.isSpeedRace ? Infinity : this.finishDistance);
       this.raceTrack.update(this.startDistance, 0, false, false, this.startDistance, 0, false, false, 0);
-      if (this.isGhostRace) {
-        this.raceTrack.setGhostCarPosition(this.startDistance, false);
-      }
     }
     this.updateProgressBar(0, 0);
     if (this.gapText) this.gapText.setText('');
@@ -1578,10 +1577,10 @@ export default class RaceScene extends Phaser.Scene {
 
     this.nitrousActive = false;
     this.nitrousUsed = false;
-    this.startTimer = this.raceConfig.target_speed_kmh ? (this.raceMode !== 'roll') : true;
+    this.startTimer = true;
   }
 
-  showResultsPanel(totalTime, topSpeed, reactionTime, reward, repReward, isNewBest, splitTimes, won) {
+  showResultsPanel(totalTime, topSpeed, reactionTime, reward, repReward, isNewBest, splitTimes, won, aiTopSpeedKmh = 0) {
     if (this.resultsContainer) this.resultsContainer.destroy();
     if (this.touchControls) {
       this.touchControls.resetState();
@@ -1602,7 +1601,7 @@ export default class RaceScene extends Phaser.Scene {
     this.resultsContainer.add(bg);
     
     const border = this.add.graphics();
-    border.lineStyle(2, 0x334155, 1);
+    border.lineStyle(2, this.isSecretVaultRace ? 0xfacc15 : 0x334155, 1);
     border.strokeRoundedRect(width / 2 - panelW / 2, panelCy - panelH / 2, panelW, panelH, 12);
     this.resultsContainer.add(border);
     
@@ -1612,13 +1611,19 @@ export default class RaceScene extends Phaser.Scene {
     const trapKmh = Math.round((topSpeed || 0) * 3.6);
     const trapMph = Math.round((topSpeed || 0) * 2.237);
     const isNarrow = panelW < 500;
+    const eventTitle = this.isSecretVaultRace
+      ? '💰 SECRET VAULT HEIST'
+      : `${this.raceConfig.name} Result`;
+    const speedLine = this.isTopSpeedRace
+      ? `YOUR TOP: ${trapKmh} KM/H  vs  RIVAL: ${Math.round(aiTopSpeedKmh)} KM/H`
+      : `ET: ${totalTime.toFixed(3)}s  |  Trap: ${trapKmh} KM/H (${trapMph} MPH)`;
     const texts = [
-      { text: `${this.raceConfig.name} Result`, color: '#facc15', size: isNarrow ? '20px' : '24px' },
+      { text: eventTitle, color: '#facc15', size: isNarrow ? '20px' : '24px' },
       { text: '', color: '#fff', size: '12px' },
       // Win/Loss
-      { text: won ? '🏆 YOU WON!' : `💀 ${this.rival.name} WON`, color: won ? '#22c55e' : '#ef4444', size: isNarrow ? '24px' : '28px', bold: true },
+      { text: won ? (this.isSecretVaultRace ? '💰 JACKPOT VICTORY!' : '🏆 YOU WON!') : `💀 ${this.rival.name} WON`, color: won ? '#22c55e' : '#ef4444', size: isNarrow ? '24px' : '28px', bold: true },
       { text: '', color: '#fff', size: '10px' },
-      { text: `ET: ${totalTime.toFixed(3)}s  |  Trap: ${trapKmh} KM/H (${trapMph} MPH)`, color: '#fff', size: isNarrow ? '15px' : '18px' },
+      { text: speedLine, color: '#fff', size: isNarrow ? '15px' : '18px' },
       { text: `60ft: ${splitTimes && splitTimes['60ft']?.time ? splitTimes['60ft'].time.toFixed(3) : '---'}s  |  330ft: ${splitTimes && splitTimes['330ft']?.time ? splitTimes['330ft'].time.toFixed(3) : '---'}s  |  1/8mi: ${splitTimes && splitTimes['1/8mi']?.time ? splitTimes['1/8mi'].time.toFixed(3) : '---'}s`, color: '#38bdf8', size: isNarrow ? '11px' : '13px' },
       { text: `Reaction: ${reactionTime !== null ? reactionTime.toFixed(3) : 'N/A'}s  |  Payout: $${reward.toLocaleString()}  |  Rep: +${repReward}`, color: '#22c55e', size: isNarrow ? '12px' : '14px' },
     ];
@@ -1633,14 +1638,8 @@ export default class RaceScene extends Phaser.Scene {
       texts.push({ text: `Best: ${personalBest.toFixed(3)}s`, color: '#94a3b8', size: '13px' });
     }
     
-    // Rival post-race taunt or ghost info
-    if (this.isGhostRace) {
-      const ghostTime = this.ghostReplay ? this.ghostReplay.totalTime.toFixed(3) + 's' : 'N/A';
-      texts.push({ text: `Ghost time: ${ghostTime}`, color: '#38bdf8', size: '12px', italic: true });
-    } else {
-      const taunt = getTaunt(this.rival, won ? 'lose' : 'win');
-      texts.push({ text: `"${taunt}" - ${this.rival.name}`, color: '#94a3b8', size: '12px', italic: true });
-    }
+    const taunt = getTaunt(this.rival, won ? 'lose' : 'win');
+    texts.push({ text: `"${taunt}" - ${this.rival.name}`, color: '#94a3b8', size: '12px', italic: true });
     
     // Daily challenge completion
     if (this.challengeCompleted) {
@@ -1712,7 +1711,7 @@ export default class RaceScene extends Phaser.Scene {
       const hit = this.add.rectangle(bx + btnW / 2, btnY + btnH / 2, btnW, btnH, 0x000000, 0)
         .setInteractive({ useHandCursor: true });
       const txt = this.add.text(bx + btnW / 2, btnY + btnH / 2, label, {
-        fontSize: isNarrow ? '14px' : '16px',
+        fontSize: isNarrow ? '13px' : '15px',
         fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
         fontStyle: 'bold',
         color: textColor,
@@ -1723,16 +1722,26 @@ export default class RaceScene extends Phaser.Scene {
       this.resultsContainer.add([gfx, hit, txt]);
     };
 
-    addResultBtn(0, 'Retry', 0x0284c7, 0x38bdf8, '#ffffff', () => this.restartRace());
-    addResultBtn(1, 'Garage', 0x0f172a, 0x334155, '#facc15', () => {
+    if (this.isTournamentRace) {
+      addResultBtn(0, 'BRACKET ▶', 0x7e22ce, 0xc084fc, '#ffffff', () => {
+        if (this.engineAudio) this.engineAudio.stop();
+        this.scene.start('TournamentScene');
+      });
+    } else {
+      addResultBtn(0, 'Retry', 0x0284c7, 0x38bdf8, '#ffffff', () => this.restartRace());
+    }
+    addResultBtn(1, 'Shop', 0x0f172a, 0x334155, '#facc15', () => {
+      if (this.engineAudio) this.engineAudio.stop();
+      this.scene.start('ShopScene', { tab: 'parts' });
+    });
+    addResultBtn(2, 'Garage', 0x0f172a, 0x334155, '#22c55e', () => {
       if (this.engineAudio) this.engineAudio.stop();
       this.scene.start('GarageScene');
     });
-    addResultBtn(2, 'Menu', 0x0f172a, 0x334155, '#38bdf8', () => {
+    addResultBtn(3, 'Menu', 0x0f172a, 0x334155, '#38bdf8', () => {
       if (this.engineAudio) this.engineAudio.stop();
       this.scene.start('MenuScene');
     });
-    addResultBtn(3, 'Share', 0x0f172a, 0x334155, '#a855f7', () => this.shareRaceResult(totalTime, won, topSpeed));
   }
 
   // === KONAMI CODE HANDLER ===
@@ -1956,7 +1965,7 @@ export default class RaceScene extends Phaser.Scene {
       '==============================',
       `EVENT : ${(this.raceConfig?.name || '1/4 MILE').toUpperCase()}`,
       `CAR   : ${(this.carDefinition?.name || 'STREET CAR').slice(0, 20)}`,
-      `RIVAL : ${(this.rival?.name || 'GHOST').slice(0, 20)}`,
+      `RIVAL : ${(this.rival?.name || 'RIVAL').slice(0, 20)}`,
       '------------------------------',
       `R/T      : ${reactionTime !== null ? fmt(reactionTime, 3) + ' s' : 'N/A'}`,
       `60 FT    : ${fmt(splitTimes?.['60ft']?.time, 3)} s`,

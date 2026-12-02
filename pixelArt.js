@@ -770,6 +770,16 @@ export function getCarStyleForId(carId) {
     13: 'muscle',   // Hellhound Dragster
     14: 'supercar', // Valkyrie Carbon
     15: 'promod',   // Nova Top-Fuel
+    16: 'hatch',    // Civic EK9 Type R
+    17: 'drift',    // 240SX S13 Rocket
+    18: 'jdm',      // RX-7 FD3S Spirit
+    19: 'coupe',    // M3 E46 GTR
+    20: 'wagon',    // RS6 Avant Drag
+    21: 'muscle',   // Challenger Hellcat
+    22: 'supercar', // Corvette C8 Z06
+    23: 'supercar', // 911 GT2 RS Club
+    24: 'supercar', // Huracan Twin-Turbo
+    25: 'promod',   // NHRA Top-Fuel Rail
   };
   return map[id] || 'coupe';
 }

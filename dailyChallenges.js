@@ -106,13 +106,13 @@ const CHALLENGES = [
     check: (result) => result.won === true && result.weather === 'rain',
   },
   {
-    id: 'ghost_racer',
-    name: 'Beat Your Best',
-    description: 'Race against your ghost car and win',
-    icon: '👻',
+    id: 'roll_king',
+    name: 'Highway Roll King',
+    description: 'Win a 60-100 km/h Roll Race',
+    icon: '🛣️',
     reward: 1000,
     repReward: 30,
-    check: (result) => result.won === true && result.isGhostRace === true,
+    check: (result) => result.won === true && result.raceMode === 'roll',
   },
 ];
 

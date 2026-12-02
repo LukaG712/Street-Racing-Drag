@@ -146,8 +146,9 @@ test('CarPhysics: nitrous & turbo increase acceleration', () => {
   assert.ok(carBoost.x > carBase.x, 'Turbo + Nitrous car should travel farther than stock');
 });
 
-test('carBuilder: builds all 15 cars with stock and upgraded configurations', () => {
-  assert.equal(partsData.cars.length, 15);
+test('carBuilder: builds all 25 cars with stock and upgraded configurations (144 standalone upgrades)', () => {
+  assert.equal(partsData.cars.length, 25);
+  assert.equal(partsData.upgrades.length, 144);
   assert.equal(partsData.turbos.length, 6);
   for (const carDef of partsData.cars) {
     const stock = buildCar(partsData, carDef.id, carDef.defaultEngine, []);
@@ -266,7 +267,7 @@ test('sponsors.js: evaluates per-race bonuses and contract milestones cleanly', 
   assert.ok(save.getCompletedSponsors().includes('griptech_tires'));
 });
 
-test('pixelArt.js & crates.js: all 70 engines have pixel-art layouts, palettes, and crate engine entries (incl. 10 crate-exclusives)', async () => {
+test('pixelArt.js & crates.js: all 85 engines have pixel-art layouts, palettes, and crate engine entries (incl. 15 crate-exclusives)', async () => {
   const {
     ENGINE_GRIDS, getCarStyleForId, getEngineVisualProfile,
     getEngineSpriteKey, getCrateEngineSpriteKey, getTurboSpriteKey
@@ -281,14 +282,17 @@ test('pixelArt.js & crates.js: all 70 engines have pixel-art layouts, palettes, 
   assert.equal(getCarStyleForId(12), 'jdm');
   assert.equal(getCarStyleForId(14), 'supercar');
   assert.equal(getCarStyleForId(15), 'promod');
+  assert.equal(getCarStyleForId(16), 'hatch');
+  assert.equal(getCarStyleForId(21), 'muscle');
+  assert.equal(getCarStyleForId(25), 'promod');
 
   // Verify every single engine in parts.json has a valid pixel-art grid, palette, and crate entry
   const catalog = getCrateEnginesCatalog(partsData);
   assert.equal(catalog.length, partsData.engines.length);
-  assert.equal(catalog.length, 70);
+  assert.equal(catalog.length, 85);
 
   const exclusives = getCrateExclusiveEngines(partsData);
-  assert.equal(exclusives.length, 10);
+  assert.equal(exclusives.length, 15);
   for (const ex of exclusives) {
     assert.equal(ex.crateOnly, true);
     assert.ok(catalog.some((e) => e.id === ex.id));
@@ -530,6 +534,28 @@ test('barnFinds.js & partsAssembly.js: restoration, multi-piece assembly, persis
   assert.equal(masterCar.weight, baseCar.weight - 120);
   assert.equal(masterCar.redline, baseCar.redline + 400);
 });
+
+test('modes, secret race & dailyChallenges: ghost removed, all race modes valid, and secret vault persists', async () => {
+  const { getAllChallenges } = await import('../dailyChallenges.js');
+  const challenges = getAllChallenges();
+  assert.ok(!challenges.some((c) => c.id === 'ghost_racer'), 'ghost_racer daily challenge should be removed');
+  assert.ok(challenges.some((c) => c.id === 'roll_king'), 'roll_king daily challenge should exist');
+
+  // Verify distance modes have distinct real distances and speed modes have valid targets
+  assert.ok(racesData.eighthmile.distance_km < racesData.quartermile.distance_km);
+  assert.ok(racesData.quartermile.distance_km < racesData.halfmile.distance_km);
+  assert.ok(racesData.halfmile.distance_km < racesData.topspeed.distance_km);
+  assert.equal(racesData.zero100.target_speed_kmh, 100);
+  assert.equal(racesData.zero200.target_speed_kmh, 200);
+  assert.equal(racesData.roll.start_speed_kmh, 60);
+  assert.equal(racesData.roll.target_speed_kmh, 100);
+
+  // Secret race persistence
+  assert.equal(save.getSecretRaceUnlocked(), false);
+  save.setSecretRaceUnlocked(true);
+  assert.equal(save.getSecretRaceUnlocked(), true);
+});
+
 
 
 

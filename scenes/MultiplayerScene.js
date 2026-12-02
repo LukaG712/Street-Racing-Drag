@@ -79,7 +79,8 @@ export default class MultiplayerScene extends Phaser.Scene {
         this.statusText.setColor('#22c55e');
         // Transition to race with multiplayer flag
         this.registry.set('raceMode', 'quartermile');
-        this.registry.set('isGhostRace', false);
+        this.registry.set('isSecretVaultRace', false);
+        this.registry.set('isTournamentRace', false);
         this.registry.set('pinkSlipBossId', null);
         this.registry.set('raceWager', 0);
         this.registry.set('multiplayer', true);

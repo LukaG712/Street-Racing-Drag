@@ -148,6 +148,7 @@ import { initI18n, preloadAllLanguages } from './i18n.js';
 
 const LAZY_SCENE_LOADERS = {
   GarageScene: () => import('./scenes/GarageScene.js'),
+  ShopScene: () => import('./scenes/ShopScene.js'),
   RaceScene: () => import('./scenes/RaceScene.js'),
   SettingsScene: () => import('./scenes/SettingsScene.js'),
   TuningScene: () => import('./scenes/TuningScene.js'),

@@ -761,11 +761,18 @@ export default class GarageScene extends Phaser.Scene {
     bg.lineBetween(0, dockTop, width, dockTop);
 
     const actions = [
-      { key: 'race',   label: '🏁 RACE',   color: '#ffffff', fill: 0x0284c7, border: 0x38bdf8, weight: 1.45, fn: () => { if (this.sfx) this.sfx.click(); this.scene.start('RaceScene'); } },
-      { key: 'tune',   label: 'TUNE',      color: '#facc15', fill: 0x111a33, border: 0x334155, weight: 1,    fn: () => { if (this.sfx) this.sfx.click(); this.startTuningScene(getCurrentCarId()); } },
-      { key: 'dyno',   label: 'DYNO',      color: '#22c55e', fill: 0x111a33, border: 0x334155, weight: 1,    fn: () => { if (this.sfx) this.sfx.click(); this.scene.start('DynoScene', { carId: getCurrentCarId() }); } },
-      { key: 'crates', label: 'CRATES',    color: '#c084fc', fill: 0x1d1642, border: 0x6366f1, weight: 1.05, fn: () => { if (this.sfx) this.sfx.click(); this.scene.start('CrateScene'); } },
-      { key: 'repair', label: 'REPAIR',    color: '#ef4444', fill: 0x111a33, border: 0x334155, weight: 1.05, fn: () => { const c = getCurrentCarId(); if (c) this.repairEngine(c); } },
+      { key: 'race',   label: '🏁 RACE',   color: '#ffffff', fill: 0x0284c7, border: 0x38bdf8, weight: 1.35, fn: () => {
+        if (this.sfx) this.sfx.click();
+        this.registry.set('isSecretVaultRace', false);
+        this.registry.set('isTournamentRace', false);
+        this.registry.set('pinkSlipBossId', null);
+        this.registry.set('careerStageId', null);
+        this.scene.start('RaceScene');
+      } },
+      { key: 'shop',   label: 'SHOP',      color: '#040711', fill: 0xfacc15, border: 0xfef08a, weight: 1.25, fn: () => { if (this.sfx) this.sfx.click(); this.scene.start('ShopScene', { tab: 'parts' }); } },
+      { key: 'tune',   label: 'TUNE',      color: '#38bdf8', fill: 0x111a33, border: 0x334155, weight: 0.95, fn: () => { if (this.sfx) this.sfx.click(); this.startTuningScene(getCurrentCarId()); } },
+      { key: 'dyno',   label: 'DYNO',      color: '#22c55e', fill: 0x111a33, border: 0x334155, weight: 0.95, fn: () => { if (this.sfx) this.sfx.click(); this.scene.start('DynoScene', { carId: getCurrentCarId() }); } },
+      { key: 'repair', label: 'REPAIR',    color: '#ef4444', fill: 0x111a33, border: 0x334155, weight: 1.0,  fn: () => { const c = getCurrentCarId(); if (c) this.repairEngine(c); } },
     ];
 
     const pad = 10;
@@ -913,7 +920,7 @@ export default class GarageScene extends Phaser.Scene {
     this.setScrollY(prevScroll);
   }
 
-  // --- TAB 1: PERFORMANCE PARTS SHOP (16 SLOTS, 108 PARTS + MULTI-PIECE WORKBENCH) ---
+  // --- TAB 1: GARAGE PARTS INVENTORY (SEPARATE STANDALONE PIECES + SHOP LINKS) ---
   renderPartsTab(x, startY, w) {
     const carId = getCurrentCarId();
     const filter = this.subTab.parts || 'all';
@@ -922,84 +929,126 @@ export default class GarageScene extends Phaser.Scene {
     }
 
     const ownedUpgrades = save.getOwnedUpgradeIds();
-    const money = save.getMoney();
-
     const slots = ALL_SLOTS.filter((slot) => filter === 'all' || SLOT_META[slot]?.group === filter);
     let y = startY;
-    const cardH = 66;
+
+    // Prominent Parts Shop Banner
+    const bannerH = 50;
+    const bgB = this.add.graphics();
+    bgB.fillGradientStyle(0x1e293b, 0x0f172a, 0x0b1222, 0x0f172a, 0.96);
+    bgB.fillRoundedRect(x, y, w, bannerH, 10);
+    bgB.lineStyle(1.4, 0xfacc15, 0.85);
+    bgB.strokeRoundedRect(x, y, w, bannerH, 10);
+    this.scrollContainer.add(bgB);
+
+    this.scrollContainer.add(this.add.text(x + 12, y + 16, `🔧 MY PARTS INVENTORY (${ownedUpgrades.length} OWNED)`, {
+      fontSize: '11px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15',
+    }).setOrigin(0, 0.5));
+    this.scrollContainer.add(this.add.text(x + 12, y + 35, 'Equip any separate piece you own, or visit the Parts Shop to buy new pieces!', {
+      fontSize: '9.5px', fontFamily: '"Chakra Petch", sans-serif', color: '#cbd5e1',
+    }).setOrigin(0, 0.5));
+    this.addScrollActionButton(x + w - 96, y + 8, 86, 34, '🛒 SHOP', '#040711', 0xfacc15, 0xfef08a, () => {
+      if (this.sfx) this.sfx.click();
+      this.scene.start('ShopScene', { tab: 'parts' });
+    });
+    y += bannerH + 10;
+
     const gap = 8;
 
     slots.forEach((slot) => {
       const meta = SLOT_META[slot] || { label: slot, accent: '#38bdf8' };
-      const available = this.parts.upgrades.filter((u) => u.slot === slot).sort((a, b) => a.id - b.id);
-      if (available.length === 0) return;
+      const allSlotParts = this.parts.upgrades.filter((u) => u.slot === slot).sort((a, b) => a.price - b.price);
+      if (allSlotParts.length === 0) return;
 
+      const ownedSlotParts = allSlotParts.filter((u) => ownedUpgrades.includes(u.id));
       const installedId = save.getInstalledUpgradeForCar(carId, slot);
-      const installedIdx = installedId ? available.findIndex((u) => u.id === installedId) : -1;
-      const nextUpgrade = installedIdx + 1 < available.length ? available[installedIdx + 1] : null;
-      const stageNum = installedIdx + 1;
-      const totalStages = available.length;
+      const installedPart = allSlotParts.find((u) => u.id === installedId) || null;
+      const accentInt = Phaser.Display.Color.HexStringToColor(meta.accent).color;
 
-      // Glossy Card Background
+      const rowH = 34;
+      const rowGap = 5;
+      const listH = ownedSlotParts.length > 0 ? ownedSlotParts.length * (rowH + rowGap) + 4 : 26;
+      const cardH = 44 + listH + 6;
+
       const g = this.add.graphics();
-      g.fillStyle(nextUpgrade ? 0x0c1428 : 0x09191a, 0.96);
+      g.fillStyle(installedPart ? 0x0b1a2a : 0x0c1428, 0.96);
       g.fillRoundedRect(x, y, w, cardH, 10);
-      g.lineStyle(1.2, nextUpgrade ? 0x1e293b : 0x14532d, 1);
+      g.lineStyle(1.2, installedPart ? accentInt : 0x1e293b, 0.9);
       g.strokeRoundedRect(x, y, w, cardH, 10);
-      // Left accent bar
-      g.fillStyle(Phaser.Display.Color.HexStringToColor(meta.accent).color, 0.9);
+      g.fillStyle(accentInt, 0.92);
       g.fillRoundedRect(x + 2, y + 8, 4, cardH - 16, 2);
       this.scrollContainer.add(g);
 
-      // Slot Label + Stage Badge
-      const stageText = nextUpgrade ? `STAGE ${stageNum}/${totalStages}` : `MAXED (${totalStages}/${totalStages})`;
-      this.scrollContainer.add(this.add.text(x + 14, y + 14, meta.label.toUpperCase(), {
+      // Header row: Slot Name + Installed Summary + Go to Shop button
+      this.scrollContainer.add(this.add.text(x + 14, y + 16, meta.label.toUpperCase(), {
         fontSize: '12px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: meta.accent,
       }).setOrigin(0, 0.5));
 
-      this.scrollContainer.add(this.add.text(x + 14 + meta.label.length * 8 + 14, y + 14, stageText, {
-        fontSize: '9.5px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold',
-        color: nextUpgrade ? '#94a3b8' : '#22c55e',
+      this.scrollContainer.add(this.add.text(x + 14, y + 32, installedPart
+        ? `EQUIPPED: ${installedPart.name} (${this.formatModifierBadges(installedPart)})`
+        : `STOCK  •  ${ownedSlotParts.length} OWNED / ${allSlotParts.length} IN SHOP`, {
+        fontSize: '9px', fontFamily: '"JetBrains Mono", monospace',
+        color: installedPart ? '#86efac' : '#94a3b8',
+        wordWrap: { width: w - 122 },
       }).setOrigin(0, 0.5));
 
-      const btnW = 114;
-      const textMaxW = w - btnW - 30;
+      this.addScrollActionButton(x + w - 98, y + 7, 88, 30, `🛒 SHOP (${allSlotParts.length})`, '#facc15', 0x0f172a, 0xfacc15, () => {
+        if (this.sfx) this.sfx.click();
+        this.scene.start('ShopScene', { tab: 'parts', slot });
+      });
 
-      if (nextUpgrade) {
-        const alreadyOwned = ownedUpgrades.includes(nextUpgrade.id);
-        const cost = alreadyOwned ? 500 : nextUpgrade.price;
-        const canAfford = money >= cost;
-
-        this.scrollContainer.add(this.add.text(x + 14, y + 34, nextUpgrade.name, {
-          fontSize: '13px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#ffffff',
-          wordWrap: { width: textMaxW },
+      // Owned separate parts list (tap EQUIP or REMOVE freely — zero sequential lock!)
+      let ry = y + 46;
+      if (ownedSlotParts.length === 0) {
+        this.scrollContainer.add(this.add.text(x + 14, ry + 8, 'No parts owned yet — tap SHOP to buy any standalone piece.', {
+          fontSize: '9.5px', fontFamily: '"Chakra Petch", sans-serif', color: '#64748b',
         }).setOrigin(0, 0.5));
-
-        this.scrollContainer.add(this.add.text(x + 14, y + 52, this.formatModifierBadges(nextUpgrade), {
-          fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#38bdf8',
-        }).setOrigin(0, 0.5));
-
-        const actionLabel = alreadyOwned ? `INSTALL\n$${cost}` : `BUY\n$${cost.toLocaleString()}`;
-        const btnFill = canAfford ? (alreadyOwned ? 0x0284c7 : 0x047857) : 0x1e293b;
-        const btnBorder = canAfford ? (alreadyOwned ? 0x38bdf8 : 0x22c55e) : 0x475569;
-        const btnColor = canAfford ? '#ffffff' : '#ef4444';
-
-        this.addScrollActionButton(x + w - btnW - 10, y + 11, btnW, 44, actionLabel, btnColor, btnFill, btnBorder, () => {
-          this.buyUpgrade(carId, slot, nextUpgrade.id);
-        });
       } else {
-        const topPart = available[available.length - 1];
-        this.scrollContainer.add(this.add.text(x + 14, y + 35, topPart.name, {
-          fontSize: '13px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#86efac',
-        }).setOrigin(0, 0.5));
-        this.scrollContainer.add(this.add.text(x + 14, y + 52, 'TOP TIER INSTALLED', {
-          fontSize: '10px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#22c55e',
-        }).setOrigin(0, 0.5));
+        ownedSlotParts.forEach((part) => {
+          const isEq = installedId === part.id;
+          const rg = this.add.graphics();
+          rg.fillStyle(isEq ? 0x0b2520 : 0x111a2e, 0.96);
+          rg.fillRoundedRect(x + 12, ry, w - 24, rowH, 6);
+          rg.lineStyle(1, isEq ? 0x22c55e : 0x334155, 0.9);
+          rg.strokeRoundedRect(x + 12, ry, w - 24, rowH, 6);
+          this.scrollContainer.add(rg);
 
-        const badge = this.add.text(x + w - 18, y + cardH / 2, '✓ MAX', {
-          fontSize: '13px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#22c55e',
-        }).setOrigin(1, 0.5);
-        this.scrollContainer.add(badge);
+          this.scrollContainer.add(this.add.text(x + 20, ry + 11, part.name, {
+            fontSize: '10.5px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+            color: isEq ? '#86efac' : '#ffffff',
+          }).setOrigin(0, 0.5));
+
+          this.scrollContainer.add(this.add.text(x + 20, ry + 24, this.formatModifierBadges(part), {
+            fontSize: '8.5px', fontFamily: '"JetBrains Mono", monospace', color: '#38bdf8',
+          }).setOrigin(0, 0.5));
+
+          this.addScrollActionButton(
+            x + w - 94,
+            ry + 3,
+            76,
+            rowH - 6,
+            isEq ? 'REMOVE' : 'EQUIP',
+            isEq ? '#fca5a5' : '#ffffff',
+            isEq ? 0x3f1d24 : 0x0284c7,
+            isEq ? 0xef4444 : 0x38bdf8,
+            () => {
+              if (isEq) {
+                save.setInstalledUpgradeForCar(carId, slot, null);
+                if (this.sfx) this.sfx.click();
+                this.showNotification(`Removed ${part.name} (Stock)`, '#94a3b8');
+              } else {
+                save.setInstalledUpgradeForCar(carId, slot, part.id);
+                save.incrementTotalUpgrades();
+                if (this.sfx) this.sfx.installPart();
+                this.showNotification(`Equipped ${part.name}!`, '#22c55e');
+              }
+              this.refreshAllDisplays(false);
+              this.renderActiveTabContent(false);
+            }
+          );
+
+          ry += rowH + rowGap;
+        });
       }
 
       y += cardH + gap;
@@ -1262,24 +1311,20 @@ export default class GarageScene extends Phaser.Scene {
           fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#c084fc',
         }).setOrigin(0, 0.5));
 
-        const label = installed ? 'EQUIPPED' : owned ? 'EQUIP\nFREE' : `BUY\n$${turbo.price.toLocaleString()}`;
-        const fill = installed ? 0x1e293b : owned ? 0x0284c7 : canAfford ? 0x7e22ce : 0x1e293b;
-        const border = installed ? 0x475569 : owned ? 0x38bdf8 : canAfford ? 0xc084fc : 0x475569;
-        const color = installed ? '#94a3b8' : canAfford ? '#ffffff' : '#ef4444';
+        const label = installed ? 'EQUIPPED' : owned ? 'EQUIP\nFREE' : '🛒 BUY\nAT SHOP';
+        const fill = installed ? 0x1e293b : owned ? 0x0284c7 : 0x0f172a;
+        const border = installed ? 0x475569 : owned ? 0x38bdf8 : 0xfacc15;
+        const color = installed ? '#94a3b8' : owned ? '#ffffff' : '#facc15';
 
         this.addScrollActionButton(x + w - 118, y + 13, 108, 44, label, color, fill, border, () => {
           if (installed) return;
           if (!owned) {
-            if (save.getMoney() < turbo.price) {
-              if (this.sfx) this.sfx.error();
-              this.showNotification(`Need $${turbo.price.toLocaleString()} for ${turbo.name}`, '#ef4444');
-              return;
-            }
-            save.setMoney(save.getMoney() - turbo.price);
-            save.addOwnedTurbo(turbo.id);
+            if (this.sfx) this.sfx.click();
+            this.scene.start('ShopScene', { tab: 'turbos' });
+            return;
           }
           save.setInstalledTurboForCar(carId, turbo.id);
-          if (this.sfx) this.sfx.purchase();
+          if (this.sfx) this.sfx.installPart();
           this.showNotification(`Installed ${turbo.name}!`, '#c084fc');
           this.refreshAllDisplays(false);
           this.renderActiveTabContent(false);
@@ -1323,7 +1368,7 @@ export default class GarageScene extends Phaser.Scene {
     this.scrollContainer.add(this.add.text(x + 12, y + 16, `📦 ${totalEngines} REAL ENGINES • ${crateExclusiveCount} CRATE-EXCLUSIVE LEGENDS`, {
       fontSize: '10.5px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15',
     }).setOrigin(0, 0.5));
-    this.scrollContainer.add(this.add.text(x + 12, y + 35, 'Rare Crate-Only blocks cannot be bought — pull them from Crates!', {
+    this.scrollContainer.add(this.add.text(x + 12, y + 35, 'Buy shop blocks at the Parts Shop, or pull Crate-Only legends from Crates!', {
       fontSize: '9.5px', fontFamily: '"Chakra Petch", sans-serif', color: '#e0e7ff',
     }).setOrigin(0, 0.5));
     this.addScrollActionButton(x + w - 90, y + 8, 80, 34, 'CRATES', '#ffffff', 0x6d28d9, 0xc4b5fd, () => {
@@ -1344,8 +1389,8 @@ export default class GarageScene extends Phaser.Scene {
       const owned = ownedEngines.includes(eng.id);
       const installed = installedId === eng.id;
       const isCrateLocked = Boolean(eng.crateOnly && !owned);
-      const cost = owned ? 200 : eng.price;
-      const canAfford = money >= cost;
+      const swapCost = 200;
+      const canAffordSwap = money >= swapCost;
 
       const g = this.add.graphics();
       g.fillStyle(installed ? 0x162238 : (eng.crateOnly ? 0x1a1033 : 0x0c1428), 0.96);
@@ -1389,30 +1434,29 @@ export default class GarageScene extends Phaser.Scene {
           this.showNotification(`${eng.name} is Crate-Exclusive! Opening Crates...`, '#c084fc');
           this.scene.start('CrateScene');
         });
+      } else if (!owned) {
+        this.addScrollActionButton(x + w - 116, y + 14, 106, 44, `🛒 SHOP\n$${eng.price.toLocaleString()}`, '#facc15', 0x0f172a, 0xfacc15, () => {
+          if (this.sfx) this.sfx.click();
+          this.scene.start('ShopScene', { tab: 'engines' });
+        });
       } else {
-        const label = installed ? 'EQUIPPED' : owned ? 'SWAP\n$200' : `BUY\n$${eng.price.toLocaleString()}`;
-        const fill = installed ? 0x1e293b : owned ? 0x0284c7 : canAfford ? 0x047857 : 0x1e293b;
-        const border = installed ? 0x475569 : owned ? 0x38bdf8 : canAfford ? 0x22c55e : 0x475569;
-        const color = installed ? '#facc15' : canAfford ? '#ffffff' : '#ef4444';
+        const label = installed ? 'EQUIPPED' : `SWAP\n$${swapCost}`;
+        const fill = installed ? 0x1e293b : canAffordSwap ? 0x0284c7 : 0x1e293b;
+        const border = installed ? 0x475569 : canAffordSwap ? 0x38bdf8 : 0x475569;
+        const color = installed ? '#facc15' : canAffordSwap ? '#ffffff' : '#ef4444';
 
         this.addScrollActionButton(x + w - 116, y + (eng.crateOnly ? 17 : 14), 106, 44, label, color, fill, border, () => {
           if (installed) return;
-          if (eng.crateOnly && !owned) {
-            if (this.sfx) this.sfx.error();
-            this.showNotification(`${eng.name} can only be won from Crates!`, '#c084fc');
-            return;
-          }
           const curMoney = save.getMoney();
-          if (curMoney < cost) {
+          if (curMoney < swapCost) {
             if (this.sfx) this.sfx.error();
-            this.showNotification(`Need $${cost.toLocaleString()} for ${eng.name}`, '#ef4444');
+            this.showNotification(`Need $${swapCost} swap labor for ${eng.name}`, '#ef4444');
             return;
           }
-          save.setMoney(curMoney - cost);
-          if (!owned) save.addOwnedEngine(eng.id);
+          save.setMoney(curMoney - swapCost);
           save.setInstalledEngineForCar(carId, eng.id);
-          if (this.sfx) this.sfx.purchase();
-          this.showNotification(`Installed ${eng.name}!`, '#22c55e');
+          if (this.sfx) this.sfx.installPart();
+          this.showNotification(`Swapped in ${eng.name}!`, '#22c55e');
           this.refreshAllDisplays(false);
           this.renderActiveTabContent(false);
         });
@@ -1456,7 +1500,11 @@ export default class GarageScene extends Phaser.Scene {
 
       // Live Pixel-Art Car Thumbnail!
       const style = owned ? (save.getCarBodyStyle(car.id) || getCarStyleForId(car.id)) : getCarStyleForId(car.id);
-      const defaultPalette = [0xd97706, 0x0284c7, 0xdc2626, 0x10b981, 0x8b5cf6, 0xf59e0b, 0x06b6d4, 0x64748b, 0xec4899, 0xffffff, 0x334155, 0x2563eb, 0xb91c1c, 0x14b8a6, 0xfacc15];
+      const defaultPalette = [
+        0xd97706, 0x0284c7, 0xdc2626, 0x10b981, 0x8b5cf6, 0xf59e0b, 0x06b6d4, 0x64748b, 0xec4899, 0xffffff,
+        0x334155, 0x2563eb, 0xb91c1c, 0x14b8a6, 0xfacc15, 0xea580c, 0x0ea5e9, 0xe11d48, 0x22c55e, 0x6366f1,
+        0x9333ea, 0xd946ef, 0xf43f5e, 0x10b981, 0xfacc15,
+      ];
       const paint = owned ? (save.getCarPaint(car.id) || defaultPalette[(car.id - 1) % defaultPalette.length]) : defaultPalette[(car.id - 1) % defaultPalette.length];
       const wheelColor = owned ? getWheelById(save.getCarWheelStyle(car.id)).color : '#94a3b8';
       const spoilerId = owned ? save.getCarSpoiler(car.id) : 'none';
@@ -1505,10 +1553,9 @@ export default class GarageScene extends Phaser.Scene {
           color: canAfford ? '#22c55e' : '#ef4444',
         }).setOrigin(0, 0.5));
 
-        const fill = canAfford ? 0x047857 : 0x1e293b;
-        const border = canAfford ? 0x22c55e : 0x475569;
-        this.addScrollActionButton(x + w - 118, y + 19, 108, 44, `BUY\n$${car.price.toLocaleString()}`, canAfford ? '#ffffff' : '#ef4444', fill, border, () => {
-          this.buyCar(car);
+        this.addScrollActionButton(x + w - 118, y + 19, 108, 44, `🛒 SHOP\n$${car.price.toLocaleString()}`, '#facc15', 0x0f172a, 0xfacc15, () => {
+          if (this.sfx) this.sfx.click();
+          this.scene.start('ShopScene', { tab: 'cars' });
         });
       }
 
