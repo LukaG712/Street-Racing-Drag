@@ -8,9 +8,9 @@ export function getEngineRarity(engineDef) {
   if (!engineDef) return 'common';
   const pwr = Number(engineDef.power) || 0;
   const price = Number(engineDef.price) || 0;
-  if (pwr >= 650 || price >= 48000) return 'legendary';
-  if (engineDef.crateOnly || pwr >= 450 || price >= 26000) return 'epic';
-  if (pwr >= 300 || price >= 12000) return 'rare';
+  if (pwr >= 650 || price >= 180000) return 'legendary';
+  if (engineDef.crateOnly || pwr >= 450 || price >= 65000) return 'epic';
+  if (pwr >= 300 || price >= 25000) return 'rare';
   return 'common';
 }
 
@@ -38,7 +38,7 @@ export const CRATE_TIERS = [
   {
     id: 'street',
     name: 'STREET CRATE',
-    price: 2500,
+    price: 7500,
     spriteKey: 'px_crate_street',
     accentColor: '#f59e0b',
     description: 'Street swaps, T1-T3 turbos, salvage pieces, or cash.',
@@ -47,7 +47,7 @@ export const CRATE_TIERS = [
   {
     id: 'pro',
     name: 'PRO SWAP CRATE',
-    price: 8000,
+    price: 28000,
     spriteKey: 'px_crate_pro',
     accentColor: '#facc15',
     description: 'V8/V10 swaps, Crate-Exclusive RB28/GT500 & T3-T5 turbos!',
@@ -56,7 +56,7 @@ export const CRATE_TIERS = [
   {
     id: 'hyper',
     name: 'HYPER VAULT CRATE',
-    price: 25000,
+    price: 110000,
     spriteKey: 'px_crate_hyper',
     accentColor: '#38bdf8',
     description: 'Guaranteed Epic/Legendary: Demon 170, Jesko, Top Fuel & W16!',
@@ -167,7 +167,7 @@ export function rollCrateDrop(crateId, partsData, rng = Math.random) {
   }
 
   // Cash jackpot scaled by crate tier & rarity
-  const baseCash = tier.id === 'hyper' ? 28000 : tier.id === 'pro' ? 9500 : 3200;
+  const baseCash = tier.id === 'hyper' ? 115000 : tier.id === 'pro' ? 32000 : 9000;
   const mult = rarity === 'legendary' ? 2.5 : rarity === 'epic' ? 1.6 : rarity === 'rare' ? 1.2 : 0.85;
   const amount = Math.round((baseCash * mult) / 100) * 100;
   return {

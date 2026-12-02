@@ -1,222 +1,151 @@
 # 🏎️ Street Racing: Drag
 
-Street Racing: Drag is a browser-based arcade drag racing game built with **Phaser 4** using pure ES modules - no bundler or build step required. Race against AI rivals, customize your car with upgrades and tuning, and compete for the best times.
+**Street Racing: Drag** is a browser-based, mobile-first drag racing & car-building game built with **Phaser 4** and pure ES modules — zero bundler or build step required. Build custom drag machines from **25 cars**, **85 real-world engines** (including **15 Crate-Exclusive legends**), **144 standalone performance parts**, **6 Barnfind restoration projects**, and **6 multi-piece Masterwork workbench kits**.
 
-**🚀 Progressive Web App** - Install the game on your device for offline play! Click "Install" in your browser's address bar.
+🌐 **Play Live:** `https://lukag712.github.io/Street-Racing-Drag/`  
+📱 **Progressive Web App (PWA):** Installable on desktop and mobile for full offline play via [sw.js](sw.js).
 
-## ✨ Features
+---
 
-### Racing
-- **AI Rivals** - 8 named opponents (Rookie Rick → Legend Larry) with unique personalities and driving styles
-- **Weather System** - Clear, Rain (-15% grip), Fog (-5% grip), Night (low visibility)
-- **Difficulty Settings** - Easy, Normal, Hard, Expert - scales AI power (0.85x–1.3x)
-- **Realistic Physics** - Gear-based transmission with RPM, torque curves, and shift timing
-- **Split Times** - Track your 60ft, 330ft, and 1/8 mile times
-- **Position Indicator** - Real-time 1st/2nd place display during races
-- **Personal Bests** - Your best times are saved and displayed after each race
-- **Win Streaks** - Track consecutive wins with 🔥 indicator
-- **Achievements** - 25+ unlockable achievements with toast notifications
-- **Hidden Achievements** - Secret unlocks: Speed Demon (300 km/h), Night Racer (5 night wins), Weather Master (win all weather types)
-- **Race Replay** - Every race is auto-recorded; race against your ghost car
-- **Daily Challenges** - Rotating daily challenges with streak bonuses
+## ✨ Key Features
 
-### Race Modes
-- 1/8 Mile Sprint (201m)
-- 1/4 Mile Drag (402m)
-- 1/2 Mile Speed (804m)
-- Top Speed Challenge (1km)
-- 0-100 KM/H Sprint
-- 0-200 KM/H Sprint
-- 60-100 KM/H Roll Race
-- 🏆 Career Mode with progressive events
+### 🏁 Racing & Physics
+- **Transbrake / Brake-Pedal Staging:** Hold **BRAKE + GAS** during the amber countdown to build launch RPM & spool boost without tripping a false start — release **BRAKE** on green for a `+10%` to `+15%` Transbrake / 2-Step launch boost.
+- **2-Step Anti-Lag & Burnouts:** Warm drag slicks with **BURNOUT** (`+12%` grip) and spool turbos with **2-STEP** anti-lag flame pops.
+- **Manual Shifting & Shift Quality:** Shift up in the `86%–97%` RPM sweet spot for `PERFECT SHIFT! +8%`, or downshift when needed.
+- **Risk/Reward Cash Wagers:** Choose from 5 stake tiers (`NO BET`, `$500`, `$1.5K`, `$5K`, `$15K`). Higher stakes scale rival HP, reaction times, and shift precision — and multiply payouts up to **3.25×**.
+- **Official Thermal-Paper Time Slips:** Full 60ft, 330ft, 1/8-mile splits, reaction time, elapsed time (ET), and trap speed (KM/H & MPH).
+- **Dynamic Tracks, Weather & Audio:** 4 parallax track environments, day/sunset/night lighting, Clear/Rain/Fog/Night traction effects, and real-time Web Audio engine synthesis tuned to each cylinder architecture (I3, I4, I5, I6, Boxer, Flat-6, Rotary, 4-Rotor, V6, V8, V10, V12, W16).
 
-### Visual Effects
-- **Speed Lines** - Dynamic speed lines appear at high speeds
-- **Twinkling Stars** - Animated night sky with 60 twinkling stars
-- **Screen Shake** - Camera shake effects on gear shifts
-- **Exhaust Flames** - Particle effects for throttle and nitrous usage
-- **Tire Smoke** - Burnout smoke effects during launch
-- **Enhanced Car Visuals** - Detailed car sprites with body highlights, headlight glow, and taillights
-- **Weather Overlays** - Rain particles, fog, and night darkness effects
+### 🚦 Race Modes
+| Mode | Rules & Win Condition |
+| :--- | :--- |
+| **1/8 Mile Sprint** (`201m`) | Pure launch & low-end acceleration shootout |
+| **1/4 Mile Drag** (`402m`) | Classic quarter-mile drag strip |
+| **1/2 Mile Speed** (`804m`) | High-gear pull and top-end power test |
+| **Top Speed Challenge** (`1.0km`) | Highest peak speed (`KM/H`) over a 1 km runway wins |
+| **0–100 km/h Sprint** | First car to hit `100 km/h` from a standstill wins |
+| **0–200 km/h Sprint** | First car to hit `200 km/h` wins |
+| **60–100 km/h Roll** | True highway rolling launch starting at `60 km/h` in 2nd gear |
+| **Career Series** | 7 progressive story events (`Novice Night` → `World Drag Finals`) |
+| **Tournament Bracket** | 3-round elimination (`Quarterfinals → Semifinals → Finals`), one-time `$500` entry fee, per-round cash/REP prizes & `$10,000` cup bonus |
+| **Pink Slip Boss Battles** | 5 underground bosses — beat them to win their custom cars & cash |
+| **🕵️ Secret Vault Race** | Hidden Easter egg on the main menu (look closely at the header/title!) — race an overloaded 55 HP armored gold van for a massive **`$250,000` jackpot** + guaranteed salvage drop |
 
-### Car Customization
-- **Garage System** - Buy and own multiple cars
-- **Parts Shop** - Upgrade engine, forced induction, transmission, tires, brakes, and more
-- **Tuning** - Fine-tune your car's performance with adjustable parameters
-- **Parts Wear** - Components degrade after racing and need replacement
-- **Car Comparison** - Side-by-side stat comparison of any two cars
-- **Build Presets** - Save, load, and share engine builds as encoded strings
+### 🛒 Parts Shop & Separate-Piece Garage Inventory
+- **Dedicated Parts Shop (`ShopScene`):** Visit the **Parts Shop** to purchase any of the **144 standalone performance parts** across 16 slots with **zero forced sequential Stage 1 → 2 → 3 gating** — jump straight to a `MoTeC M150 ECU` or `Top-Fuel Wrinkle Slicks` whenever you can afford them. Also includes full **Engines**, **Turbos (6)**, and **Dealership (25 Cars)** tabs.
+- **Garage Workshop (`GarageScene`):** Live pixel-art turntable with real `buildCar()` & simulated 1/4-mile dyno telemetry. Freely **EQUIP**, swap, or **REMOVE** any owned part from your inventory, tune gearing/boost/fuel/tire pressure, and customize paint, liveries, chassis tubs, body styles, wheels, spoilers, and neon underglow.
 
-### Quality of Life
-- **Volume Control** - Adjustable master volume with persistent save
-- **IndexedDB Save System** - Unlimited async storage with 5 save slots, export/import as JSON
-- **Multi-Language** - English and German translations with easy-to-extend i18n system
-- **Statistics Dashboard** - Win/loss pie chart, race times bar chart, per-mode stats, CSV export
-- **Social Sharing** - Share race results via Web Share API or download as PNG image
-- **Konami Code** - Enter ↑↑↓↓←→←→BA to unlock golden car paint
-- **FPS Counter** - Real-time performance monitoring during races
-- **Scene Transitions** - Smooth fade-in/fade-out between scenes
-- **Styled UI** - Polished interface with hover effects and visual feedback
-- **Loading Screen** - Animated progress bar with racing tips
-- **Error Recovery** - Crash protection with restart button
-- **Custom Racing Fonts** - Russo One headings + Orbitron data displays
-- **Responsive Design** - Works on desktop and mobile with touch controls
-- **Accessibility** - Colorblind mode, reduced motion, text scaling
+### 📦 85 Real-World Engines & 15 Crate-Exclusive Legends
+- **70 Buyable Real-World Engines:** From `4A-GE 20V`, `B18C5 VTEC`, `K20C1`, `2JZ-GTE`, `RB26DETT`, `13B-REW`, and `B58` up to `Coyote 5.0`, `Hellcat HEMI`, `LT6`, `Mezger Flat-6`, `Carrera GT V10`, and `Ferrari F140 V12`.
+- **15 Crate-Exclusive Legends (`crateOnly: true`):** Cannot be purchased with cash — must be pulled from **Street (`$7.5K`)**, **Pro Swap (`$28K`)**, or **Hyper Vault (`$110K`)** Crates, including:
+  - *Honda NSX-R C32B Spoon*, *Nismo Z-Tune RB28DETT*, *Castrol Supra GT500 3S-GTE*, *Mazda 787B 4-Rotor*, *McLaren F1 S70/2 V12*, *Dodge Demon 170 1025 HP*, *Ferrari 812 Comp V12*, *LaFerrari F140FE V12*, *F1 3.0L V10 12,000 RPM*, *Pagani Utopia AMG V12*, *Bugatti Chiron W16 (1500 HP)*, *Koenigsegg Jesko TT V8 (1600 HP)*, *Hennessey Venom F5 Fury (1817 HP)*, *Pro-Mod 572ci TT HEMI (2150 HP)*, and *Top Fuel 500ci Nitromethane HEMI (2400 HP)*.
 
-## 🎮 Controls (Keyboard, Mouse & Touch)
+### 🏚️ Barnfinds & 🔧 Multi-Piece Masterwork Workbench
+- **Barnfinds (`CARS → BARNFINDS`):** Discover 6 dusty abandoned classic & exotic shells (`'87 GNX`, `'93 R32 GT-R`, `'94 Supra MK4`, `'70 HEMI 'Cuda`, `'92 F40 LM`, `'68 Pro-Mod`), restore each across 4 workshop jobs, and claim custom cars + bonus engines + cash.
+- **Masterwork Workbench (`PARTS → WORKBENCH`):** Collect 3–4 individual salvage pieces per kit from race wins, crates, or scrap buys, then complete 3 machining & assembly steps to unlock permanent bonuses (`+HP`, `+TQ`, `+RPM`, `+Grip`, `-120 kg`) across **all** your cars.
 
-| Input | Action |
-|-----|--------|
-| **↑ Arrow / W / Hold `GAS` button** | Throttle / Accelerate |
-| **Space / E / → / `SHIFT +` / Scroll Up** | Shift gear up |
-| **↓ Arrow / Q / ← / `SHIFT -` / Scroll Down** | Shift gear down |
-| **N / `NOS` button** | Activate nitrous oxide |
-| **Shift / Hold `BURNOUT` button** | Pre-launch tire warming burnout (+12% launch grip) |
+---
 
-On-screen **GAS**, **BURNOUT**, **SHIFT +**, **SHIFT -**, and **NOS** pedals work with **both Mouse and Touch** (with a `HIDE/SHOW PEDALS` toggle in the bottom-right corner).
+## 🎮 Controls (Desktop & Mobile)
 
-### Racing Tips
-- **Tire Burnout**: Hold `Shift` (or `BURNOUT`) during the amber countdown to warm your tires for up to +12% launch traction
-- **Shift Timing**: Shift up in the 86%–97% RPM sweet spot for a `PERFECT SHIFT! +8%` boost, or downshift if you shifted too early
-- **Nitrous**: Save your nitrous boost for the final stretch - it's limited!
+| Action | Keyboard | Mobile / Mouse On-Screen |
+| :--- | :--- | :--- |
+| **Gas / Throttle** | `↑` or `W` | Hold **GAS** (bottom-right) |
+| **Brake / Stage (Transbrake)** | `B` or `S` | Hold **BRAKE** (bottom-left) — hold with **GAS** at staging, release on green! |
+| **Shift Up** | `Space`, `E`, `→`, or Mouse Wheel Up | Tap **SHIFT +** (left above Brake) |
+| **Shift Down** | `↓`, `Q`, `←`, or Mouse Wheel Down | Tap **SHIFT -** |
+| **Burnout (Tire Warming)** | `Shift` | Hold **BURN** (top-right) |
+| **2-Step Anti-Lag** | `L` | Hold **2-STEP** (top-right) |
+| **Nitrous (NOS)** | `N` | Tap **NOS** |
+
+---
+
+## 💰 Economy & Realistic Pricing Tiers
+
+Pricing scales realistically from street beaters to hypercars and NHRA Top-Fuel hardware:
+- **Cars (25):** `$5,000` (Speedster) → `$45,000` (RX-7 FD3S) → `$175,000` (C8 Z06) → `$460,000` (Huracán TT) → `$950,000` (NHRA Top-Fuel Rail)
+- **Engines (85):** `$2,500` (entry I4) → `$30,000` (2JZ-GTE) → `$135,000` (C8 Z06 LT6) → `$880,000` (Bugatti W16 value) → `$1,500,000` (Top Fuel 500ci HEMI value)
+- **Standalone Parts (144):** `$800` (street mods) → `$15,000–$35,000` (race hardware) → `$68,000` (Pro-Mod carbon/titanium/500-shot fogger)
+- **Turbos (6):** `$3,500` (Mini 1.2×) → `$125,000` (Quad-Turbo Hypercharger 2.35×)
+- **Chassis Tubs (6):** `$4,500` (Street Aero) → `$195,000` (Pro-Mod Tube Frame)
+- **Crates (3):** `$7,500` (Street) / `$28,000` (Pro Swap) / `$110,000` (Hyper Vault)
+
+---
 
 ## 📦 Project Structure
 
-```
-Game/
-├── scenes/
-│   ├── BootScene.js       # Game initialization, loading progress
-│   ├── SaveSelectScene.js # Save slot management (5 slots)
-│   ├── MenuScene.js       # Main menu screen
-│   ├── GarageScene.js     # Car selection, comparison, build presets
-│   ├── RaceScene.js       # Main racing scene with AI rivals
-│   ├── StatisticsScene.js # Race history, charts, CSV export
-│   ├── SettingsScene.js   # Settings (volume, difficulty, weather, graphics)
-│   ├── TuningScene.js     # Car tuning and customization
-│   ├── TournamentScene.js # Tournament mode
-│   └── MultiplayerScene.js # Multiplayer (placeholder)
+```text
+Street-Racing-Drag/
+├── index.html                  # App shell, fonts, loading screen & error recovery
+├── main.js                     # Phaser 4 bootstrap, HiDPI text patch & lazy scene router
+├── manifest.json / sw.js       # PWA manifest & Service Worker offline cache
 ├── data/
-│   ├── parts.json         # Car parts, upgrades, and pricing
-│   ├── races.json         # Race tracks and configurations
-│   └── translations/      # i18n language files
-│       ├── en.json        # English translations
-│       └── de.json        # German translations
-├── core/
-│   ├── carBuilder.js      # Car build and parts management
-│   ├── physics.js         # Car physics engine (gears, RPM, torque)
-│   ├── raceTrack.js       # Track rendering, dynamic tracks, visual effects
-│   ├── raceHud.js         # Race HUD (speed, gear, RPM, temps)
-│   ├── engineAudio.js     # Dynamic engine sound synthesis
-│   ├── garageWorkshop.js  # Garage workshop logic
-│   ├── save.js            # IndexedDB save system (async, unlimited)
-│   ├── db.js              # IndexedDB wrapper
-│   ├── balance.js         # Balance simulation script
-│   └── network.js         # Network utilities
-├── systems/
-│   ├── gameState.js       # Central game state manager
-│   ├── uiComponents.js    # Reusable UI component library
-│   ├── aiRivals.js        # 8 named AI rivals with personalities
-│   ├── achievements.js    # 25+ unlockable achievements
-│   ├── i18n.js            # Translation module
-│   ├── touchControls.js   # Mobile touch button overlay
-│   ├── sfx.js             # Procedural sound effects synthesizer
-│   ├── replaySystem.js    # Race recording and ghost car
-│   ├── dailyChallenges.js # Rotating daily challenges
-│   └── tracks.js          # 4 track environments with parallax
-├── pwa/
-│   ├── sw.js              # Service worker for offline caching
-│   └── manifest.json      # PWA web manifest for installability
-├── Launch Game.vbs        # One-click silent launcher (no terminal window)
-├── Launch Game.bat        # One-click batch launcher (brief flash)
-├── Stop Game.bat          # Stop the background server
-├── run.py                 # Silent Python HTTP server script
-├── main.js                # Game entry point + scene transitions
-├── index.html             # HTML entry point with loading screen
-└── README.md              # This file
+│   ├── parts.json              # 25 cars, 85 real engines, 6 turbos, 144 standalone upgrades
+│   ├── races.json              # Race mode distances, speed targets & 7 Career stages
+│   └── translations/           # English (en.json) & German (de.json) localization
+├── scenes/
+│   ├── BootScene.js            # Asset & JSON loader
+│   ├── MenuScene.js            # Main hub, mode selector, wager bar & Secret Vault trigger
+│   ├── RaceScene.js            # Drag physics loop, Transbrake staging, AI & all modes
+│   ├── ShopScene.js            # Dedicated Parts, Engines, Turbos & Car Dealership shop
+│   ├── GarageScene.js          # Turntable showroom, standalone inventory, Workbench & Barnfinds
+│   ├── CrateScene.js           # Engine/Turbo/Salvage mystery crates & 85-engine catalog
+│   ├── TournamentScene.js      # 3-round elimination bracket
+│   ├── PinkSlipScene.js        # 5 Pink Slip Boss battles
+│   ├── TuningScene.js          # Gear ratios, boost, fuel, ignition & tire pressure tuning
+│   ├── DynoScene.js            # Interactive HP/Torque curve & 1/4-mile simulator
+│   ├── SponsorScene.js         # 5 sponsor contracts & milestone payouts
+│   ├── StatisticsScene.js      # Career charts, personal bests & CSV export
+│   ├── SettingsScene.js        # Audio, weather, track, graphics & accessibility
+│   ├── SaveSelectScene.js      # 5 IndexedDB save slots + JSON import/export
+│   └── MultiplayerScene.js     # WebSocket room lobby
+├── physics.js / carBuilder.js  # Vehicle build aggregation & gear/RPM/traction simulation
+├── dyno.js / balance.js        # Dyno curve generator & quarter-mile balance simulator
+├── aiRivals.js                 # 10 AI rivals & wager difficulty scaling profiles
+├── crates.js / pixelArt.js     # Procedural pixel-art cars, engines, turbos & crate rolls
+├── barnFinds.js                # 6 Barnfind restoration definitions
+├── partsAssembly.js            # 6 Multi-Piece Masterwork workbench kits
+├── chassis.js / cosmetics.js   # Chassis upgrades, body styles, spoilers & underglow
+├── pinkSlip.js / sponsors.js   # Pink Slip bosses, wheel styles & sponsor contracts
+├── raceTrack.js / raceHud.js   # Parallax track renderer, Christmas tree, FX & telemetry HUD
+├── touchControls.js            # Mobile-first & mouse pedal/paddle layout
+├── engineAudio.js / sfx.js     # Web Audio procedural engine & UI/race SFX synthesis
+├── save.js / db.js             # IndexedDB persistence with automatic save validation
+├── achievements.js             # Standard & hidden achievements
+├── dailyChallenges.js          # Daily rotating challenge system
+└── tests/
+    └── run-tests.mjs           # Automated Node.js unit & integrity test suite
 ```
 
-## 🚀 Running the Game
+---
 
-The game requires a local HTTP server - it won't work with `file://` URLs due to ES module loading.
+## 🚀 Running Locally & Testing
 
-### Option 1: One-Click Launch (Windows, No Terminal)
-Double-click **`Launch Game.vbs`** in the Game folder. This starts a silent background server and automatically opens your browser to the game. No terminal window appears.
+Because the game uses native ES modules, serve it over HTTP (not `file://`):
 
-To stop the server, double-click **`Stop Game.bat`**.
-
-> **Note:** Requires Python installed. The launcher uses `pythonw.exe` (windowless Python) to run a built-in HTTP server.
-
-### Option 2: One-Click Launch (Batch Alternative)
-Double-click **`Launch Game.bat`** - same as above but uses a `.bat` file. A terminal window will briefly flash then close.
-
-### Option 3: Python (Manual)
 ```bash
-cd Game
-python -m http.server 8000
-```
-Then open `http://localhost:8000` in your browser.
+# Option 1: Python
+python3 -m http.server 8000
 
-### Option 4: Node.js (Manual)
-```bash
-cd Game
+# Option 2: Node.js
 npx http-server -p 8080
 ```
-Then open `http://localhost:8080` in your browser.
 
-**Supported Browsers**: Chrome, Edge, Firefox (modern versions)
+Then open `http://localhost:8000` (or `:8080`) in any modern browser.
 
-## 📈 Balance Simulation
+### Run Automated Tests
+```bash
+node --test tests/run-tests.mjs
+```
 
-The `balance.js` script simulates quarter-mile races for different car builds to help balance the game:
-
+### Run Quarter-Mile Balance Simulator
 ```bash
 node balance.js
 ```
 
-This prints a table comparing stock vs. fully upgraded car times.
-
-## 🔧 Upgrades & Parts
-
-The `data/parts.json` file defines all available upgrades:
-
-- **Engine Internal** - Pistons, crankshafts, camshafts
-- **Forced Induction** - Turbochargers and superchargers
-- **Transmission** - Gears and final drive ratios
-- **Tires** - Grip and traction upgrades
-- **Brakes** - Stopping power
-- **Nitrous** - Nitrous oxide systems
-- **Weight Reduction** - Lightweight components
-
-Stat modifiers use multipliers (e.g., `{"power": 0.05}` for +5% power) or absolute values (e.g., `{"weight": -100}`).
-
-## 🛠️ Extending the Game
-
-### Adding New Parts
-1. Edit `data/parts.json` to add new parts with stats and pricing
-2. The garage will automatically recognize new parts
-
-### Modifying Physics
-- The `CarPhysics` class in `physics.js` handles all car physics
-- Adjust gear ratios, torque curves, and top speed calculations
-
-### Adding Visual Effects
-- `raceTrack.js` contains all track rendering and particle effects
-- Add new effects in the `update()` method for frame-by-frame animation
-
-### Creating New Scenes
-- Extend `Phaser.Scene` and add to `main.js` scene registration
-- Follow the pattern of existing scenes like `GarageScene.js`
-
-### Adding Achievements
-- Edit `achievements.js` to add new achievement definitions
-- Use `gameState.checkAchievement()` in RaceScene to trigger unlocks
-
-## 🎉 Credits
-
-- **Phaser 4** - The game engine powering this project
-- **Google Fonts** - Russo One and Orbitron racing fonts
-- **Author** - Built with love for drag racing fans
+---
 
 ## 📄 License
 
-This project is open source under the **MIT License**. Feel free to modify and redistribute.
+Open source under the **MIT License**.
