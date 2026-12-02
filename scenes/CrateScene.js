@@ -2,7 +2,8 @@
 // Pixel Car Racer-style Engine Swap & Turbo Mystery Crate opening scene.
 
 import * as save from '../save.js';
-import { CRATE_TIERS, RARITY_COLORS, rollCrateDrop, getCrateEnginesCatalog } from '../crates.js';
+import { CRATE_TIERS, RARITY_COLORS, rollCrateDrop, getCrateEnginesCatalog, getCrateExclusiveEngines } from '../crates.js';
+import { rollRandomSalvagePiece } from '../partsAssembly.js';
 import { registerCorePixelArt } from '../pixelArt.js';
 import SFX from '../sfx.js';
 
@@ -52,8 +53,10 @@ export default class CrateScene extends Phaser.Scene {
       fontSize: '14px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#22c55e'
     }).setOrigin(1, 0.5);
 
-    this.add.text(cx, 74, 'ALL 52 REAL-WORLD ENGINES AVAILABLE AS PIXEL CRATE ENGINES!', {
-      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8'
+    const totalEng = this.parts?.engines?.length || 70;
+    const exclCount = getCrateExclusiveEngines(this.parts).length;
+    this.add.text(cx, 74, `${totalEng} REAL ENGINES  •  ${exclCount} CRATE-EXCLUSIVE LEGENDS  •  BONUS SALVAGE PIECES!`, {
+      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15'
     }).setOrigin(0.5);
 
     // Render 3 Crate Tier Cards
@@ -204,6 +207,11 @@ export default class CrateScene extends Phaser.Scene {
           fontSize: '8px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#0a0f1d',
           backgroundColor: '#22c55e', padding: { x: 4, y: 2 }
         }).setOrigin(1, 0));
+      } else if (eng.crateOnly) {
+        modal.add(this.add.text(ex + cellW / 2 - 12, ey - cellH / 2 + 12, 'CRATE ONLY', {
+          fontSize: '8px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#0a0f1d',
+          backgroundColor: '#facc15', padding: { x: 4, y: 2 }
+        }).setOrigin(1, 0));
       }
     });
 
@@ -280,12 +288,12 @@ export default class CrateScene extends Phaser.Scene {
       repeat: 5,
       onComplete: () => {
         animCrate.destroy();
-        this.showDropReveal(modal, drop, cx, cy);
+        this.showDropReveal(modal, drop, cx, cy, tier);
       }
     });
   }
 
-  showDropReveal(modal, drop, cx, cy) {
+  showDropReveal(modal, drop, cx, cy, tier = null) {
     const rarityColor = RARITY_COLORS[drop.rarity] || '#38bdf8';
     const rarityHex = parseInt(rarityColor.slice(1), 16);
 
@@ -331,6 +339,17 @@ export default class CrateScene extends Phaser.Scene {
     } else if (drop.type === 'cash') {
       save.addMoney(drop.item.amount);
     }
+
+    // Bonus Multi-Piece Salvage Part drop (55% Street, 80% Pro, 100% Hyper)
+    const pieceChance = tier?.id === 'hyper' ? 1.0 : tier?.id === 'pro' ? 0.8 : 0.55;
+    let bonusPiece = null;
+    if (Math.random() < pieceChance) {
+      bonusPiece = rollRandomSalvagePiece(save.getAssemblyPieces(), save.getCompletedAssemblyIds());
+      if (bonusPiece) {
+        save.addAssemblyPiece(bonusPiece.kit.id, bonusPiece.piece.id);
+      }
+    }
+
     this.moneyText.setText(`$${save.getMoney().toLocaleString()}`);
 
     if (this.sfx) {
@@ -346,8 +365,9 @@ export default class CrateScene extends Phaser.Scene {
     panel.strokeRoundedRect(cx - 230, cy - 170, 460, 340, 12);
     modal.add(panel);
 
-    modal.add(this.add.text(cx, cy - 140, `${drop.rarity.toUpperCase()} DROP!`, {
-      fontSize: '20px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: rarityColor
+    const dropTitle = drop.crateOnly ? `★ CRATE-EXCLUSIVE ${drop.rarity.toUpperCase()}!` : `${drop.rarity.toUpperCase()} DROP!`;
+    modal.add(this.add.text(cx, cy - 140, dropTitle, {
+      fontSize: drop.crateOnly ? '17px' : '20px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: rarityColor
     }).setOrigin(0.5));
 
     // Pixel-art reward sprite
@@ -362,13 +382,19 @@ export default class CrateScene extends Phaser.Scene {
       ease: 'Sine.easeInOut'
     });
 
-    modal.add(this.add.text(cx, cy + 32, drop.label, {
+    modal.add(this.add.text(cx, cy + 28, drop.label, {
       fontSize: '18px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff'
     }).setOrigin(0.5));
 
-    modal.add(this.add.text(cx, cy + 58, duplicateRefund > 0 ? `Already owned — refunded $${duplicateRefund.toLocaleString()}!` : drop.sublabel, {
+    modal.add(this.add.text(cx, cy + 54, duplicateRefund > 0 ? `Already owned — refunded $${duplicateRefund.toLocaleString()}!` : drop.sublabel, {
       fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', color: duplicateRefund > 0 ? '#22c55e' : '#94a3b8'
     }).setOrigin(0.5));
+
+    if (bonusPiece) {
+      modal.add(this.add.text(cx, cy + 80, `🔧 BONUS PIECE: ${bonusPiece.piece.name} (${bonusPiece.ownedCount + 1}/${bonusPiece.totalPieces})`, {
+        fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#38bdf8'
+      }).setOrigin(0.5));
+    }
 
     // Optional instant-equip button for engines & turbos
     let btnOffsetX = 0;

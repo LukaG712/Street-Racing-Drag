@@ -18,6 +18,8 @@ import {
 import { CHASSIS_UPGRADES, BODY_STYLES } from '../chassis.js';
 import { WHEEL_STYLES, getWheelById } from '../pinkSlip.js';
 import { SPOILER_STYLES, UNDERGLOW_COLORS, getUnderglowById } from '../cosmetics.js';
+import { BARN_FINDS, getRestorationStageLabel } from '../barnFinds.js';
+import { MULTI_PIECE_PARTS } from '../partsAssembly.js';
 import SFX from '../sfx.js';
 
 const ALL_SLOTS = [
@@ -275,7 +277,16 @@ export default class GarageScene extends Phaser.Scene {
     const tuning = save.getCarTuning(carId);
     const chassisId = save.getCarChassis(carId);
 
-    const stats = buildCar(this.parts, carDef.id, engine.id, upgrades, tuning, health, chassisId);
+    const stats = buildCar(
+      this.parts,
+      carDef.id,
+      engine.id,
+      upgrades,
+      tuning,
+      health,
+      chassisId,
+      save.getCompletedAssemblyIds()
+    );
     stats.turbo = turbo;
 
     const turboMult = turbo ? turbo.powerMultiplier : 1;
@@ -648,22 +659,25 @@ export default class GarageScene extends Phaser.Scene {
       return [
         { id: 'all',        label: 'ALL (16)' },
         { id: 'engine',     label: 'ENGINE' },
-        { id: 'drivetrain', label: 'DRIVETRAIN' },
-        { id: 'chassis',    label: 'GRIP & NOS' },
+        { id: 'drivetrain', label: 'DRIVE' },
+        { id: 'chassis',    label: 'GRIP' },
+        { id: 'workbench',  label: 'WORKBENCH' },
       ];
     }
     if (tabId === 'power') {
       return [
-        { id: 'engines', label: 'ENGINES' },
-        { id: 'owned',   label: 'MY ENGINES' },
-        { id: 'turbos',  label: 'TURBOS (6)' },
+        { id: 'engines',   label: 'ENGINES' },
+        { id: 'crateonly', label: 'CRATE ONLY' },
+        { id: 'owned',     label: 'MY ENGINES' },
+        { id: 'turbos',    label: 'TURBOS (6)' },
       ];
     }
     if (tabId === 'cars') {
       const ownedCount = save.getOwnedCarIds().length;
       return [
-        { id: 'all',   label: `SHOWROOM (${this.parts.cars.length})` },
-        { id: 'owned', label: `MY GARAGE (${ownedCount})` },
+        { id: 'all',       label: `SHOWROOM (${this.parts.cars.length})` },
+        { id: 'owned',     label: `MY GARAGE (${ownedCount})` },
+        { id: 'barnfinds', label: `BARNFINDS (${BARN_FINDS.length})` },
       ];
     }
     if (tabId === 'style') {
@@ -697,7 +711,7 @@ export default class GarageScene extends Phaser.Scene {
     const opts = this.getSubTabOptions(this.activeTab);
     const activeSub = this.subTab[this.activeTab] || opts[0].id;
     const pad = 8;
-    const gap = 6;
+    const gap = 5;
     const btnW = Math.floor((subTabs.w - pad * 2 - gap * (opts.length - 1)) / opts.length);
     const btnH = subTabs.h - 10;
     const btnY = subTabs.y + 5;
@@ -705,19 +719,22 @@ export default class GarageScene extends Phaser.Scene {
     opts.forEach((opt, idx) => {
       const bx = subTabs.x + pad + idx * (btnW + gap);
       const selected = activeSub === opt.id;
+      const isSpecial = opt.id === 'workbench' || opt.id === 'crateonly' || opt.id === 'barnfinds';
+      const borderCol = selected ? (isSpecial ? 0xfacc15 : 0x38bdf8) : (isSpecial ? 0x4338ca : 0x1e293b);
+      const fillCol = selected ? (isSpecial ? 0x2e1f4d : 0x17294a) : 0x0b1222;
       const g = this.add.graphics();
-      g.fillStyle(selected ? 0x17294a : 0x0b1222, 1);
+      g.fillStyle(fillCol, 1);
       g.fillRoundedRect(bx, btnY, btnW, btnH, 6);
-      g.lineStyle(1.5, selected ? 0x38bdf8 : 0x1e293b, 1);
+      g.lineStyle(1.5, borderCol, 1);
       g.strokeRoundedRect(bx, btnY, btnW, btnH, 6);
 
       const hit = this.add.rectangle(bx + btnW / 2, btnY + btnH / 2, btnW, btnH, 0x000000, 0)
         .setInteractive({ useHandCursor: true });
       const txt = this.add.text(bx + btnW / 2, btnY + btnH / 2, opt.label, {
-        fontSize: this.layout.isMobile ? '10px' : '11px',
+        fontSize: this.layout.isMobile ? (opts.length >= 5 ? '8.5px' : '9.5px') : '11px',
         fontFamily: '"Chakra Petch", sans-serif',
         fontStyle: 'bold',
-        color: selected ? '#ffffff' : '#94a3b8',
+        color: selected ? '#ffffff' : (isSpecial ? '#facc15' : '#94a3b8'),
       }).setOrigin(0.5);
 
       hit.on('pointerdown', () => {
@@ -896,10 +913,14 @@ export default class GarageScene extends Phaser.Scene {
     this.setScrollY(prevScroll);
   }
 
-  // --- TAB 1: PERFORMANCE PARTS SHOP (16 SLOTS, 108 PARTS) ---
+  // --- TAB 1: PERFORMANCE PARTS SHOP (16 SLOTS, 108 PARTS + MULTI-PIECE WORKBENCH) ---
   renderPartsTab(x, startY, w) {
     const carId = getCurrentCarId();
     const filter = this.subTab.parts || 'all';
+    if (filter === 'workbench') {
+      return this.renderWorkbenchSubTab(x, startY, w);
+    }
+
     const ownedUpgrades = save.getOwnedUpgradeIds();
     const money = save.getMoney();
 
@@ -987,7 +1008,199 @@ export default class GarageScene extends Phaser.Scene {
     return y;
   }
 
-  // --- TAB 2: POWERTRAIN (ENGINES & TURBOS) ---
+  // --- MULTI-PIECE PARTS ASSEMBLY WORKBENCH ---
+  renderWorkbenchSubTab(x, startY, w) {
+    const ownedMap = save.getAssemblyPieces();
+    const workStepsMap = save.getAssemblyWorkSteps();
+    const completedIds = save.getCompletedAssemblyIds();
+    const money = save.getMoney();
+    let y = startY;
+
+    // Intro Banner
+    const bannerH = 54;
+    const bgB = this.add.graphics();
+    bgB.fillGradientStyle(0x172554, 0x1e1b4b, 0x0f172a, 0x1e1b4b, 0.96);
+    bgB.fillRoundedRect(x, y, w, bannerH, 10);
+    bgB.lineStyle(1.4, 0x38bdf8, 0.85);
+    bgB.strokeRoundedRect(x, y, w, bannerH, 10);
+    this.scrollContainer.add(bgB);
+
+    this.scrollContainer.add(this.add.text(x + 12, y + 17, `🔧 MASTERWORK WORKBENCH  (${completedIds.length}/${MULTI_PIECE_PARTS.length} BUILT)`, {
+      fontSize: '12px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15',
+    }).setOrigin(0, 0.5));
+    this.scrollContainer.add(this.add.text(x + 12, y + 37, 'Collect salvage pieces from Races, Crates, or scrap buys — then machine & assemble!', {
+      fontSize: '9.5px', fontFamily: '"Chakra Petch", sans-serif', color: '#cbd5e1',
+      wordWrap: { width: w - 24 },
+    }).setOrigin(0, 0.5));
+    y += bannerH + 10;
+
+    MULTI_PIECE_PARTS.forEach((kit) => {
+      const ownedPieces = Array.isArray(ownedMap[kit.id]) ? ownedMap[kit.id] : [];
+      const workDone = Number(workStepsMap[kit.id]) || 0;
+      const isCompleted = completedIds.includes(kit.id);
+      const allPiecesOwned = kit.pieces.every((p) => ownedPieces.includes(p.id));
+      const accentInt = Phaser.Display.Color.HexStringToColor(kit.accentColor || '#38bdf8').color;
+
+      const cols = 2;
+      const pieceRows = Math.ceil(kit.pieces.length / cols);
+      const chipH = 30;
+      const chipGap = 6;
+      const chipsBlockH = pieceRows * (chipH + chipGap);
+      const footerH = isCompleted ? 34 : (allPiecesOwned ? 56 : 36);
+      const cardH = 54 + chipsBlockH + footerH + 8;
+
+      const g = this.add.graphics();
+      g.fillStyle(isCompleted ? 0x091d17 : 0x0c1428, 0.96);
+      g.fillRoundedRect(x, y, w, cardH, 10);
+      g.lineStyle(1.5, isCompleted ? 0x22c55e : (allPiecesOwned ? 0xfacc15 : 0x1e293b), 1);
+      g.strokeRoundedRect(x, y, w, cardH, 10);
+      g.fillStyle(isCompleted ? 0x22c55e : accentInt, 0.95);
+      g.fillRoundedRect(x + 2, y + 8, 4, cardH - 16, 2);
+      this.scrollContainer.add(g);
+
+      // Header row: Category + Kit Name + Bonus pill
+      this.scrollContainer.add(this.add.text(x + 14, y + 15, `${kit.category}  •  ${kit.bonusLabel}`, {
+        fontSize: '9.5px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold',
+        color: isCompleted ? '#22c55e' : kit.accentColor,
+      }).setOrigin(0, 0.5));
+
+      const statusBadge = isCompleted
+        ? '✓ ACTIVE'
+        : allPiecesOwned
+          ? `WORK ${workDone}/${kit.workSteps.length}`
+          : `PIECES ${ownedPieces.length}/${kit.pieces.length}`;
+      this.scrollContainer.add(this.add.text(x + w - 12, y + 15, statusBadge, {
+        fontSize: '9.5px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold',
+        color: isCompleted ? '#22c55e' : (allPiecesOwned ? '#facc15' : '#94a3b8'),
+      }).setOrigin(1, 0.5));
+
+      this.scrollContainer.add(this.add.text(x + 14, y + 34, kit.name, {
+        fontSize: '13.5px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#ffffff',
+      }).setOrigin(0, 0.5));
+
+      // Piece checklist chips (tap missing piece to buy salvage scrap!)
+      const chipStartY = y + 48;
+      const chipPadX = 12;
+      const chipW = Math.floor((w - chipPadX * 2 - chipGap * (cols - 1)) / cols);
+
+      kit.pieces.forEach((piece, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const cx = x + chipPadX + col * (chipW + chipGap);
+        const cy = chipStartY + row * (chipH + chipGap);
+        const hasPiece = isCompleted || ownedPieces.includes(piece.id);
+        const canBuy = money >= piece.scrapPrice;
+
+        const cg = this.add.graphics();
+        cg.fillStyle(hasPiece ? 0x0b2520 : 0x111a2e, 0.96);
+        cg.fillRoundedRect(cx, cy, chipW, chipH, 6);
+        cg.lineStyle(1, hasPiece ? 0x22c55e : (canBuy ? 0x38bdf8 : 0x334155), 0.9);
+        cg.strokeRoundedRect(cx, cy, chipW, chipH, 6);
+        this.scrollContainer.add(cg);
+
+        const labelStr = hasPiece
+          ? `✓ ${piece.name}`
+          : `+ ${piece.name}`;
+        this.scrollContainer.add(this.add.text(cx + 7, cy + chipH / 2, labelStr, {
+          fontSize: '9px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+          color: hasPiece ? '#86efac' : '#e2e8f0',
+        }).setOrigin(0, 0.5));
+
+        if (!hasPiece) {
+          this.scrollContainer.add(this.add.text(cx + chipW - 6, cy + chipH / 2, `$${piece.scrapPrice.toLocaleString()}`, {
+            fontSize: '8.5px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold',
+            color: canBuy ? '#facc15' : '#ef4444',
+          }).setOrigin(1, 0.5));
+
+          const hit = this.add.rectangle(cx + chipW / 2, cy + chipH / 2, chipW, chipH, 0x000000, 0);
+          this.bindScrollTap(hit, () => {
+            const curMoney = save.getMoney();
+            if (curMoney < piece.scrapPrice) {
+              if (this.sfx) this.sfx.error();
+              this.showNotification(`Need $${piece.scrapPrice.toLocaleString()} for ${piece.name} (or win races/crates!)`, '#ef4444');
+              return;
+            }
+            save.setMoney(curMoney - piece.scrapPrice);
+            save.addAssemblyPiece(kit.id, piece.id);
+            if (this.sfx) this.sfx.installPart();
+            this.showNotification(`Salvaged ${piece.name}!`, '#38bdf8');
+            this.refreshAllDisplays(false);
+            this.renderActiveTabContent(false);
+          });
+          this.scrollContainer.add(hit);
+        }
+      });
+
+      // Footer: Workshop build steps OR completion badge OR salvage hint
+      const footY = chipStartY + chipsBlockH + 4;
+      if (isCompleted) {
+        this.scrollContainer.add(this.add.text(x + 14, footY + 14, '✓ MASTERWORK COMPLETE — PERMANENT BONUS ACTIVE ON ALL CARS', {
+          fontSize: '9.5px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#22c55e',
+        }).setOrigin(0, 0.5));
+      } else if (allPiecesOwned) {
+        const nextStep = kit.workSteps[workDone] || kit.workSteps[kit.workSteps.length - 1];
+        const isFinalStep = workDone + 1 >= kit.workSteps.length;
+        const canAffordWork = money >= nextStep.cost;
+        const btnW = 104;
+
+        // Progress bar for work steps
+        const barW = w - btnW - 36;
+        const bgBar = this.add.graphics();
+        bgBar.fillStyle(0x111a2e, 1);
+        bgBar.fillRoundedRect(x + 14, footY + 34, barW, 7, 3);
+        const fillRatio = workDone / kit.workSteps.length;
+        if (fillRatio > 0) {
+          bgBar.fillStyle(0xfacc15, 0.95);
+          bgBar.fillRoundedRect(x + 14, footY + 34, Math.max(8, Math.round(barW * fillRatio)), 7, 3);
+        }
+        this.scrollContainer.add(bgBar);
+
+        this.scrollContainer.add(this.add.text(x + 14, footY + 14, `STEP ${workDone + 1}/${kit.workSteps.length}: ${nextStep.label}`, {
+          fontSize: '10.5px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15',
+          wordWrap: { width: barW },
+        }).setOrigin(0, 0.5));
+
+        const actLabel = isFinalStep
+          ? `FINISH\n$${nextStep.cost.toLocaleString()}`
+          : `WORK\n$${nextStep.cost.toLocaleString()}`;
+        const fill = canAffordWork ? (isFinalStep ? 0x16a34a : 0xd97706) : 0x1e293b;
+        const border = canAffordWork ? (isFinalStep ? 0x4ade80 : 0xfacc15) : 0x475569;
+
+        this.addScrollActionButton(x + w - btnW - 10, footY + 4, btnW, 42, actLabel, canAffordWork ? '#ffffff' : '#ef4444', fill, border, () => {
+          const curMoney = save.getMoney();
+          if (curMoney < nextStep.cost) {
+            if (this.sfx) this.sfx.error();
+            this.showNotification(`Need $${nextStep.cost.toLocaleString()} for ${nextStep.label}`, '#ef4444');
+            return;
+          }
+          save.setMoney(curMoney - nextStep.cost);
+          save.advanceAssemblyWorkStep(kit.id, kit.workSteps.length);
+          if (workDone + 1 >= kit.workSteps.length) {
+            save.completeAssemblyPart(kit.id);
+            if (this.sfx) this.sfx.achievement();
+            this.showNotification(`★ ${kit.name} BUILT! ${kit.bonusLabel} active on ALL cars!`, '#22c55e');
+          } else {
+            if (this.sfx) this.sfx.installPart();
+            this.showNotification(`Completed: ${nextStep.label}`, '#facc15');
+          }
+          this.refreshAllDisplays(false);
+          this.renderActiveTabContent(false);
+        });
+      } else {
+        const missingCount = kit.pieces.length - ownedPieces.length;
+        this.scrollContainer.add(this.add.text(x + 14, footY + 14, `Need ${missingCount} more piece${missingCount > 1 ? 's' : ''} — tap a piece above to buy scrap, or win races & crates`, {
+          fontSize: '9px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8',
+          wordWrap: { width: w - 28 },
+        }).setOrigin(0, 0.5));
+      }
+
+      y += cardH + 10;
+    });
+
+    return y;
+  }
+
+  // --- TAB 2: POWERTRAIN (ENGINES, CRATE-EXCLUSIVES & TURBOS) ---
   renderPowertrainTab(x, startY, w) {
     const carId = getCurrentCarId();
     const sub = this.subTab.power || 'engines';
@@ -1077,11 +1290,16 @@ export default class GarageScene extends Phaser.Scene {
       return y;
     }
 
-    // ENGINES (all compatible or owned-only)
+    // ENGINES (all compatible, crate-only legends, or owned-only)
     const ownedEngines = save.getOwnedEngineIds();
     const installedId = save.getInstalledEngineForCar(carId);
+    const totalEngines = this.parts.engines.length;
+    const crateExclusiveCount = this.parts.engines.filter((e) => e.crateOnly).length;
+
     let engines = this.parts.engines.filter((e) => !e.compatible_cars || e.compatible_cars.includes(carId));
-    if (sub === 'owned') {
+    if (sub === 'crateonly') {
+      engines = this.parts.engines.filter((e) => e.crateOnly);
+    } else if (sub === 'owned') {
       engines = engines.filter((e) => ownedEngines.includes(e.id));
     }
     engines.sort((a, b) => {
@@ -1094,18 +1312,21 @@ export default class GarageScene extends Phaser.Scene {
     });
 
     // Crate Engine Promo Banner
-    const bannerH = 48;
+    const bannerH = 50;
     const bgB = this.add.graphics();
     bgB.fillGradientStyle(0x2e1065, 0x1e1b4b, 0x1e1b4b, 0x0f172a, 0.96);
     bgB.fillRoundedRect(x, y, w, bannerH, 9);
-    bgB.lineStyle(1.2, 0x818cf8, 0.9);
+    bgB.lineStyle(1.4, 0xfacc15, 0.85);
     bgB.strokeRoundedRect(x, y, w, bannerH, 9);
     this.scrollContainer.add(bgB);
 
-    this.scrollContainer.add(this.add.text(x + 14, y + bannerH / 2, '📦 CRATE ENGINES — Roll rare Legendary V8 & V12 blocks!', {
-      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#e0e7ff',
+    this.scrollContainer.add(this.add.text(x + 12, y + 16, `📦 ${totalEngines} REAL ENGINES • ${crateExclusiveCount} CRATE-EXCLUSIVE LEGENDS`, {
+      fontSize: '10.5px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15',
     }).setOrigin(0, 0.5));
-    this.addScrollActionButton(x + w - 92, y + 7, 82, 34, 'OPEN', '#ffffff', 0x4f46e5, 0xa5b4fc, () => {
+    this.scrollContainer.add(this.add.text(x + 12, y + 35, 'Rare Crate-Only blocks cannot be bought — pull them from Crates!', {
+      fontSize: '9.5px', fontFamily: '"Chakra Petch", sans-serif', color: '#e0e7ff',
+    }).setOrigin(0, 0.5));
+    this.addScrollActionButton(x + w - 90, y + 8, 80, 34, 'CRATES', '#ffffff', 0x6d28d9, 0xc4b5fd, () => {
       if (this.sfx) this.sfx.click();
       this.scene.start('CrateScene');
     });
@@ -1119,17 +1340,22 @@ export default class GarageScene extends Phaser.Scene {
     }
 
     engines.forEach((eng) => {
-      const cardH = 72;
+      const cardH = eng.crateOnly ? 78 : 72;
       const owned = ownedEngines.includes(eng.id);
       const installed = installedId === eng.id;
+      const isCrateLocked = Boolean(eng.crateOnly && !owned);
       const cost = owned ? 200 : eng.price;
       const canAfford = money >= cost;
 
       const g = this.add.graphics();
-      g.fillStyle(installed ? 0x162238 : 0x0c1428, 0.96);
+      g.fillStyle(installed ? 0x162238 : (eng.crateOnly ? 0x1a1033 : 0x0c1428), 0.96);
       g.fillRoundedRect(x, y, w, cardH, 10);
-      g.lineStyle(1.5, installed ? 0xfacc15 : 0x1e293b, 1);
+      g.lineStyle(1.5, installed ? 0xfacc15 : (eng.crateOnly ? 0xa855f7 : 0x1e293b), 1);
       g.strokeRoundedRect(x, y, w, cardH, 10);
+      if (eng.crateOnly) {
+        g.fillStyle(0xfacc15, 0.95);
+        g.fillRoundedRect(x + 2, y + 8, 4, cardH - 16, 2);
+      }
       this.scrollContainer.add(g);
 
       const iconKey = getEngineSpriteKey(eng);
@@ -1137,38 +1363,60 @@ export default class GarageScene extends Phaser.Scene {
         this.scrollContainer.add(this.add.image(x + 36, y + cardH / 2, iconKey).setScale(0.92));
       }
 
+      if (eng.crateOnly) {
+        this.scrollContainer.add(this.add.text(x + 70, y + 13, owned ? '★ CRATE EXCLUSIVE • UNLOCKED' : '★ CRATE EXCLUSIVE • DROP ONLY', {
+          fontSize: '8.5px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold',
+          color: owned ? '#22c55e' : '#facc15',
+        }).setOrigin(0, 0.5));
+      }
+
       const typeBadge = eng.type ? `[${eng.type}] ` : '';
-      this.scrollContainer.add(this.add.text(x + 70, y + 21, `${typeBadge}${eng.name}`, {
+      const nameY = eng.crateOnly ? y + 32 : y + 21;
+      const specY = eng.crateOnly ? y + 57 : y + 48;
+      this.scrollContainer.add(this.add.text(x + 70, nameY, `${typeBadge}${eng.name}`, {
         fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
         color: installed ? '#facc15' : '#ffffff',
         wordWrap: { width: w - 196 },
       }).setOrigin(0, 0.5));
 
-      this.scrollContainer.add(this.add.text(x + 70, y + 48, `${eng.power} HP  •  ${eng.torque} Nm  •  ${eng.redline} RPM`, {
+      this.scrollContainer.add(this.add.text(x + 70, specY, `${eng.power} HP  •  ${eng.torque} Nm  •  ${eng.redline} RPM`, {
         fontSize: '10px', fontFamily: '"JetBrains Mono", monospace', color: '#94a3b8',
       }).setOrigin(0, 0.5));
 
-      const label = installed ? 'EQUIPPED' : owned ? 'SWAP\n$200' : `BUY\n$${eng.price.toLocaleString()}`;
-      const fill = installed ? 0x1e293b : owned ? 0x0284c7 : canAfford ? 0x047857 : 0x1e293b;
-      const border = installed ? 0x475569 : owned ? 0x38bdf8 : canAfford ? 0x22c55e : 0x475569;
-      const color = installed ? '#facc15' : canAfford ? '#ffffff' : '#ef4444';
+      if (isCrateLocked) {
+        this.addScrollActionButton(x + w - 116, y + 17, 106, 44, '🔒 CRATE\nONLY', '#facc15', 0x3b0764, 0xc084fc, () => {
+          if (this.sfx) this.sfx.click();
+          this.showNotification(`${eng.name} is Crate-Exclusive! Opening Crates...`, '#c084fc');
+          this.scene.start('CrateScene');
+        });
+      } else {
+        const label = installed ? 'EQUIPPED' : owned ? 'SWAP\n$200' : `BUY\n$${eng.price.toLocaleString()}`;
+        const fill = installed ? 0x1e293b : owned ? 0x0284c7 : canAfford ? 0x047857 : 0x1e293b;
+        const border = installed ? 0x475569 : owned ? 0x38bdf8 : canAfford ? 0x22c55e : 0x475569;
+        const color = installed ? '#facc15' : canAfford ? '#ffffff' : '#ef4444';
 
-      this.addScrollActionButton(x + w - 116, y + 14, 106, 44, label, color, fill, border, () => {
-        if (installed) return;
-        const curMoney = save.getMoney();
-        if (curMoney < cost) {
-          if (this.sfx) this.sfx.error();
-          this.showNotification(`Need $${cost.toLocaleString()} for ${eng.name}`, '#ef4444');
-          return;
-        }
-        save.setMoney(curMoney - cost);
-        if (!owned) save.addOwnedEngine(eng.id);
-        save.setInstalledEngineForCar(carId, eng.id);
-        if (this.sfx) this.sfx.purchase();
-        this.showNotification(`Installed ${eng.name}!`, '#22c55e');
-        this.refreshAllDisplays(false);
-        this.renderActiveTabContent(false);
-      });
+        this.addScrollActionButton(x + w - 116, y + (eng.crateOnly ? 17 : 14), 106, 44, label, color, fill, border, () => {
+          if (installed) return;
+          if (eng.crateOnly && !owned) {
+            if (this.sfx) this.sfx.error();
+            this.showNotification(`${eng.name} can only be won from Crates!`, '#c084fc');
+            return;
+          }
+          const curMoney = save.getMoney();
+          if (curMoney < cost) {
+            if (this.sfx) this.sfx.error();
+            this.showNotification(`Need $${cost.toLocaleString()} for ${eng.name}`, '#ef4444');
+            return;
+          }
+          save.setMoney(curMoney - cost);
+          if (!owned) save.addOwnedEngine(eng.id);
+          save.setInstalledEngineForCar(carId, eng.id);
+          if (this.sfx) this.sfx.purchase();
+          this.showNotification(`Installed ${eng.name}!`, '#22c55e');
+          this.refreshAllDisplays(false);
+          this.renderActiveTabContent(false);
+        });
+      }
 
       y += cardH + 8;
     });
@@ -1176,12 +1424,16 @@ export default class GarageScene extends Phaser.Scene {
     return y;
   }
 
-  // --- TAB 3: CAR SHOWROOM & MY GARAGE (15 CARS) ---
+  // --- TAB 3: CAR SHOWROOM, MY GARAGE & BARNFINDS ---
   renderShowroomTab(x, startY, w) {
     const ownedCars = save.getOwnedCarIds();
     const activeCarId = getCurrentCarId();
     const money = save.getMoney();
     const sub = this.subTab.cars || 'all';
+    if (sub === 'barnfinds') {
+      return this.renderBarnFindsSubTab(x, startY, w);
+    }
+
     const cars = sub === 'owned'
       ? this.parts.cars.filter((c) => ownedCars.includes(c.id))
       : this.parts.cars;
@@ -1261,6 +1513,229 @@ export default class GarageScene extends Phaser.Scene {
       }
 
       y += cardH + 8;
+    });
+
+    return y;
+  }
+
+  // --- BARNFINDS: DISCOVER & RESTORE ABANDONED CLASSICS ---
+  renderBarnFindsSubTab(x, startY, w) {
+    const barnState = save.getBarnFindsState();
+    const money = save.getMoney();
+    const rep = save.getReputation();
+    const activeCarId = getCurrentCarId();
+    const restoredCount = BARN_FINDS.filter((b) => barnState[b.id]?.claimed).length;
+    let y = startY;
+
+    // Intro Banner
+    const bannerH = 54;
+    const bgB = this.add.graphics();
+    bgB.fillGradientStyle(0x451a03, 0x29150b, 0x1c1917, 0x0f172a, 0.96);
+    bgB.fillRoundedRect(x, y, w, bannerH, 10);
+    bgB.lineStyle(1.4, 0xf59e0b, 0.9);
+    bgB.strokeRoundedRect(x, y, w, bannerH, 10);
+    this.scrollContainer.add(bgB);
+
+    this.scrollContainer.add(this.add.text(x + 12, y + 17, `🏚️ BARNFINDS RESTORATION  (${restoredCount}/${BARN_FINDS.length} RESTORED)`, {
+      fontSize: '12px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15',
+    }).setOrigin(0, 0.5));
+    this.scrollContainer.add(this.add.text(x + 12, y + 37, 'Scout dusty classic shells, restore them in 4 stages, and claim custom cars + engines!', {
+      fontSize: '9.5px', fontFamily: '"Chakra Petch", sans-serif', color: '#fed7aa',
+      wordWrap: { width: w - 24 },
+    }).setOrigin(0, 0.5));
+    y += bannerH + 10;
+
+    BARN_FINDS.forEach((barn) => {
+      const st = barnState[barn.id] || { discovered: false, stage: 0, claimed: false };
+      const totalSteps = barn.steps.length;
+      const stage = Math.min(totalSteps, Number(st.stage) || 0);
+      const isDiscovered = Boolean(st.discovered);
+      const isClaimed = Boolean(st.claimed);
+      const isReadyToClaim = isDiscovered && stage >= totalSteps && !isClaimed;
+      const rewardEng = this.parts.engines.find((e) => e.id === barn.rewardEngineId);
+      const accentInt = Phaser.Display.Color.HexStringToColor(barn.accentColor || '#f59e0b').color;
+
+      const cardH = 122;
+      const g = this.add.graphics();
+      g.fillStyle(isClaimed ? 0x091d17 : (isReadyToClaim ? 0x1e1b0a : 0x0c1428), 0.96);
+      g.fillRoundedRect(x, y, w, cardH, 10);
+      g.lineStyle(1.5, isClaimed ? 0x22c55e : (isReadyToClaim ? 0xfacc15 : (isDiscovered ? accentInt : 0x1e293b)), 1);
+      g.strokeRoundedRect(x, y, w, cardH, 10);
+      g.fillStyle(isClaimed ? 0x22c55e : accentInt, 0.95);
+      g.fillRoundedRect(x + 2, y + 8, 4, cardH - 16, 2);
+      this.scrollContainer.add(g);
+
+      // Dusty barn shell vs Gleaming restored pixel car thumbnail!
+      const isGleaming = isClaimed || stage >= 3;
+      const previewPaint = isGleaming ? barn.paintColor : (stage === 2 ? 0x78716c : 0x57534e);
+      const previewWheel = isGleaming ? getWheelById(barn.wheelStyle).color : '#64748b';
+      const previewSpoiler = isGleaming ? barn.spoilerId : 'none';
+      const texKey = createPixelCarTexture(this, barn.bodyStyle, previewPaint, 2, previewWheel, previewSpoiler);
+      if (texKey) {
+        const img = this.add.image(x + 56, y + 44, texKey).setScale(0.95);
+        if (!isDiscovered) img.setAlpha(0.55);
+        this.scrollContainer.add(img);
+      }
+
+      // Title + Location + Bonus Engine
+      this.scrollContainer.add(this.add.text(x + 112, y + 18, barn.name, {
+        fontSize: '13px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
+        color: isClaimed ? '#22c55e' : (isReadyToClaim ? '#facc15' : '#ffffff'),
+        wordWrap: { width: w - 124 },
+      }).setOrigin(0, 0.5));
+
+      this.scrollContainer.add(this.add.text(x + 112, y + 36, `📍 ${barn.location}`, {
+        fontSize: '9.5px', fontFamily: '"Chakra Petch", sans-serif', color: '#94a3b8',
+      }).setOrigin(0, 0.5));
+
+      const rewardLine = rewardEng
+        ? `REWARD: Custom Car + ${rewardEng.name} + $${barn.cashBonus.toLocaleString()}`
+        : `REWARD: Custom Car + $${barn.cashBonus.toLocaleString()}`;
+      this.scrollContainer.add(this.add.text(x + 112, y + 52, rewardLine, {
+        fontSize: '8.5px', fontFamily: '"JetBrains Mono", monospace', fontStyle: 'bold', color: '#38bdf8',
+        wordWrap: { width: w - 124 },
+      }).setOrigin(0, 0.5));
+
+      // 4-Segment Restoration Progress Bar
+      const btnW = 106;
+      const leftW = w - btnW - 28;
+      const barY = y + 72;
+      const segGap = 4;
+      const segW = Math.floor((leftW - segGap * (totalSteps - 1)) / totalSteps);
+      const barG = this.add.graphics();
+      for (let i = 0; i < totalSteps; i++) {
+        const sx = x + 12 + i * (segW + segGap);
+        const done = isClaimed || (isDiscovered && i < stage);
+        barG.fillStyle(done ? (isClaimed ? 0x22c55e : 0xfacc15) : 0x1e293b, 1);
+        barG.fillRoundedRect(sx, barY, segW, 7, 3);
+      }
+      this.scrollContainer.add(barG);
+
+      // Stage status + next step text
+      const stageLabel = !isDiscovered
+        ? (rep < barn.requiredRep ? `🔒 REQUIRES ${barn.requiredRep} REP (YOU: ${rep})` : `SCOUTABLE BARN SHELL • ${barn.requiredRep} REP`)
+        : isClaimed
+          ? '✓ SHOWROOM RESTORED & CLAIMED'
+          : isReadyToClaim
+            ? '★ RESTORATION 100% — READY TO CLAIM!'
+            : `STEP ${stage + 1}/${totalSteps}: ${barn.steps[stage].label}`;
+
+      this.scrollContainer.add(this.add.text(x + 12, y + 92, stageLabel, {
+        fontSize: '9.5px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
+        color: isClaimed ? '#22c55e' : (isReadyToClaim ? '#facc15' : (isDiscovered ? '#fde68a' : '#94a3b8')),
+        wordWrap: { width: leftW },
+      }).setOrigin(0, 0.5));
+
+      const subStageText = isDiscovered && !isClaimed
+        ? `${getRestorationStageLabel(stage, totalSteps)} (${stage}/${totalSteps})`
+        : (!isDiscovered ? `4 restoration jobs after scouting` : 'Custom paint, aero, wheels & engine installed');
+      this.scrollContainer.add(this.add.text(x + 12, y + 109, subStageText, {
+        fontSize: '8.5px', fontFamily: '"JetBrains Mono", monospace', color: '#64748b',
+      }).setOrigin(0, 0.5));
+
+      // Action Button (right side)
+      const btnX = x + w - btnW - 10;
+      const btnY = y + 68;
+      if (!isDiscovered) {
+        const repLocked = rep < barn.requiredRep;
+        const canScout = !repLocked && money >= barn.scoutCost;
+        const lbl = repLocked ? `LOCKED\n${barn.requiredRep} REP` : `SCOUT\n$${barn.scoutCost.toLocaleString()}`;
+        const fill = canScout ? 0xb45309 : 0x1e293b;
+        const border = canScout ? 0xf59e0b : 0x475569;
+        this.addScrollActionButton(btnX, btnY, btnW, 44, lbl, canScout ? '#ffffff' : '#ef4444', fill, border, () => {
+          if (repLocked) {
+            if (this.sfx) this.sfx.error();
+            this.showNotification(`Earn ${barn.requiredRep} REP to unlock ${barn.name}!`, '#ef4444');
+            return;
+          }
+          const curMoney = save.getMoney();
+          if (curMoney < barn.scoutCost) {
+            if (this.sfx) this.sfx.error();
+            this.showNotification(`Need $${barn.scoutCost.toLocaleString()} to tow ${barn.name}`, '#ef4444');
+            return;
+          }
+          save.setMoney(curMoney - barn.scoutCost);
+          save.discoverBarnFind(barn.id);
+          if (this.sfx) this.sfx.purchase();
+          this.showNotification(`Towed ${barn.name} to your workshop!`, '#f59e0b');
+          this.refreshAllDisplays(false);
+          this.renderActiveTabContent(false);
+        });
+      } else if (stage < totalSteps) {
+        const step = barn.steps[stage];
+        const canWork = money >= step.cost;
+        const lbl = `RESTORE\n$${step.cost.toLocaleString()}`;
+        const fill = canWork ? 0xd97706 : 0x1e293b;
+        const border = canWork ? 0xfacc15 : 0x475569;
+        this.addScrollActionButton(btnX, btnY, btnW, 44, lbl, canWork ? '#ffffff' : '#ef4444', fill, border, () => {
+          const curMoney = save.getMoney();
+          if (curMoney < step.cost) {
+            if (this.sfx) this.sfx.error();
+            this.showNotification(`Need $${step.cost.toLocaleString()} for ${step.label}`, '#ef4444');
+            return;
+          }
+          save.setMoney(curMoney - step.cost);
+          save.advanceBarnFindStep(barn.id, totalSteps);
+          if (this.sfx) this.sfx.installPart();
+          const doneNow = stage + 1 >= totalSteps;
+          this.showNotification(
+            doneNow ? `${barn.name} fully restored! Tap CLAIM CAR!` : `Done: ${step.label}`,
+            doneNow ? '#22c55e' : '#facc15'
+          );
+          this.refreshAllDisplays(false);
+          this.renderActiveTabContent(false);
+        });
+      } else if (!isClaimed) {
+        this.addScrollActionButton(btnX, btnY, btnW, 44, 'CLAIM\nCAR!', '#040711', 0xfacc15, 0xfef08a, () => {
+          const cid = barn.rewardCarId;
+          save.addOwnedCar(cid);
+          save.setCarBodyStyle(cid, barn.bodyStyle);
+          save.setCarPaint(cid, barn.paintColor);
+          save.setHasCustomPaint();
+          if (barn.wheelStyle) {
+            save.addOwnedWheel(barn.wheelStyle);
+            save.setCarWheelStyle(cid, barn.wheelStyle);
+          }
+          if (barn.spoilerId) {
+            save.addOwnedSpoiler(barn.spoilerId);
+            save.setCarSpoiler(cid, barn.spoilerId);
+          }
+          if (barn.underglowId && barn.underglowId !== 'none') {
+            save.addOwnedUnderglow(barn.underglowId);
+            save.setCarUnderglow(cid, barn.underglowId);
+          }
+          if (barn.rewardEngineId) {
+            save.addOwnedEngine(barn.rewardEngineId);
+            save.setInstalledEngineForCar(cid, barn.rewardEngineId);
+          }
+          save.setEngineHealth(cid, 100);
+          save.setMoney(save.getMoney() + (barn.cashBonus || 0));
+          save.markBarnFindClaimed(barn.id);
+          setCurrentCarId(cid);
+          if (this.sfx) this.sfx.achievement();
+          this.showNotification(`★ Claimed ${barn.name} + $${barn.cashBonus.toLocaleString()}!`, '#22c55e');
+          this.renderSubTabBar();
+          this.refreshAllDisplays(true);
+          this.renderActiveTabContent(false);
+        });
+      } else {
+        const isDriving = activeCarId === barn.rewardCarId;
+        this.addScrollActionButton(
+          btnX,
+          btnY,
+          btnW,
+          44,
+          isDriving ? '✓ DRIVING' : 'DRIVE',
+          isDriving ? '#86efac' : '#ffffff',
+          isDriving ? 0x14532d : 0x0284c7,
+          isDriving ? 0x22c55e : 0x38bdf8,
+          () => {
+            if (!isDriving) this.selectCar(barn.rewardCarId);
+          }
+        );
+      }
+
+      y += cardH + 10;
     });
 
     return y;

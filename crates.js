@@ -9,9 +9,13 @@ export function getEngineRarity(engineDef) {
   const pwr = Number(engineDef.power) || 0;
   const price = Number(engineDef.price) || 0;
   if (pwr >= 650 || price >= 48000) return 'legendary';
-  if (pwr >= 450 || price >= 26000) return 'epic';
+  if (engineDef.crateOnly || pwr >= 450 || price >= 26000) return 'epic';
   if (pwr >= 300 || price >= 12000) return 'rare';
   return 'common';
+}
+
+export function getCrateExclusiveEngines(partsData) {
+  return (partsData?.engines || []).filter((e) => Boolean(e.crateOnly));
 }
 
 export function getCrateEnginesCatalog(partsData) {
@@ -23,6 +27,7 @@ export function getCrateEnginesCatalog(partsData) {
       ...eng,
       rarity,
       crateTier,
+      crateOnly: Boolean(eng.crateOnly),
       spriteKey: getEngineSpriteKey(eng),
       crateSpriteKey: getCrateEngineSpriteKey(eng),
     };
@@ -36,7 +41,7 @@ export const CRATE_TIERS = [
     price: 2500,
     spriteKey: 'px_crate_street',
     accentColor: '#f59e0b',
-    description: 'Entry crate: Street engines, T1-T3 turbos, paints, or cash.',
+    description: 'Street swaps, T1-T3 turbos, salvage pieces, or cash.',
     weights: { common: 0.55, rare: 0.35, epic: 0.09, legendary: 0.01 },
   },
   {
@@ -45,8 +50,8 @@ export const CRATE_TIERS = [
     price: 8000,
     spriteKey: 'px_crate_pro',
     accentColor: '#facc15',
-    description: 'Pro crate: V8/V10 swap engines, T3-T5 turbos, or big cash.',
-    weights: { common: 0.18, rare: 0.44, epic: 0.30, legendary: 0.08 },
+    description: 'V8/V10 swaps, Crate-Exclusive RB28/GT500 & T3-T5 turbos!',
+    weights: { common: 0.16, rare: 0.42, epic: 0.32, legendary: 0.10 },
   },
   {
     id: 'hyper',
@@ -54,8 +59,8 @@ export const CRATE_TIERS = [
     price: 25000,
     spriteKey: 'px_crate_hyper',
     accentColor: '#38bdf8',
-    description: 'Guaranteed Epic/Legendary: W16/V12/4-Rotor swaps & Quad-Turbos!',
-    weights: { common: 0.0, rare: 0.0, epic: 0.62, legendary: 0.38 },
+    description: 'Guaranteed Epic/Legendary: Demon 170, Jesko, Top Fuel & W16!',
+    weights: { common: 0.0, rare: 0.0, epic: 0.56, legendary: 0.44 },
   },
 ];
 
@@ -91,7 +96,7 @@ export function rollRarity(weights, rng = Math.random) {
 
 /**
  * Roll a crate drop using parts.json data.
- * All 52 engines are eligible as Crate Engines matched to their rarity tier.
+ * All 70 real-world engines (including 10 Crate-Exclusive legends!) are eligible.
  */
 export function rollCrateDrop(crateId, partsData, rng = Math.random) {
   const tier = CRATE_TIERS.find((c) => c.id === crateId) || CRATE_TIERS[0];
@@ -100,20 +105,27 @@ export function rollCrateDrop(crateId, partsData, rng = Math.random) {
   const engines = partsData?.engines || [];
   const turbos = partsData?.turbos || [];
 
-  // 50% Crate Engine, 25% Turbo, 12.5% Paint, 12.5% Cash Jackpot
+  // 55% Crate Engine, 22% Turbo, 11.5% Paint, 11.5% Cash Jackpot
   const catRoll = rng();
 
-  if (catRoll < 0.50 && engines.length > 0) {
+  if (catRoll < 0.55 && engines.length > 0) {
     let pool = engines.filter((e) => getEngineRarity(e) === rarity);
     if (pool.length === 0) pool = engines;
+    // Give Crate-Exclusive engines an exciting boosted roll chance in Pro/Hyper crates
+    const exclusivesInPool = pool.filter((e) => e.crateOnly);
+    if (exclusivesInPool.length > 0 && (tier.id === 'hyper' ? rng() < 0.55 : tier.id === 'pro' ? rng() < 0.35 : rng() < 0.2)) {
+      pool = exclusivesInPool;
+    }
 
     const eng = pickRandom(pool, rng);
+    const exclTag = eng.crateOnly ? '★ CRATE EXCLUSIVE  |  ' : '';
     return {
       rarity,
       type: 'engine',
+      crateOnly: Boolean(eng.crateOnly),
       item: eng,
       label: eng.name,
-      sublabel: `${eng.type || 'Engine'}  |  ${eng.power} HP  |  ${eng.torque} Nm  |  ${eng.redline} RPM`,
+      sublabel: `${exclTag}${eng.type || 'Engine'}  |  ${eng.power} HP  |  ${eng.redline} RPM`,
       spriteKey: getCrateEngineSpriteKey(eng),
       engineSpriteKey: getEngineSpriteKey(eng),
       value: eng.price || 5000,

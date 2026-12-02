@@ -27,6 +27,7 @@ import { checkChallengeCompletion, completeChallenge, getChallengeReward, getStr
 import { evaluateSponsorRace, getSponsorById } from '../sponsors.js';
 import { getBossById, getWheelById } from '../pinkSlip.js';
 import { getUnderglowById } from '../cosmetics.js';
+import { rollRandomSalvagePiece } from '../partsAssembly.js';
 
 export default class RaceScene extends Phaser.Scene {
   constructor() {
@@ -177,7 +178,7 @@ export default class RaceScene extends Phaser.Scene {
       }
     }
 
-    const stats = buildCar(parts, selectedCar, selectedEngine.id, upgrades, save.getCarTuning(selectedCar), health, save.getCarChassis(selectedCar));
+    const stats = buildCar(parts, selectedCar, selectedEngine.id, upgrades, save.getCarTuning(selectedCar), health, save.getCarChassis(selectedCar), save.getCompletedAssemblyIds());
     stats.turbo = parts.turbos.find((turbo) => turbo.id === getInstalledTurboForCar(selectedCar)) || null;
     stats.pixelsPerMeter = this.pixelsPerMeter;
 
@@ -1232,6 +1233,21 @@ export default class RaceScene extends Phaser.Scene {
       this.activeWager = 0;
     }
     let repReward = won ? 25 : 10;
+
+    // Multi-Piece Salvage Part drop on wins (guaranteed on $1.5K+ wagers, 55% on free/street wins)
+    if (won && !this.isGhostRace) {
+      const dropChance = (this.wagerProfile?.amount || 0) >= 1500 ? 1.0 : 0.55;
+      if (Math.random() < dropChance) {
+        const drop = rollRandomSalvagePiece(save.getAssemblyPieces(), save.getCompletedAssemblyIds());
+        if (drop) {
+          save.addAssemblyPiece(drop.kit.id, drop.piece.id);
+          this.showFloatingCallout(
+            `🔧 PIECE FOUND: ${drop.piece.name} (${drop.ownedCount + 1}/${drop.totalPieces})`,
+            '#38bdf8'
+          );
+        }
+      }
+    }
 
     // Active Sponsor payout & contract milestone check
     const activeSponsorId = save.getActiveSponsor();

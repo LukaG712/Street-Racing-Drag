@@ -50,7 +50,7 @@
         3.6,
         2.1,
         1.4,
-        1.0,
+        1,
         0.8
       ],
       "price": 7000
@@ -65,7 +65,7 @@
       "defaultEngine": 2,
       "gearRatios": [
         3.5,
-        2.0,
+        2,
         1.3,
         0.9,
         0.7
@@ -117,7 +117,7 @@
       "gearRatios": [
         3.2,
         1.7,
-        1.0,
+        1,
         0.7,
         0.5
       ],
@@ -132,7 +132,7 @@
       "traction": 0.95,
       "defaultEngine": 3,
       "gearRatios": [
-        3.0,
+        3,
         1.5,
         0.9,
         0.6,
@@ -270,7 +270,7 @@
         3.6,
         2.1,
         1.4,
-        1.0,
+        1,
         0.8
       ],
       "compatible_cars": [
@@ -294,7 +294,7 @@
       "type": "V8",
       "gearRatios": [
         3.5,
-        2.0,
+        2,
         1.3,
         0.9,
         0.7
@@ -433,9 +433,9 @@
       "type": "Rotary",
       "gearRatios": [
         3.5,
-        2.0,
+        2,
         1.4,
-        1.0,
+        1,
         0.8
       ],
       "compatible_cars": [
@@ -507,7 +507,7 @@
       "type": "V10",
       "gearRatios": [
         3.15,
-        2.0,
+        2,
         1.5,
         1.15,
         0.9
@@ -680,7 +680,7 @@
     },
     {
       "id": 16,
-      "name": "Lamborghini Murci\u00e9lago LP640 - L539",
+      "name": "Lamborghini Murciélago LP640 - L539",
       "price": 40000,
       "power": 631,
       "torque": 660,
@@ -805,7 +805,7 @@
         3.4,
         2.05,
         1.4,
-        1.0,
+        1,
         0.8
       ],
       "compatible_cars": [
@@ -839,7 +839,7 @@
       "cylinders": 12,
       "type": "V12",
       "gearRatios": [
-        3.0,
+        3,
         1.85,
         1.3,
         0.95,
@@ -877,7 +877,7 @@
       "type": "V10",
       "gearRatios": [
         3.15,
-        2.0,
+        2,
         1.45,
         1.1,
         0.85
@@ -951,7 +951,7 @@
       "type": "V8",
       "gearRatios": [
         3.4,
-        2.0,
+        2,
         1.35,
         0.95,
         0.75
@@ -988,9 +988,9 @@
       "type": "V6",
       "gearRatios": [
         3.35,
-        2.0,
+        2,
         1.4,
-        1.0,
+        1,
         0.75
       ],
       "compatible_cars": [
@@ -1027,7 +1027,7 @@
         3.25,
         1.95,
         1.35,
-        1.0,
+        1,
         0.78
       ],
       "compatible_cars": [
@@ -1249,7 +1249,7 @@
         3.3,
         2.05,
         1.4,
-        1.0,
+        1,
         0.75
       ],
       "compatible_cars": [
@@ -1283,7 +1283,7 @@
       "cylinders": 12,
       "type": "V12",
       "gearRatios": [
-        3.0,
+        3,
         1.8,
         1.25,
         0.9,
@@ -1342,7 +1342,8 @@
         13,
         14,
         15
-      ]
+      ],
+      "crateOnly": true
     },
     {
       "id": 34,
@@ -1358,7 +1359,7 @@
       "type": "4-Rotor",
       "gearRatios": [
         3.2,
-        2.0,
+        2,
         1.45,
         1.1,
         0.85
@@ -1379,7 +1380,8 @@
         13,
         14,
         15
-      ]
+      ],
+      "crateOnly": true
     },
     {
       "id": 35,
@@ -1654,7 +1656,7 @@
       "type": "V8",
       "gearRatios": [
         3.4,
-        2.0,
+        2,
         1.3,
         0.9,
         0.7
@@ -1691,7 +1693,7 @@
       "type": "V8",
       "gearRatios": [
         3.4,
-        2.0,
+        2,
         1.3,
         0.9,
         0.7
@@ -1802,7 +1804,7 @@
       "type": "V10",
       "gearRatios": [
         3.2,
-        2.0,
+        2,
         1.45,
         1.1,
         0.85
@@ -1949,7 +1951,7 @@
       "cylinders": 8,
       "type": "V8-Supercharged",
       "gearRatios": [
-        3.0,
+        3,
         1.7,
         1.1,
         0.8,
@@ -1987,7 +1989,7 @@
       "type": "V8",
       "gearRatios": [
         3.4,
-        2.0,
+        2,
         1.3,
         0.9,
         0.7
@@ -2120,6 +2122,680 @@
         14,
         15
       ]
+    },
+    {
+      "id": 55,
+      "name": "Honda Civic Type R - K20C1",
+      "price": 11500,
+      "power": 315,
+      "torque": 400,
+      "peakRPM": 6500,
+      "idleRPM": 850,
+      "redline": 7200,
+      "weight": 148,
+      "cylinders": 4,
+      "type": "I4-Turbo",
+      "gearRatios": [
+        3.62,
+        2.11,
+        1.53,
+        1.12,
+        0.87
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "id": 56,
+      "name": "Toyota Chaser - 1JZ-GTE VVTi",
+      "price": 10500,
+      "power": 280,
+      "torque": 378,
+      "peakRPM": 6200,
+      "idleRPM": 800,
+      "redline": 7600,
+      "weight": 215,
+      "cylinders": 6,
+      "type": "I6-Turbo",
+      "gearRatios": [
+        3.55,
+        2.08,
+        1.44,
+        1.04,
+        0.8
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "id": 57,
+      "name": "Nissan 350Z - VQ35DE",
+      "price": 9800,
+      "power": 287,
+      "torque": 371,
+      "peakRPM": 6200,
+      "idleRPM": 750,
+      "redline": 7000,
+      "weight": 175,
+      "cylinders": 6,
+      "type": "V6",
+      "gearRatios": [
+        3.79,
+        2.32,
+        1.62,
+        1.27,
+        0.94
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "id": 58,
+      "name": "Subaru WRX - FA24F Turbo",
+      "price": 12800,
+      "power": 340,
+      "torque": 430,
+      "peakRPM": 6000,
+      "idleRPM": 800,
+      "redline": 6900,
+      "weight": 162,
+      "cylinders": 4,
+      "type": "Boxer-4",
+      "gearRatios": [
+        3.63,
+        2.23,
+        1.52,
+        1.13,
+        0.89
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "id": 59,
+      "name": "Ford Focus RS - 2.3L EcoBoost",
+      "price": 13500,
+      "power": 350,
+      "torque": 475,
+      "peakRPM": 6000,
+      "idleRPM": 850,
+      "redline": 6900,
+      "weight": 155,
+      "cylinders": 4,
+      "type": "I4-Turbo",
+      "gearRatios": [
+        3.58,
+        2.05,
+        1.41,
+        1.05,
+        0.82
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "id": 60,
+      "name": "BMW M340i - B58B30 Turbo",
+      "price": 17500,
+      "power": 382,
+      "torque": 500,
+      "peakRPM": 6200,
+      "idleRPM": 750,
+      "redline": 7200,
+      "weight": 192,
+      "cylinders": 6,
+      "type": "I6-Turbo",
+      "gearRatios": [
+        3.65,
+        2.15,
+        1.48,
+        1.08,
+        0.83
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "id": 61,
+      "name": "Chevrolet Camaro ZL1 - LSA 6.2L",
+      "price": 29500,
+      "power": 580,
+      "torque": 754,
+      "peakRPM": 6000,
+      "idleRPM": 700,
+      "redline": 6500,
+      "weight": 245,
+      "cylinders": 8,
+      "type": "V8-Supercharged",
+      "gearRatios": [
+        3.2,
+        1.98,
+        1.38,
+        1,
+        0.78
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "id": 62,
+      "name": "Dodge Viper ACR - 8.4L V10",
+      "price": 38000,
+      "power": 645,
+      "torque": 813,
+      "peakRPM": 6150,
+      "idleRPM": 750,
+      "redline": 6600,
+      "weight": 268,
+      "cylinders": 10,
+      "type": "V10",
+      "gearRatios": [
+        3.05,
+        1.92,
+        1.34,
+        1,
+        0.76
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "id": 63,
+      "name": "Ford Shelby GT500 - Predator 5.2L",
+      "price": 46000,
+      "power": 760,
+      "torque": 847,
+      "peakRPM": 7300,
+      "idleRPM": 750,
+      "redline": 7650,
+      "weight": 238,
+      "cylinders": 8,
+      "type": "V8-Supercharged",
+      "gearRatios": [
+        3.15,
+        1.96,
+        1.37,
+        1,
+        0.77
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "id": 64,
+      "name": "Chevrolet Corvette C8 Z06 - LT6",
+      "price": 42000,
+      "power": 670,
+      "torque": 623,
+      "peakRPM": 8400,
+      "idleRPM": 900,
+      "redline": 8600,
+      "weight": 212,
+      "cylinders": 8,
+      "type": "Flat-Plane-V8",
+      "gearRatios": [
+        3.35,
+        2.08,
+        1.45,
+        1.06,
+        0.8
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "id": 65,
+      "name": "Nismo Z-Tune - RB28DETT",
+      "price": 44000,
+      "power": 500,
+      "torque": 540,
+      "peakRPM": 6800,
+      "idleRPM": 900,
+      "redline": 8600,
+      "weight": 222,
+      "cylinders": 6,
+      "type": "I6-Turbo",
+      "gearRatios": [
+        3.48,
+        2.05,
+        1.42,
+        1.04,
+        0.79
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "crateOnly": true
+    },
+    {
+      "id": 66,
+      "name": "Honda NSX-R - C32B Spoon Spec",
+      "price": 34000,
+      "power": 360,
+      "torque": 350,
+      "peakRPM": 8200,
+      "idleRPM": 950,
+      "redline": 9000,
+      "weight": 168,
+      "cylinders": 6,
+      "type": "V6",
+      "gearRatios": [
+        3.55,
+        2.15,
+        1.49,
+        1.08,
+        0.83
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "crateOnly": true
+    },
+    {
+      "id": 67,
+      "name": "Castrol Supra GT500 - 3S-GTE Race",
+      "price": 46000,
+      "power": 520,
+      "torque": 540,
+      "peakRPM": 7500,
+      "idleRPM": 1000,
+      "redline": 8500,
+      "weight": 138,
+      "cylinders": 4,
+      "type": "I4-Turbo",
+      "gearRatios": [
+        3.4,
+        2.06,
+        1.44,
+        1.05,
+        0.81
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "crateOnly": true
+    },
+    {
+      "id": 68,
+      "name": "Dodge Demon 170 - HEMI E85 6.2L",
+      "price": 78000,
+      "power": 1025,
+      "torque": 1281,
+      "peakRPM": 6500,
+      "idleRPM": 800,
+      "redline": 6900,
+      "weight": 258,
+      "cylinders": 8,
+      "type": "V8-Supercharged",
+      "gearRatios": [
+        3.05,
+        1.9,
+        1.34,
+        1,
+        0.76
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "crateOnly": true
+    },
+    {
+      "id": 69,
+      "name": "Koenigsegg Jesko - 5.0L TT V8",
+      "price": 125000,
+      "power": 1600,
+      "torque": 1500,
+      "peakRPM": 7800,
+      "idleRPM": 950,
+      "redline": 8500,
+      "weight": 189,
+      "cylinders": 8,
+      "type": "Flat-Plane-V8",
+      "gearRatios": [
+        3.1,
+        1.94,
+        1.36,
+        1,
+        0.74
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "crateOnly": true
+    },
+    {
+      "id": 70,
+      "name": "Ferrari LaFerrari - F140FE V12",
+      "price": 92000,
+      "power": 950,
+      "torque": 900,
+      "peakRPM": 9000,
+      "idleRPM": 1000,
+      "redline": 9250,
+      "weight": 235,
+      "cylinders": 12,
+      "type": "V12",
+      "gearRatios": [
+        3.3,
+        2.05,
+        1.42,
+        1.02,
+        0.77
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "crateOnly": true
+    },
+    {
+      "id": 71,
+      "name": "Hennessey Venom F5 - 6.6L Fury V8",
+      "price": 145000,
+      "power": 1817,
+      "torque": 1617,
+      "peakRPM": 8000,
+      "idleRPM": 900,
+      "redline": 8200,
+      "weight": 225,
+      "cylinders": 8,
+      "type": "V8-TwinTurbo",
+      "gearRatios": [
+        3,
+        1.88,
+        1.32,
+        0.98,
+        0.72
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "crateOnly": true
+    },
+    {
+      "id": 72,
+      "name": "Top Fuel 500ci Nitromethane HEMI",
+      "price": 220000,
+      "power": 2400,
+      "torque": 2200,
+      "peakRPM": 8100,
+      "idleRPM": 1200,
+      "redline": 8500,
+      "weight": 240,
+      "cylinders": 8,
+      "type": "V8-Supercharged",
+      "gearRatios": [
+        2.85,
+        1.8,
+        1.28,
+        0.95,
+        0.7
+      ],
+      "compatible_cars": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "crateOnly": true
     }
   ],
   "turbos": [
@@ -2128,7 +2804,7 @@
       "name": "Mini Turbo",
       "price": 1500,
       "powerMultiplier": 1.2,
-      "lag": 2.0,
+      "lag": 2,
       "tier": 1
     },
     {
@@ -2144,7 +2820,7 @@
       "name": "Large Turbo",
       "price": 4500,
       "powerMultiplier": 1.6,
-      "lag": 1.0,
+      "lag": 1,
       "tier": 3
     },
     {

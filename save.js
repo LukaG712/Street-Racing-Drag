@@ -1090,3 +1090,83 @@ export function addOwnedUnderglow(glowId) {
   return Promise.resolve();
 }
 
+// ==================== Barnfinds Restoration ====================
+
+export function getBarnFindsState() {
+  return getData().barnFinds || {};
+}
+
+export function discoverBarnFind(barnId) {
+  const data = getData();
+  if (!data.barnFinds) data.barnFinds = {};
+  if (!data.barnFinds[barnId]) {
+    data.barnFinds[barnId] = { discovered: true, stage: 0, claimed: false };
+    return persistSlot();
+  }
+  return Promise.resolve();
+}
+
+export function advanceBarnFindStep(barnId, maxStages = 4) {
+  const data = getData();
+  if (!data.barnFinds) data.barnFinds = {};
+  if (!data.barnFinds[barnId]) {
+    data.barnFinds[barnId] = { discovered: true, stage: 0, claimed: false };
+  }
+  data.barnFinds[barnId].stage = Math.min(maxStages, (data.barnFinds[barnId].stage || 0) + 1);
+  return persistSlot();
+}
+
+export function markBarnFindClaimed(barnId) {
+  const data = getData();
+  if (!data.barnFinds) data.barnFinds = {};
+  if (!data.barnFinds[barnId]) {
+    data.barnFinds[barnId] = { discovered: true, stage: 4, claimed: true };
+  } else {
+    data.barnFinds[barnId].claimed = true;
+  }
+  return persistSlot();
+}
+
+// ==================== Multi-Piece Parts Assembly Workbench ====================
+
+export function getAssemblyPieces() {
+  return getData().assemblyPieces || {};
+}
+
+export function addAssemblyPiece(kitId, pieceId) {
+  const data = getData();
+  if (!data.assemblyPieces) data.assemblyPieces = {};
+  if (!Array.isArray(data.assemblyPieces[kitId])) data.assemblyPieces[kitId] = [];
+  if (pieceId && !data.assemblyPieces[kitId].includes(pieceId)) {
+    data.assemblyPieces[kitId].push(pieceId);
+    return persistSlot();
+  }
+  return Promise.resolve();
+}
+
+export function getAssemblyWorkSteps() {
+  return getData().assemblyWorkSteps || {};
+}
+
+export function advanceAssemblyWorkStep(kitId, maxSteps = 3) {
+  const data = getData();
+  if (!data.assemblyWorkSteps) data.assemblyWorkSteps = {};
+  data.assemblyWorkSteps[kitId] = Math.min(maxSteps, (data.assemblyWorkSteps[kitId] || 0) + 1);
+  return persistSlot();
+}
+
+export function getCompletedAssemblyIds() {
+  return getData().completedAssemblyIds || [];
+}
+
+export function completeAssemblyPart(kitId) {
+  const data = getData();
+  if (!Array.isArray(data.completedAssemblyIds)) data.completedAssemblyIds = [];
+  if (kitId && !data.completedAssemblyIds.includes(kitId)) {
+    data.completedAssemblyIds.push(kitId);
+    return persistSlot();
+  }
+  return Promise.resolve();
+}
+
+

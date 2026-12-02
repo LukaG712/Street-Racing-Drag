@@ -1,7 +1,8 @@
 import { getChassisById } from './chassis.js';
+import { computeCompletedAssemblyBonuses } from './partsAssembly.js';
 
 // Synchronous car builder – creates a stats object from parts data
-export function buildCar(partsData, carId, engineId, upgrades = [], tuning = null, engineHealth = 100, chassisId = null) {
+export function buildCar(partsData, carId, engineId, upgrades = [], tuning = null, engineHealth = 100, chassisId = null, completedAssemblyIds = null) {
   const carDef = partsData.cars.find(c => c.id === carId);
   const engineDef = partsData.engines.find(e => e.id === engineId);
   if (!carDef || !engineDef) {
@@ -74,6 +75,15 @@ export function buildCar(partsData, carId, engineId, upgrades = [], tuning = nul
       stats.traction = (stats.traction || 0.75) + (chassis.tractionDelta || 0);
       stats.chassis = chassis;
     }
+  }
+  // Apply completed Multi-Piece Workbench Masterwork bonuses
+  if (Array.isArray(completedAssemblyIds) && completedAssemblyIds.length > 0) {
+    const ab = computeCompletedAssemblyBonuses(completedAssemblyIds);
+    if (ab.powerPct) stats.power *= 1 + ab.powerPct;
+    if (ab.torquePct) stats.torque *= 1 + ab.torquePct;
+    if (ab.redlineDelta) stats.redline += ab.redlineDelta;
+    if (ab.tractionDelta) stats.traction = Math.min(1.6, (stats.traction || 0.75) + ab.tractionDelta);
+    if (ab.weightDelta) stats.weight += ab.weightDelta;
   }
   stats.weight = Math.max(400, stats.weight);
   // Apply tuning overrides if provided

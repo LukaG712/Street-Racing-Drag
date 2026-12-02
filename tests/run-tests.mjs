@@ -266,12 +266,12 @@ test('sponsors.js: evaluates per-race bonuses and contract milestones cleanly', 
   assert.ok(save.getCompletedSponsors().includes('griptech_tires'));
 });
 
-test('pixelArt.js & crates.js: all 52 engines have pixel-art layouts, palettes, and crate engine entries', async () => {
+test('pixelArt.js & crates.js: all 70 engines have pixel-art layouts, palettes, and crate engine entries (incl. 10 crate-exclusives)', async () => {
   const {
     ENGINE_GRIDS, getCarStyleForId, getEngineVisualProfile,
     getEngineSpriteKey, getCrateEngineSpriteKey, getTurboSpriteKey
   } = await import('../pixelArt.js');
-  const { CRATE_TIERS, rollCrateDrop, getCrateEnginesCatalog } = await import('../crates.js');
+  const { CRATE_TIERS, rollCrateDrop, getCrateEnginesCatalog, getCrateExclusiveEngines } = await import('../crates.js');
 
   assert.equal(getCarStyleForId(1), 'hatch');
   assert.equal(getCarStyleForId(2), 'roadster');
@@ -285,7 +285,14 @@ test('pixelArt.js & crates.js: all 52 engines have pixel-art layouts, palettes, 
   // Verify every single engine in parts.json has a valid pixel-art grid, palette, and crate entry
   const catalog = getCrateEnginesCatalog(partsData);
   assert.equal(catalog.length, partsData.engines.length);
-  assert.equal(catalog.length, 52);
+  assert.equal(catalog.length, 70);
+
+  const exclusives = getCrateExclusiveEngines(partsData);
+  assert.equal(exclusives.length, 10);
+  for (const ex of exclusives) {
+    assert.equal(ex.crateOnly, true);
+    assert.ok(catalog.some((e) => e.id === ex.id));
+  }
 
   const usedLayouts = new Set();
   for (const eng of catalog) {
@@ -458,6 +465,72 @@ test('aiRivals.js: higher wagers scale enemy power, reaction speed, and payout m
   assert.ok(bChill.reactionTime > bPro.reactionTime && bPro.reactionTime > bAllIn.reactionTime);
   assert.ok(bChill.throttleBase < bAllIn.throttleBase);
 });
+
+test('barnFinds.js & partsAssembly.js: restoration, multi-piece assembly, persistence, and buildCar() bonuses work cleanly', async () => {
+  const { BARN_FINDS, getBarnFindById, getRestorationStageLabel } = await import('../barnFinds.js');
+  const {
+    MULTI_PIECE_PARTS,
+    getAssemblyPartById,
+    computeCompletedAssemblyBonuses,
+    rollRandomSalvagePiece,
+  } = await import('../partsAssembly.js');
+
+  assert.equal(BARN_FINDS.length, 6);
+  for (const barn of BARN_FINDS) {
+    assert.equal(getBarnFindById(barn.id), barn);
+    assert.equal(barn.steps.length, 4);
+    assert.ok(partsData.cars.some((c) => c.id === barn.rewardCarId), `Barnfind ${barn.id} rewardCarId must exist`);
+    assert.ok(partsData.engines.some((e) => e.id === barn.rewardEngineId), `Barnfind ${barn.id} rewardEngineId must exist`);
+  }
+  assert.equal(getRestorationStageLabel(0, 4), 'RUSTY BARN SHELL');
+  assert.equal(getRestorationStageLabel(4, 4), 'SHOWROOM RESTORED');
+
+  // Barnfind persistence
+  save.discoverBarnFind('barn_gnx');
+  assert.equal(save.getBarnFindsState().barn_gnx.discovered, true);
+  assert.equal(save.getBarnFindsState().barn_gnx.stage, 0);
+  save.advanceBarnFindStep('barn_gnx', 4);
+  save.advanceBarnFindStep('barn_gnx', 4);
+  assert.equal(save.getBarnFindsState().barn_gnx.stage, 2);
+  save.markBarnFindClaimed('barn_gnx');
+  assert.equal(save.getBarnFindsState().barn_gnx.claimed, true);
+
+  // Multi-piece assembly kits
+  assert.equal(MULTI_PIECE_PARTS.length, 6);
+  for (const kit of MULTI_PIECE_PARTS) {
+    assert.equal(getAssemblyPartById(kit.id), kit);
+    assert.ok(kit.pieces.length >= 3);
+    assert.equal(kit.workSteps.length, 3);
+  }
+
+  // Random salvage piece roll skips owned pieces & completed kits
+  const drop = rollRandomSalvagePiece({}, [], () => 0);
+  assert.ok(drop && drop.kit && drop.piece);
+  assert.equal(drop.kit.id, MULTI_PIECE_PARTS[0].id);
+
+  // Persistence for pieces, work steps, and completion
+  save.addAssemblyPiece('kit_billet_intake', 'cnc_plenum');
+  save.addAssemblyPiece('kit_billet_intake', 'cnc_plenum'); // dedupe
+  assert.deepEqual(save.getAssemblyPieces().kit_billet_intake, ['cnc_plenum']);
+  save.advanceAssemblyWorkStep('kit_billet_intake', 3);
+  assert.equal(save.getAssemblyWorkSteps().kit_billet_intake, 1);
+  save.completeAssemblyPart('kit_billet_intake');
+  save.completeAssemblyPart('kit_tube_front');
+  assert.ok(save.getCompletedAssemblyIds().includes('kit_billet_intake'));
+
+  // Permanent bonuses flow into buildCar()
+  const bonuses = computeCompletedAssemblyBonuses(['kit_billet_intake', 'kit_tube_front', 'kit_forged_stroker']);
+  assert.ok(bonuses.powerPct > 0.15);
+  assert.equal(bonuses.weightDelta, -120);
+  assert.equal(bonuses.redlineDelta, 400);
+
+  const baseCar = buildCar(partsData, 1, 1, [], null, 100, 'stock', []);
+  const masterCar = buildCar(partsData, 1, 1, [], null, 100, 'stock', ['kit_billet_intake', 'kit_tube_front', 'kit_forged_stroker']);
+  assert.ok(masterCar.power > baseCar.power * 1.14, `Expected Masterwork power boost (${baseCar.power} -> ${masterCar.power})`);
+  assert.equal(masterCar.weight, baseCar.weight - 120);
+  assert.equal(masterCar.redline, baseCar.redline + 400);
+});
+
 
 
 

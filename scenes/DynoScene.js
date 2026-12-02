@@ -75,7 +75,7 @@ export default class DynoScene extends Phaser.Scene {
       }
     }
     const health = save.getEngineHealth(this.carId);
-    const stats = buildCar(parts, this.carId, engineDef.id, upgrades, save.getCarTuning(this.carId), health, save.getCarChassis(this.carId));
+    const stats = buildCar(parts, this.carId, engineDef.id, upgrades, save.getCarTuning(this.carId), health, save.getCarChassis(this.carId), save.getCompletedAssemblyIds());
     stats.turbo = parts.turbos.find(t => t.id === save.getInstalledTurboForCar(this.carId)) || null;
 
     // Car subtitle
