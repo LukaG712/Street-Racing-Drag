@@ -1,6 +1,8 @@
 // Universal On-Screen Driving Controls (Mouse + Touch) for Street Racing: Drag
-// Ergonomic responsive layout for mobile portrait, mobile landscape, tablets, and desktop mouse.
-// Provides GAS, BURNOUT, 2-STEP ANTI-LAG, SHIFT +, SHIFT -, and NOS paddles with haptics.
+// Ergonomic 2-thumb drag racing cockpit for mobile portrait, landscape, tablets, and desktop:
+// - Left thumb: BRAKE / TRANSBRAKE pedal (hold with GAS during countdown, release on GREEN!) + SHIFT +
+// - Center: NOS BOOST + SHIFT -
+// - Right thumb: BURNOUT + 2-STEP ANTI-LAG on top-right, GAS pedal on bottom-right
 
 import { getReducedMotion } from './save.js';
 
@@ -12,11 +14,13 @@ class TouchControls {
     this.buttons = {};
     this.isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
     this.throttlePressed = false;
+    this.brakePressed = false;
     this.burnoutPressed = false;
     this.twoStepPressed = false;
     this.nitrousPressed = false;
     this.container = null;
     this.toggleBtn = null;
+    this.deckHeight = 0;
   }
 
   create() {
@@ -32,53 +36,78 @@ class TouchControls {
     const isLandscapeMobile = !isPortraitMobile && height < 500;
 
     if (isPortraitMobile) {
-      // Dedicated full-width bottom thumb deck on portrait phones (zero overlap with HUD!)
-      const deckH = 186;
+      // Dedicated full-width 2-thumb drag cockpit deck at bottom of portrait phones
+      const deckH = 216;
+      this.deckHeight = deckH;
       const deckTop = height - deckH;
+
       const deckBg = this.scene.add.graphics();
-      deckBg.fillStyle(0x040711, 0.92);
+      deckBg.fillGradientStyle(0x060b18, 0x060b18, 0x03060e, 0x03060e, 0.96);
       deckBg.fillRect(0, deckTop, width, deckH);
       deckBg.lineStyle(2, 0x1e293b, 1);
       deckBg.lineBetween(0, deckTop, width, deckTop);
+      // Subtle cyan racing accent strip along top of cockpit deck
+      deckBg.lineStyle(2, 0x38bdf8, 0.55);
+      deckBg.lineBetween(24, deckTop + 1, width - 24, deckTop + 1);
       this.container.add(deckBg);
 
       const pad = 10;
-      const colW = Math.floor((width - pad * 4) / 3);
-      const col1X = pad + colW / 2;
-      const col2X = pad * 2 + colW + colW / 2;
-      const col3X = pad * 3 + colW * 2 + colW / 2;
+      const gap = 8;
+      const innerW = width - pad * 2 - gap * 2;
+      const sideW = Math.floor(innerW * 0.36);
+      const midW = innerW - sideW * 2;
 
-      // Left column: BURNOUT + 2-STEP staging row above big GAS pedal
-      const halfLeft = Math.floor((colW - 6) / 2);
-      this.createButton('burnout', pad + halfLeft / 2, deckTop + 34, halfLeft, 44, 'BURN', 0xb45309, 0xf59e0b, '11px');
-      this.createButton('twoStep', pad + halfLeft + 6 + halfLeft / 2, deckTop + 34, halfLeft, 44, '2-STEP', 0x991b1b, 0xef4444, '11px');
-      this.createButton('throttle', col1X, deckTop + 118, colW, 108, 'GAS\n[HOLD]', 0x0284c7, 0x38bdf8, '16px');
+      const leftX = pad + sideW / 2;
+      const midX = pad + sideW + gap + midW / 2;
+      const rightStart = pad + sideW + gap + midW + gap;
+      const rightX = rightStart + sideW / 2;
 
-      // Center column: NOS boost button + SHIFT - downshift
-      this.createButton('nitrous', col2X, deckTop + 56, colW, 82, 'NOS\nBOOST', 0xb91c1c, 0xef4444, '15px');
-      this.createButton('shiftDown', col2X, deckTop + 138, colW, 64, 'SHIFT -', 0x92400e, 0xf59e0b, '13px');
+      const topY = deckTop + 12;
+      const usableH = deckH - 22;
 
-      // Right column: Big thumb SHIFT + upshift paddle
-      this.createButton('shiftUp', col3X, deckTop + 94, colW, 152, 'SHIFT\n+', 0x047857, 0x22c55e, '18px');
+      // LEFT THUMB COLUMN: Big SHIFT + paddle (top) + Big BRAKE / STAGE pedal (bottom)
+      const shiftH = 74;
+      const brakeH = usableH - shiftH - gap;
+      this.createButton('shiftUp', leftX, topY + shiftH / 2, sideW, shiftH, 'SHIFT +', 0x047857, 0x22c55e, '18px');
+      this.createButton('brake', leftX, topY + shiftH + gap + brakeH / 2, sideW, brakeH, 'BRAKE\n[STAGE]', 0x991b1b, 0xef4444, '16px');
+
+      // CENTER COLUMN: NOS BOOST (top) + SHIFT - (bottom)
+      const nosH = Math.floor((usableH - gap) * 0.54);
+      const shiftDownH = usableH - nosH - gap;
+      this.createButton('nitrous', midX, topY + nosH / 2, midW, nosH, 'NOS\nBOOST', 0x6d28d9, 0x38bdf8, '14px');
+      this.createButton('shiftDown', midX, topY + nosH + gap + shiftDownH / 2, midW, shiftDownH, 'SHIFT -', 0x92400e, 0xf59e0b, '13px');
+
+      // RIGHT THUMB COLUMN: BURN + 2-STEP on top-right, Giant GAS pedal on bottom-right!
+      const stageRowH = 62;
+      const gasH = usableH - stageRowH - gap;
+      const halfRight = Math.floor((sideW - 6) / 2);
+      this.createButton('burnout', rightStart + halfRight / 2, topY + stageRowH / 2, halfRight, stageRowH, 'BURN', 0xb45309, 0xf59e0b, '12px');
+      this.createButton('twoStep', rightStart + halfRight + 6 + halfRight / 2, topY + stageRowH / 2, halfRight, stageRowH, '2-STEP', 0x9a3412, 0xf97316, '11px');
+      this.createButton('throttle', rightX, topY + stageRowH + gap + gasH / 2, sideW, gasH, 'GAS\n[HOLD]', 0x0284c7, 0x38bdf8, '18px');
     } else {
       // Wide landscape phone / tablet / desktop cockpit edges
-      const btnW = isLandscapeMobile ? 84 : 104;
+      const btnW = isLandscapeMobile ? 88 : 108;
       const padX = isLandscapeMobile ? 54 : 74;
-      const bottomY = height - (isLandscapeMobile ? 64 : 84);
+      const bottomY = height - (isLandscapeMobile ? 58 : 76);
 
-      this.createButton('throttle', padX, bottomY, btnW, isLandscapeMobile ? 76 : 92, 'GAS\n[HOLD]', 0x0284c7, 0x38bdf8, isLandscapeMobile ? '13px' : '15px');
-      this.createButton('burnout', padX, bottomY - (isLandscapeMobile ? 64 : 74), btnW, 34, 'BURNOUT', 0xb45309, 0xf59e0b, '11px');
-      this.createButton('twoStep', padX, bottomY - (isLandscapeMobile ? 104 : 114), btnW, 34, '2-STEP [L]', 0x991b1b, 0xef4444, '10px');
+      // Left edge: BRAKE [B] (bottom), SHIFT + (middle), NOS [N] (top)
+      this.createButton('brake', padX, bottomY, btnW, isLandscapeMobile ? 68 : 82, 'BRAKE\n[B/STAGE]', 0x991b1b, 0xef4444, isLandscapeMobile ? '11px' : '12px');
+      this.createButton('shiftUp', padX, bottomY - (isLandscapeMobile ? 64 : 76), btnW, isLandscapeMobile ? 46 : 52, 'SHIFT +', 0x047857, 0x22c55e, isLandscapeMobile ? '12px' : '14px');
+      this.createButton('nitrous', padX, bottomY - (isLandscapeMobile ? 112 : 128), btnW, 38, 'NOS [N]', 0x6d28d9, 0x38bdf8, isLandscapeMobile ? '11px' : '12px');
 
+      // Right edge: GAS [HOLD] (bottom), SHIFT - (mid), BURN + 2-STEP on top-right!
       const rightX = width - padX;
-      this.createButton('nitrous', rightX, bottomY - (isLandscapeMobile ? 104 : 114), btnW, 38, 'NOS [N]', 0xb91c1c, 0xef4444, isLandscapeMobile ? '11px' : '12px');
-      this.createButton('shiftUp', rightX, bottomY - (isLandscapeMobile ? 52 : 60), btnW, isLandscapeMobile ? 50 : 56, 'SHIFT +', 0x047857, 0x22c55e, isLandscapeMobile ? '13px' : '14px');
-      this.createButton('shiftDown', rightX, bottomY + (isLandscapeMobile ? 4 : 6), btnW, isLandscapeMobile ? 42 : 48, 'SHIFT -', 0x92400e, 0xf59e0b, '12px');
+      this.createButton('throttle', rightX, bottomY, btnW, isLandscapeMobile ? 68 : 82, 'GAS\n[HOLD]', 0x0284c7, 0x38bdf8, isLandscapeMobile ? '13px' : '15px');
+      this.createButton('shiftDown', rightX, bottomY - (isLandscapeMobile ? 60 : 72), btnW, 38, 'SHIFT -', 0x92400e, 0xf59e0b, '12px');
+      const halfW = Math.floor((btnW - 6) / 2);
+      const topRightY = bottomY - (isLandscapeMobile ? 104 : 118);
+      this.createButton('burnout', rightX - btnW / 2 + halfW / 2, topRightY, halfW, 38, 'BURN', 0xb45309, 0xf59e0b, '10px');
+      this.createButton('twoStep', rightX + btnW / 2 - halfW / 2, topRightY, halfW, 38, '2-STP', 0x9a3412, 0xf97316, '10px');
     }
 
     // Compact toggle button to hide/show on-screen pedals (desktop & landscape)
     if (!isPortraitMobile) {
-      this.toggleBtn = this.scene.add.text(width - 14, height - 12, 'HIDE PEDALS', {
+      this.toggleBtn = this.scene.add.text(width - 14, height - 10, 'HIDE PEDALS', {
         fontFamily: '"Chakra Petch", sans-serif',
         fontSize: '10px',
         fontStyle: 'bold',
@@ -103,27 +132,27 @@ class TouchControls {
     const drawPedal = (pressed) => {
       gfx.clear();
       // 3D depth shadow
-      gfx.fillStyle(0x02040a, 0.55);
+      gfx.fillStyle(0x02040a, 0.6);
       gfx.fillRoundedRect(-width / 2, -height / 2 + (pressed ? 1 : 4), width, height, 11);
       // Main rounded pedal fill
-      gfx.fillStyle(bgColor, pressed ? 1 : 0.88);
+      gfx.fillStyle(bgColor, pressed ? 1 : 0.9);
       gfx.fillRoundedRect(-width / 2, -height / 2, width, height, 11);
       // Glossy top specular sheen
-      gfx.fillStyle(0xffffff, pressed ? 0.22 : 0.14);
-      gfx.fillRoundedRect(-width / 2 + 4, -height / 2 + 3, width - 8, Math.max(8, Math.floor(height * 0.28)), 7);
+      gfx.fillStyle(0xffffff, pressed ? 0.24 : 0.14);
+      gfx.fillRoundedRect(-width / 2 + 4, -height / 2 + 3, width - 8, Math.max(8, Math.floor(height * 0.26)), 7);
       // Glowing accent border
-      gfx.lineStyle(2, hoverColor, pressed ? 1 : 0.9);
+      gfx.lineStyle(2, hoverColor, pressed ? 1 : 0.92);
       gfx.strokeRoundedRect(-width / 2, -height / 2, width, height, 11);
     };
     drawPedal(false);
 
     const hit = scene.add.rectangle(0, 0, width, height, 0x000000, 0).setInteractive({ useHandCursor: true });
     const text = scene.add.text(0, 0, label, {
-      fontFamily: '"Chakra Petch", sans-serif',
-      fontStyle: 'bold',
+      fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
       fontSize,
       color: '#ffffff',
-      align: 'center'
+      align: 'center',
+      lineSpacing: 2,
     }).setOrigin(0.5);
 
     btnContainer.add([gfx, hit, text]);
@@ -158,6 +187,10 @@ class TouchControls {
     if (key === 'throttle') {
       this.throttlePressed = true;
       this.scene.events.emit('touchThrottleDown');
+    } else if (key === 'brake') {
+      this.brakePressed = true;
+      this.scene.events.emit('touchBrakeDown');
+      this.vibrate(20);
     } else if (key === 'burnout') {
       this.burnoutPressed = true;
       this.scene.events.emit('touchBurnoutDown');
@@ -190,6 +223,9 @@ class TouchControls {
     if (key === 'throttle') {
       this.throttlePressed = false;
       this.scene.events.emit('touchThrottleUp');
+    } else if (key === 'brake') {
+      this.brakePressed = false;
+      this.scene.events.emit('touchBrakeUp');
     } else if (key === 'burnout') {
       this.burnoutPressed = false;
       this.scene.events.emit('touchBurnoutUp');
@@ -211,6 +247,7 @@ class TouchControls {
       if (btn.bg) btn.bg.setScale(1);
     });
     this.throttlePressed = false;
+    this.brakePressed = false;
     this.burnoutPressed = false;
     this.twoStepPressed = false;
     this.nitrousPressed = false;
@@ -243,6 +280,10 @@ class TouchControls {
     return this.throttlePressed;
   }
 
+  isBrakePressed() {
+    return this.brakePressed;
+  }
+
   isNitrousPressed() {
     return this.nitrousPressed;
   }
@@ -268,7 +309,7 @@ class TouchControls {
     if (this.buttons.nitrous && (gameState && gameState.nitrous <= 0)) {
       this.buttons.nitrous.bg.setAlpha(0.32);
     } else if (this.buttons.nitrous && !this.buttons.nitrous.pressed) {
-      this.buttons.nitrous.bg.setAlpha(0.82);
+      this.buttons.nitrous.bg.setAlpha(0.92);
     }
   }
 

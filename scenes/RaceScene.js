@@ -43,6 +43,8 @@ export default class RaceScene extends Phaser.Scene {
     const touchEvents = [
       'touchThrottleDown',
       'touchThrottleUp',
+      'touchBrakeDown',
+      'touchBrakeUp',
       'touchBurnoutDown',
       'touchBurnoutUp',
       'touchTwoStepDown',
@@ -293,6 +295,8 @@ export default class RaceScene extends Phaser.Scene {
     // === INPUT (Keyboard + Mouse + Touch) ===
     this.throttleKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.UP);
     this.altThrottleKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W);
+    this.brakeKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.B);
+    this.altBrakeKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S);
     this.shiftKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
     this.altShiftUpKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E);
     this.rightShiftUpKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.RIGHT);
@@ -303,8 +307,10 @@ export default class RaceScene extends Phaser.Scene {
     this.burnoutKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
     this.twoStepKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.L);
     this.antiLagCharge = 0;
+    this.brakeLaunchCharge = 0;
 
     this.pointerThrottleDown = false;
+    this.pointerBrakeDown = false;
     this.pointerBurnoutDown = false;
     this.pointerTwoStepDown = false;
     this.prevShiftUpDown = false;
@@ -325,6 +331,8 @@ export default class RaceScene extends Phaser.Scene {
     // Mouse / Touch pedal & paddle listeners (cleaned up in shutdown)
     this.events.on('touchThrottleDown', () => { this.pointerThrottleDown = true; });
     this.events.on('touchThrottleUp', () => { this.pointerThrottleDown = false; });
+    this.events.on('touchBrakeDown', () => { this.pointerBrakeDown = true; });
+    this.events.on('touchBrakeUp', () => { this.pointerBrakeDown = false; });
     this.events.on('touchBurnoutDown', () => { this.pointerBurnoutDown = true; });
     this.events.on('touchBurnoutUp', () => { this.pointerBurnoutDown = false; });
     this.events.on('touchTwoStepDown', () => { this.pointerTwoStepDown = true; });
@@ -437,20 +445,32 @@ export default class RaceScene extends Phaser.Scene {
       }).setOrigin(0, 0.5);
     }
 
-    // Tire warming / Burnout state (hold SHIFT during countdown)
+    // Tire warming / Transbrake staging state
     this.baseTraction = this.physicsScene.traction;
     this.tireTemp = 0; // 0 to 100
-    this.burnoutHintText = this.add.text(this.cameras.main.width / 2, 152, 'HOLD [SHIFT] BURNOUT (0%)  |  [L] 2-STEP ANTI-LAG', {
-      fontSize: '11px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
-      color: '#f59e0b', backgroundColor: '#090d16', padding: { x: 10, y: 4 }
-    }).setOrigin(0.5);
+    const isPortraitMobile = this.cameras.main.width < 640;
+    const roadY = this.raceTrack?.roadY || 280;
+    const hintY = isPortraitMobile ? roadY + 106 : 152;
+    this.burnoutHintText = this.add.text(
+      this.cameras.main.width / 2,
+      hintY,
+      'HOLD BRAKE + GAS TO STAGE  •  RELEASE BRAKE ON GREEN!',
+      {
+        fontSize: isPortraitMobile ? '11px' : '11px',
+        fontFamily: '"Chakra Petch", sans-serif',
+        fontStyle: 'bold',
+        color: '#38bdf8',
+        backgroundColor: '#090d16',
+        padding: { x: 10, y: 5 }
+      }
+    ).setOrigin(0.5);
 
     // Live strip progress bar at top of screen
     this.createProgressBar();
 
     // Countdown (light up Amber 3 immediately so full 3-2-1-GO sequence shows)
     this.countdown = 3;
-    this.countdownText = this.add.text(this.cameras.main.width / 2, 220, '3', {
+    this.countdownText = this.add.text(this.cameras.main.width / 2, Math.max(195, roadY - 76), '3', {
       fontSize: '64px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15',
       stroke: '#060913', strokeThickness: 6
     }).setOrigin(0.5).setDepth(1150);
@@ -682,8 +702,17 @@ export default class RaceScene extends Phaser.Scene {
       }
       if (this.startTimer) this.raceStartTime = performance.now();
       if (this.physicsScene) {
+        const spooledTurboElapsed = this.physicsScene.turboElapsed || 0;
+        const spooledTurboMult = this.physicsScene.turboMultiplier || 1;
+        const stagedRpm = this.physicsScene.rpm || this.physicsScene.idleRPM;
         this.physicsScene.reset();
         this.physicsScene.setThrottle(0);
+        // Preserve pre-spooled turbo & launch RPM from Brake/Transbrake or 2-Step staging
+        if ((this.brakeLaunchCharge || 0) > 10 || (this.antiLagCharge || 0) > 10) {
+          this.physicsScene.turboElapsed = spooledTurboElapsed;
+          this.physicsScene.turboMultiplier = Math.max(this.physicsScene.turboMultiplier, spooledTurboMult);
+          this.physicsScene.rpm = Math.max(this.physicsScene.rpm, stagedRpm);
+        }
       }
     }
   }
@@ -707,13 +736,18 @@ export default class RaceScene extends Phaser.Scene {
     const isThrottleHeld = Boolean(
       this.throttleKey?.isDown || this.altThrottleKey?.isDown || this.pointerThrottleDown
     );
+    const isBrakeHeld = Boolean(
+      this.brakeKey?.isDown || this.altBrakeKey?.isDown || this.pointerBrakeDown
+    );
     const isBurnoutHeld = Boolean(this.burnoutKey?.isDown || this.pointerBurnoutDown);
     const isTwoStepHeld = Boolean(this.twoStepKey?.isDown || this.pointerTwoStepDown);
 
-    // False start check
-    if (!this.raceStarted && !this.falseStart && !this.raceFinished && isThrottleHeld) {
+    // False start check: holding GAS *without* holding BRAKE before GO!! fouls the beams!
+    // Holding BRAKE + GAS stages cleanly on the transbrake until you release BRAKE on green!
+    if (!this.raceStarted && !this.falseStart && !this.raceFinished && isThrottleHeld && !isBrakeHeld) {
       this.falseStart = true;
       this.pointerThrottleDown = false;
+      this.pointerBrakeDown = false;
       this.pointerBurnoutDown = false;
       this.pointerTwoStepDown = false;
       if (this.touchControls) {
@@ -733,7 +767,8 @@ export default class RaceScene extends Phaser.Scene {
       this.countdownText.setAlpha(1);
 
       if (!this.retryButton) {
-        this.retryButton = this.add.text(this.cameras.main.width / 2, 310, 'RETRY', {
+        const retryY = (this.raceTrack?.roadY || 280) + 30;
+        this.retryButton = this.add.text(this.cameras.main.width / 2, retryY, 'RETRY', {
           fontSize: '26px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15', backgroundColor: '#0f172a',
           padding: { x: 24, y: 10 }
         }).setOrigin(0.5).setDepth(1200).setInteractive({ useHandCursor: true });
@@ -744,42 +779,103 @@ export default class RaceScene extends Phaser.Scene {
 
     if (!this.raceStarted || this.raceFinished) {
       if (!this.raceStarted && !this.falseStart && !this.raceFinished) {
-        // Pre-launch Burnout (SHIFT) or 2-Step Anti-Lag Launch Control (L)
-        if (isTwoStepHeld) {
-          this.antiLagCharge = Math.min(100, (this.antiLagCharge || 0) + (this.game.loop.delta / 1000) * 60);
-          const launchRpm = this.physicsScene.launchRPM || Math.round(this.physicsScene.redline * 0.55);
-          const bounceRpm = launchRpm + Math.sin(this.time.now * 0.05) * 320;
-          this.physicsScene.rpm = bounceRpm;
+        const dtSec = this.game.loop.delta / 1000;
+        const isBrakeStaged = isBrakeHeld && isThrottleHeld;
+
+        // Pre-launch staging: Transbrake (BRAKE + GAS), 2-Step Anti-Lag, or Burnout
+        if (isTwoStepHeld || isBrakeStaged) {
+          if (isTwoStepHeld) {
+            this.antiLagCharge = Math.min(100, (this.antiLagCharge || 0) + dtSec * 65);
+          }
+          if (isBrakeStaged) {
+            this.brakeLaunchCharge = Math.min(100, (this.brakeLaunchCharge || 0) + dtSec * 120);
+          }
+          const chargePct = Math.max(this.antiLagCharge || 0, this.brakeLaunchCharge || 0);
+          const targetRpm = isTwoStepHeld
+            ? (this.physicsScene.launchRPM || Math.round(this.physicsScene.redline * 0.58))
+            : Math.round(this.physicsScene.redline * (0.48 + (chargePct / 100) * 0.16));
+          const bounceRpm = targetRpm + Math.sin(this.time.now * 0.055) * (isTwoStepHeld ? 320 : 190);
+          this.physicsScene.rpm = Math.min(this.physicsScene.redline * 0.92, bounceRpm);
+
           if (this.physicsScene.turbo) {
-            this.physicsScene.turboElapsed = Math.min(this.physicsScene.turbo.lag || 0.5, (this.antiLagCharge / 100) * (this.physicsScene.turbo.lag || 0.5));
+            const lag = Math.max(0.1, this.physicsScene.turbo.lag || 0.5);
+            this.physicsScene.turboElapsed = Math.min(lag, (chargePct / 100) * lag);
+            this.physicsScene.turboMultiplier = 1 + (this.physicsScene.turbo.powerMultiplier - 1) * (this.physicsScene.turboElapsed / lag);
           }
           if (this.raceTrack) {
-            this.raceTrack.update(this.car.x, 0.9, false, Math.sin(this.time.now * 0.05) > 0.3, this.startDistance, 0, false, false, 0);
+            const popFlame = (isTwoStepHeld && Math.sin(this.time.now * 0.05) > 0.3) || (isBrakeStaged && chargePct > 85 && Math.random() < 0.12);
+            this.raceTrack.update(this.car.x, 0.85, false, popFlame, this.startDistance, 0, false, false, 0);
           }
           if (this.engineAudio) {
-            this.engineAudio.update(bounceRpm, 0.95, 1.35, this.game.loop.delta);
+            this.engineAudio.update(this.physicsScene.rpm, 0.92, Math.max(1.15, this.physicsScene.turboMultiplier || 1.2), this.game.loop.delta);
           }
         } else if (isBurnoutHeld) {
-          this.tireTemp = Math.min(100, this.tireTemp + (this.game.loop.delta / 1000) * 45);
+          this.tireTemp = Math.min(100, this.tireTemp + dtSec * 45);
           this.physicsScene.traction = Math.min(1.5, this.baseTraction * (1 + (this.tireTemp / 100) * 0.12));
+          this.physicsScene.rpm = Math.round(this.physicsScene.redline * 0.65 + Math.sin(this.time.now * 0.04) * 140);
           if (this.raceTrack && Math.random() < 0.45) {
             this.raceTrack.spawnBurnoutSmoke(this.car.x);
           }
           if (this.engineAudio) {
-            this.engineAudio.update(this.physicsScene.redline * 0.65, 0.85, 1.2, this.game.loop.delta);
+            this.engineAudio.update(this.physicsScene.rpm, 0.85, 1.2, this.game.loop.delta);
           }
-        } else if (this.engineAudio) {
-          this.engineAudio.update(this.physicsScene.idleRPM || 900, 0, 1.0, this.game.loop.delta);
+        } else {
+          // Ease back toward idle when not staging
+          const idle = this.physicsScene.idleRPM || 900;
+          this.physicsScene.rpm = idle + (this.physicsScene.rpm - idle) * Math.max(0, 1 - dtSec * 8);
+          this.brakeLaunchCharge = Math.max(0, (this.brakeLaunchCharge || 0) - dtSec * 45);
+          if (this.engineAudio) {
+            this.engineAudio.update(this.physicsScene.rpm, 0, 1.0, this.game.loop.delta);
+          }
         }
+
+        // Live staging telemetry on HUD so tachometer & boost bar come alive while revving on the brake!
+        if (this.raceHud) {
+          this.raceHud.update({
+            rpm: this.physicsScene.rpm,
+            redline: this.physicsScene.redline,
+            speedKmh: 0,
+            gearIndex: 0,
+            turboMultiplier: this.physicsScene.turboMultiplier || 1,
+            nitrousActive: false,
+            elapsedTime: 0,
+            engineTemp: Math.round(this.physicsScene.engineTemp),
+            oilTemp: Math.round(this.physicsScene.oilTemp),
+            transTemp: Math.round(this.physicsScene.transTemp),
+            wheelspin: isBurnoutHeld,
+            split60ft: null,
+            split330ft: null,
+            split18mi: null,
+          });
+        }
+
         if (this.burnoutHintText) {
           const pct = Math.round(this.tireTemp);
           const lagPct = Math.round(this.antiLagCharge || 0);
-          if (lagPct > 0) {
-            this.burnoutHintText.setText(`2-STEP ANTI-LAG SPOOLED: ${lagPct}%  |  TIRES: ${pct}%`);
+          const brakePct = Math.round(this.brakeLaunchCharge || 0);
+          if (isBrakeStaged) {
+            this.burnoutHintText.setText(
+              brakePct >= 75
+                ? 'TRANSBRAKE LOCKED! RELEASE BRAKE ON GREEN!!'
+                : `STAGING ON BRAKE (${brakePct}%) — RELEASE BRAKE ON GO!`
+            );
+            this.burnoutHintText.setColor(brakePct >= 75 ? '#22c55e' : '#facc15');
+          } else if (isBrakeHeld) {
+            this.burnoutHintText.setText('BRAKE LOCKED — NOW HOLD GAS TO REV FOR LAUNCH!');
+            this.burnoutHintText.setColor('#facc15');
+          } else if (lagPct > 0) {
+            this.burnoutHintText.setText(`2-STEP SPOOLED: ${lagPct}%  |  HOLD BRAKE + GAS TO LAUNCH!`);
             this.burnoutHintText.setColor(lagPct >= 80 ? '#ef4444' : '#f59e0b');
-          } else {
-            this.burnoutHintText.setText(pct >= 95 ? 'TIRES OPTIMAL! HOLD [L] FOR 2-STEP ANTI-LAG' : `HOLD [SHIFT] BURNOUT (${pct}%)  |  [L] 2-STEP ANTI-LAG`);
+          } else if (pct > 0) {
+            this.burnoutHintText.setText(
+              pct >= 95
+                ? 'TIRES HOT! HOLD BRAKE + GAS, RELEASE BRAKE ON GREEN!'
+                : `WARMING TIRES: ${pct}%  |  HOLD BRAKE + GAS TO STAGE`
+            );
             this.burnoutHintText.setColor(pct >= 95 ? '#22c55e' : '#f59e0b');
+          } else {
+            this.burnoutHintText.setText('HOLD BRAKE + GAS TO STAGE  •  RELEASE BRAKE ON GREEN!');
+            this.burnoutHintText.setColor('#38bdf8');
           }
         }
       }
@@ -792,6 +888,7 @@ export default class RaceScene extends Phaser.Scene {
 
     const now = performance.now();
     const speedKmh = this.physicsScene.getSpeedKmh();
+    const effectiveThrottle = isThrottleHeld && !isBrakeHeld;
 
     // Speed-based timer start
     if (!this.startTimer && this.raceConfig.target_speed_kmh) {
@@ -802,28 +899,54 @@ export default class RaceScene extends Phaser.Scene {
       }
     }
 
-    // Reaction time + launch quality & 2-Step Anti-Lag boost callout
-    if (this.startTimer && this.reactionTime === null && isThrottleHeld) {
+    // Reaction time + Transbrake / 2-Step launch quality callout (fires when brake is released & gas is on!)
+    if (this.startTimer && this.reactionTime === null && effectiveThrottle) {
       this.reactionTime = (now - this.raceStartTime) / 1000;
-      if ((this.antiLagCharge || 0) >= 50) {
+      const hadBrakeStage = (this.brakeLaunchCharge || 0) >= 40;
+      const hadTwoStep = (this.antiLagCharge || 0) >= 50;
+
+      if (hadBrakeStage && hadTwoStep) {
+        this.physicsScene.launchBoost = Math.max(this.physicsScene.launchBoost || 1, 1.15);
+        this.physicsScene.turboMultiplier = Math.max(this.physicsScene.turboMultiplier || 1, 1.18);
+        this.showFloatingCallout('2-STEP TRANSBRAKE! +15%', '#ec4899');
+        if (this.raceTrack && !this.reducedMotion) {
+          this.raceTrack.spawnShiftSparks(this.car.x, 0xec4899);
+          this.raceTrack.pulseCameraZoom(1.04, 240);
+        }
+      } else if (hadTwoStep) {
         this.physicsScene.launchBoost = Math.max(this.physicsScene.launchBoost || 1, 1.12);
         this.physicsScene.turboMultiplier = Math.max(this.physicsScene.turboMultiplier || 1, 1.15);
         this.showFloatingCallout('2-STEP ANTI-LAG LAUNCH! +12%', '#ef4444');
-        this.antiLagCharge = 0;
+      } else if (hadBrakeStage) {
+        this.physicsScene.launchBoost = Math.max(this.physicsScene.launchBoost || 1, 1.10);
+        this.showFloatingCallout(
+          this.reactionTime < 0.18 ? 'PERFECT TRANSBRAKE! +10%' : 'TRANSBRAKE LAUNCH! +10%',
+          '#22c55e'
+        );
+        if (this.raceTrack && !this.reducedMotion) {
+          this.raceTrack.spawnShiftSparks(this.car.x, 0x22c55e);
+          this.raceTrack.pulseCameraZoom(1.032, 220);
+        }
       } else if (this.reactionTime < 0.15) {
         this.showFloatingCallout('PERFECT LAUNCH!', '#22c55e');
       } else if (this.reactionTime < 0.3) {
         this.showFloatingCallout('GREAT LAUNCH!', '#38bdf8');
       }
+      this.antiLagCharge = 0;
+      this.brakeLaunchCharge = 0;
     }
 
     // Player input (Keyboard + Mouse + Touch)
-    const throttleValue = isThrottleHeld ? 255 : 0;
+    const throttleValue = effectiveThrottle ? 255 : 0;
     const shiftUpPressed = Boolean(this.shiftKey?.isDown || this.altShiftUpKey?.isDown || this.rightShiftUpKey?.isDown);
     const shiftDownPressed = Boolean(this.shiftDownKey?.isDown || this.altShiftDownKey?.isDown || this.leftShiftDownKey?.isDown);
     const nitrousValue = this.nitrousActive;
 
-    this.physicsScene.setThrottle(isThrottleHeld ? 1 : 0);
+    this.physicsScene.setThrottle(effectiveThrottle ? 1 : 0);
+    // Real braking if player holds BRAKE after GO!!
+    if (isBrakeHeld && this.physicsScene.speed > 0) {
+      this.physicsScene.speed = Math.max(0, this.physicsScene.speed - 14 * (this.game.loop.delta / 1000));
+    }
 
     let shiftedThisFrame = this.queuedReplayShift;
     this.queuedReplayShift = false;
@@ -1340,8 +1463,10 @@ export default class RaceScene extends Phaser.Scene {
     this.challengeCompleted = false;
     this.tireTemp = 0;
     this.antiLagCharge = 0;
+    this.brakeLaunchCharge = 0;
     this.lastShiftTime = 0;
     this.pointerThrottleDown = false;
+    this.pointerBrakeDown = false;
     this.pointerBurnoutDown = false;
     this.pointerTwoStepDown = false;
     this.prevShiftUpDown = false;
@@ -1400,8 +1525,8 @@ export default class RaceScene extends Phaser.Scene {
 
     if (this.burnoutHintText) {
       this.burnoutHintText.setVisible(true);
-      this.burnoutHintText.setText('HOLD [SHIFT] BURNOUT (0%)  |  [L] 2-STEP ANTI-LAG');
-      this.burnoutHintText.setColor('#f59e0b');
+      this.burnoutHintText.setText('HOLD BRAKE + GAS TO STAGE  •  RELEASE BRAKE ON GREEN!');
+      this.burnoutHintText.setColor('#38bdf8');
     }
 
     if (this.engineAudio) { this.engineAudio.stop(); this.engineAudio.start(); }

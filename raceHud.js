@@ -29,35 +29,37 @@ export class RaceHUD {
     const isMobile = width < 640;
 
     if (isMobile) {
-      // === COMPACT PORTRAIT MOBILE INSTRUMENT CLUSTER (sits cleanly above the 186px thumb deck) ===
+      // === COMPACT PORTRAIT MOBILE INSTRUMENT CLUSTER (anchored cleanly above the 216px thumb deck) ===
       const hudW = width - 16;
-      const hudH = 158;
+      const hudH = 166;
       const hudX = 8;
-      const hudY = Math.max(368, Math.min(height - 196 - hudH, 396));
+      const deckH = 216;
+      const roadBottom = (this.scene?.raceTrack?.roadY || 320) + 126;
+      const hudY = Math.max(roadBottom, height - deckH - hudH - 14);
       const centerX = width / 2;
 
       this.layout = {
         isMobile: true,
         hudX, hudY, hudW, hudH, centerX,
         shiftLightX: centerX,
-        shiftLightY: hudY + 8,
+        shiftLightY: hudY + 10,
         tachX: hudX + 12,
-        tachY: hudY + 24,
+        tachY: hudY + 26,
         tachW: hudW - 24,
-        tachH: 14,
+        tachH: 15,
         rightX: centerX + 46,
         barW: hudX + hudW - (centerX + 46) - 12,
-        boostBarY: hudY + 72,
-        nosBarY: hudY + 104,
+        boostBarY: hudY + 74,
+        nosBarY: hudY + 106,
       };
 
       const bg = this.scene.add.graphics();
-      bg.fillStyle(0x060b18, 0.94);
-      bg.fillRoundedRect(hudX, hudY, hudW, hudH, 10);
+      bg.fillStyle(0x060b18, 0.96);
+      bg.fillRoundedRect(hudX, hudY, hudW, hudH, 11);
       bg.lineStyle(2, 0x1e293b, 1);
-      bg.strokeRoundedRect(hudX, hudY, hudW, hudH, 10);
-      bg.lineStyle(2, 0x38bdf8, 0.9);
-      bg.lineBetween(hudX + 14, hudY + 1, hudX + hudW - 14, hudY + 1);
+      bg.strokeRoundedRect(hudX, hudY, hudW, hudH, 11);
+      bg.lineStyle(2, 0x38bdf8, 0.95);
+      bg.lineBetween(hudX + 16, hudY + 1, hudX + hudW - 16, hudY + 1);
       this.container.add(bg);
 
       this.shiftLight = this.scene.add.graphics();

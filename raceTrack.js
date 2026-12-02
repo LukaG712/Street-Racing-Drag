@@ -98,6 +98,8 @@ export class RaceTrack {
 
   create(startDistance, finishDistance, carRef) {
     const { width, height } = this.scene.cameras.main;
+    const isPortraitMobile = width < 640;
+    this.roadY = isPortraitMobile ? Math.round(Phaser.Math.Clamp(height * 0.36, 280, 395)) : 280;
     this.container = this.scene.add.container(0, 0);
     this.startDistance = startDistance;
     this.finishDistance = finishDistance;
@@ -148,8 +150,16 @@ export class RaceTrack {
     barrier.fillRect(0, this.roadY - 45, width, 4); // rail lip
     this.container.add(barrier);
 
-    // 4. Asphalt Drag Strip with track-specific colors
+    // 4. Asphalt Drag Strip with track-specific colors + lower pit apron
     const road = this.scene.add.graphics();
+    // Pit-lane apron below track so tall mobile screens blend cleanly into HUD
+    road.fillGradientStyle(0x0b1222, 0x0b1222, 0x040711, 0x040711, 1);
+    road.fillRect(0, this.roadY + 90, width, Math.max(80, height - (this.roadY + 90)));
+    road.lineStyle(1, 0x1e293b, 0.45);
+    for (let ay = this.roadY + 125; ay < height; ay += 40) {
+      road.lineBetween(0, ay, width, ay);
+    }
+
     road.fillStyle(track.roadColor, 1);
     road.fillRect(0, this.roadY - 30, width, 120);
 
