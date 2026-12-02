@@ -58,15 +58,16 @@ export const CAR_STYLE_KEYS = [
 function makePalette(hex, wheelColor) {
   return {
     outline: '#070b14',
-    hi: blendHex(hex, 0xffffff, 0.34),
+    hi2: blendHex(hex, 0xffffff, 0.56),
+    hi: blendHex(hex, 0xffffff, 0.30),
     body: shadeHex(hex, 1.0),
-    mid: shadeHex(hex, 0.82),
-    dark: shadeHex(hex, 0.58),
-    deep: shadeHex(hex, 0.36),
-    glassTop: '#0f172a',
-    glassBot: '#1e3a5f',
-    glassSheen: '#7dd3fc',
-    trim: '#111827',
+    mid: shadeHex(hex, 0.80),
+    dark: shadeHex(hex, 0.54),
+    deep: shadeHex(hex, 0.30),
+    glassTop: '#0b1220',
+    glassBot: '#1d3b62',
+    glassSheen: '#bae6fd',
+    trim: '#0f172a',
     carbon: '#1f2937',
     chrome: '#e2e8f0',
     steel: '#94a3b8',
@@ -76,7 +77,7 @@ function makePalette(hex, wheelColor) {
     tail: '#ef4444',
     tailBright: '#fca5a5',
     wheel: wheelColor || '#94a3b8',
-    tire: '#111318',
+    tire: '#0f1116',
     tireSide: '#27272a',
   };
 }
@@ -91,83 +92,122 @@ function tracePoly(ctx, pts) {
 }
 
 function drawBodyShell(ctx, pts, p, topY = 9, botY = 29, beltY = 18.5) {
-  // Multi-tone automotive paint gradient
+  // 5-stop glossy automotive metallic clearcoat gradient
   const grad = ctx.createLinearGradient(0, topY, 0, botY);
-  grad.addColorStop(0.0, p.hi);
-  grad.addColorStop(0.32, p.body);
-  grad.addColorStop(0.68, p.mid);
+  grad.addColorStop(0.0, p.hi2);
+  grad.addColorStop(0.18, p.hi);
+  grad.addColorStop(0.42, p.body);
+  grad.addColorStop(0.74, p.mid);
   grad.addColorStop(1.0, p.dark);
 
   tracePoly(ctx, pts);
   ctx.fillStyle = grad;
   ctx.fill();
 
-  // Subtle horizontal metallic shoulder highlight + lower rocker shade clipped to body
+  // Clearcoat horizon reflection band + recessed lower rocker shadow clipped inside body
   ctx.save();
   tracePoly(ctx, pts);
   ctx.clip();
 
-  ctx.fillStyle = p.hi;
-  ctx.globalAlpha = 0.45;
-  ctx.fillRect(0, beltY - 1.5, 96, 1.6);
+  // Sharp upper shoulder gloss highlight
+  const gloss = ctx.createLinearGradient(0, beltY - 2.2, 0, beltY + 1.8);
+  gloss.addColorStop(0.0, 'rgba(255,255,255,0.52)');
+  gloss.addColorStop(0.45, 'rgba(255,255,255,0.12)');
+  gloss.addColorStop(1.0, 'rgba(0,0,0,0.22)');
+  ctx.fillStyle = gloss;
+  ctx.fillRect(0, beltY - 2.2, 96, 4.0);
 
+  // Lower rocker shadow curl
   ctx.fillStyle = p.deep;
-  ctx.globalAlpha = 0.55;
-  ctx.fillRect(0, botY - 3.0, 96, 4.5);
+  ctx.globalAlpha = 0.62;
+  ctx.fillRect(0, botY - 2.9, 96, 4.5);
 
   ctx.globalAlpha = 1;
   ctx.restore();
 
-  // Crisp pixel-art dark outline
+  // Crisp automotive outline
   tracePoly(ctx, pts);
   ctx.strokeStyle = p.outline;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.45;
   ctx.lineJoin = 'round';
   ctx.stroke();
 }
 
-function drawGlass(ctx, pts, p, pillars = []) {
+function drawGlass(ctx, pts, p, pillars = [], opts = {}) {
+  const { rollCage = false, cageColor = '#94a3b8' } = opts;
   const ys = pts.map((pt) => pt[1]);
+  const xs = pts.map((pt) => pt[0]);
   const minY = Math.min(...ys);
   const maxY = Math.max(...ys);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const midX = (minX + maxX) * 0.5;
 
   const g = ctx.createLinearGradient(0, minY, 0, maxY);
   g.addColorStop(0, p.glassTop);
   g.addColorStop(0.55, p.glassBot);
-  g.addColorStop(1, '#0b192c');
+  g.addColorStop(1, '#091526');
 
   tracePoly(ctx, pts);
   ctx.fillStyle = g;
   ctx.fill();
 
-  // Diagonal glass reflection streaks clipped inside greenhouse
   ctx.save();
   tracePoly(ctx, pts);
   ctx.clip();
-  ctx.fillStyle = p.glassSheen;
-  ctx.globalAlpha = 0.28;
-  const xs = pts.map((pt) => pt[0]);
-  const midX = (Math.min(...xs) + Math.max(...xs)) * 0.5;
+
+  // Subtle dark interior silhouette: racing bucket seat headrest & steering wheel
+  ctx.fillStyle = 'rgba(7, 11, 20, 0.72)';
   ctx.beginPath();
-  ctx.moveTo(midX - 5, minY - 1);
-  ctx.lineTo(midX + 1, minY - 1);
-  ctx.lineTo(midX - 7, maxY + 1);
-  ctx.lineTo(midX - 11, maxY + 1);
+  ctx.ellipse(midX - 1.5, maxY - 1.0, 3.2, 3.8, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(7, 11, 20, 0.8)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(maxX - 6.5, maxY - 0.5);
+  ctx.lineTo(maxX - 8.2, maxY - 3.6);
+  ctx.stroke();
+
+  // Optional diagonal tubular roll cage visible in track/drag cars!
+  if (rollCage) {
+    ctx.strokeStyle = cageColor;
+    ctx.globalAlpha = 0.58;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(minX + 3, maxY);
+    ctx.lineTo(midX - 2, minY + 1);
+    ctx.lineTo(minX + 7, maxY);
+    ctx.stroke();
+  }
+
+  // Curved sky reflection sheen streaks
+  ctx.fillStyle = p.glassSheen;
+  ctx.globalAlpha = 0.30;
+  ctx.beginPath();
+  ctx.moveTo(midX - 4.5, minY - 1);
+  ctx.lineTo(midX + 1.5, minY - 1);
+  ctx.lineTo(midX - 6.5, maxY + 1);
+  ctx.lineTo(midX - 10.5, maxY + 1);
   ctx.closePath();
   ctx.fill();
 
   ctx.beginPath();
-  ctx.moveTo(midX + 6, minY - 1);
-  ctx.lineTo(midX + 9, minY - 1);
-  ctx.lineTo(midX + 2, maxY + 1);
-  ctx.lineTo(midX - 1, maxY + 1);
+  ctx.moveTo(midX + 6.5, minY - 1);
+  ctx.lineTo(midX + 9.2, minY - 1);
+  ctx.lineTo(midX + 2.5, maxY + 1);
+  ctx.lineTo(midX - 0.2, maxY + 1);
   ctx.closePath();
   ctx.fill();
+
+  // Crisp top window highlight edge
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = '#e0f2fe';
+  ctx.fillRect(minX, minY + 0.4, maxX - minX, 0.8);
 
   // Pillars (B-pillar, C-pillar dividers)
   ctx.globalAlpha = 1;
   ctx.strokeStyle = p.outline;
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 1.65;
   pillars.forEach(([x1, y1, x2, y2]) => {
     ctx.beginPath();
     ctx.moveTo(x1, y1);
@@ -182,89 +222,147 @@ function drawGlass(ctx, pts, p, pillars = []) {
   ctx.stroke();
 }
 
+function drawMirror(ctx, x, y, color, outline = '#070b14') {
+  ctx.fillStyle = color;
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 0.95;
+  ctx.beginPath();
+  ctx.ellipse(x, y, 2.1, 1.35, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawExhaust(ctx, x, y, titanium = false) {
+  ctx.fillStyle = titanium ? '#38bdf8' : '#cbd5e1';
+  ctx.strokeStyle = '#070b14';
+  ctx.lineWidth = 0.9;
+  ctx.fillRect(x, y, 3.8, 1.8);
+  ctx.strokeRect(x, y, 3.8, 1.8);
+  if (titanium) {
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(x + 1.6, y + 0.3, 1.8, 1.1);
+  }
+}
+
 function drawWheel(ctx, cx, cy, r, p, opts = {}) {
   const {
     caliper = '#ef4444',
-    rimRatio = 0.62,
+    rimRatio = 0.64,
     spokes = 5,
     dragSlick = false,
     wideArch = false,
+    tireLetters = false,
+    centerLock = false,
   } = opts;
 
-  // Dark wheel arch recess
+  // Deep dark wheel arch recess
   ctx.beginPath();
-  ctx.arc(cx, cy, r + (wideArch ? 2.1 : 1.5), Math.PI * 0.95, Math.PI * 2.05);
+  ctx.arc(cx, cy, r + (wideArch ? 2.2 : 1.5), Math.PI * 0.94, Math.PI * 2.06);
   ctx.fillStyle = p.outline;
   ctx.fill();
 
   if (wideArch) {
     ctx.beginPath();
-    ctx.arc(cx, cy, r + 2.3, Math.PI * 1.05, Math.PI * 1.95);
-    ctx.strokeStyle = p.dark;
-    ctx.lineWidth = 1.2;
+    ctx.arc(cx, cy, r + 2.4, Math.PI * 1.06, Math.PI * 1.94);
+    ctx.strokeStyle = p.hi;
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 0.95;
     ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
-  // Outer tire
+  // Outer tire with radial rubber shading
+  const tireGrad = ctx.createRadialGradient(cx - r * 0.2, cy - r * 0.2, r * 0.4, cx, cy, r);
+  tireGrad.addColorStop(0, '#27272a');
+  tireGrad.addColorStop(0.75, p.tire);
+  tireGrad.addColorStop(1, '#09090b');
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = p.tire;
+  ctx.fillStyle = tireGrad;
   ctx.fill();
   ctx.strokeStyle = p.outline;
   ctx.lineWidth = 1.1;
   ctx.stroke();
 
-  // Tire sidewall ring (thicker on drag slicks)
-  const rimR = Math.max(2.1, r * (dragSlick ? 0.44 : rimRatio));
+  // Tire sidewall ring + optional race/drag white tire lettering arcs!
+  const rimR = Math.max(2.1, r * (dragSlick ? 0.43 : rimRatio));
+  const midR = (r + rimR) * 0.5;
   ctx.beginPath();
-  ctx.arc(cx, cy, (r + rimR) * 0.5, 0, Math.PI * 2);
+  ctx.arc(cx, cy, midR, 0, Math.PI * 2);
   ctx.strokeStyle = dragSlick ? '#3f3f46' : p.tireSide;
-  ctx.lineWidth = dragSlick ? 1.4 : 0.9;
+  ctx.lineWidth = dragSlick ? 1.35 : 0.8;
   ctx.stroke();
 
-  // Inner brake barrel & rotor
-  ctx.beginPath();
-  ctx.arc(cx, cy, rimR, 0, Math.PI * 2);
-  ctx.fillStyle = '#0f172a';
-  ctx.fill();
-
-  if (rimR >= 3.2 && caliper) {
-    // Disc rotor
+  if (tireLetters && r >= 6.2) {
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.78)';
+    ctx.lineWidth = 0.85;
     ctx.beginPath();
-    ctx.arc(cx, cy, rimR * 0.72, 0, Math.PI * 2);
-    ctx.fillStyle = '#64748b';
-    ctx.fill();
-    // Brake caliper accent
+    ctx.arc(cx, cy, midR, -Math.PI * 0.72, -Math.PI * 0.28);
+    ctx.stroke();
     ctx.beginPath();
-    ctx.arc(cx, cy, rimR * 0.72, -0.55, 0.55);
-    ctx.strokeStyle = caliper;
-    ctx.lineWidth = 1.5;
+    ctx.arc(cx, cy, midR, Math.PI * 0.28, Math.PI * 0.72);
     ctx.stroke();
   }
 
-  // Rim outer lip
+  // Inner dark wheel barrel
+  ctx.beginPath();
+  ctx.arc(cx, cy, rimR, 0, Math.PI * 2);
+  ctx.fillStyle = '#090d16';
+  ctx.fill();
+
+  if (rimR >= 3.2 && caliper) {
+    // Vented cross-drilled metallic brake rotor
+    ctx.beginPath();
+    ctx.arc(cx, cy, rimR * 0.76, 0, Math.PI * 2);
+    ctx.fillStyle = '#64748b';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, cy, rimR * 0.54, 0, Math.PI * 2);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+
+    // Sculpted Brembo / PCCB brake caliper
+    ctx.beginPath();
+    ctx.arc(cx, cy, rimR * 0.73, -0.62, 0.62);
+    ctx.strokeStyle = caliper;
+    ctx.lineWidth = 1.85;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+  }
+
+  // Metallic rim lip + specular shine
   ctx.beginPath();
   ctx.arc(cx, cy, rimR, 0, Math.PI * 2);
   ctx.strokeStyle = p.wheel;
-  ctx.lineWidth = 1.3;
+  ctx.lineWidth = 1.35;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, rimR, -Math.PI * 0.85, -Math.PI * 0.15);
+  ctx.strokeStyle = 'rgba(255,255,255,0.48)';
+  ctx.lineWidth = 0.65;
   ctx.stroke();
 
-  // Wheel spokes
+  // Sculpted alloy spokes (Y-spoke / star alloy feel)
   ctx.strokeStyle = p.wheel;
-  ctx.lineWidth = dragSlick ? 1.0 : 1.1;
+  ctx.lineWidth = dragSlick ? 1.0 : 1.15;
   for (let i = 0; i < spokes; i++) {
     const a = (i / spokes) * Math.PI * 2 + 0.3;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(a) * (rimR - 0.5), cy + Math.sin(a) * (rimR - 0.5));
+    ctx.lineTo(cx + Math.cos(a) * (rimR - 0.4), cy + Math.sin(a) * (rimR - 0.4));
     ctx.stroke();
   }
 
-  // Center hubcap
+  // Center hubcap (or red anodized center-lock race nut!)
   ctx.beginPath();
-  ctx.arc(cx, cy, Math.max(1.0, rimR * 0.28), 0, Math.PI * 2);
-  ctx.fillStyle = '#f8fafc';
+  ctx.arc(cx, cy, Math.max(1.1, rimR * 0.28), 0, Math.PI * 2);
+  ctx.fillStyle = centerLock ? '#ef4444' : '#f8fafc';
   ctx.fill();
+  ctx.strokeStyle = p.outline;
+  ctx.lineWidth = 0.5;
+  ctx.stroke();
 }
 
 function drawFactoryWing(ctx, x1, y1, x2, y2, struts, color, outline) {
@@ -368,45 +466,49 @@ function drawAftermarketSpoiler(ctx, spoilerId, anchor, p) {
 const CAR_RENDERERS = {
   // 1. DODGE CHALLENGER HELLCAT WIDEBODY (ID 21)
   hellcat(ctx, p) {
-    // Authentic modern Dodge Challenger SRT Hellcat Widebody:
-    // Thick tall slab-sided muscle body, slight rear hip kick-up, thick C-pillar,
-    // long flat power-bulge hood with snorkel scoop, forward-canted menacing brow nose & chin splitter
     drawBodyShell(ctx, [
       [7.5, 27.2], [7.0, 19.2], [8.5, 15.6], [22, 15.2], [31, 9.6], [54, 9.5],
-      [64.5, 15.4], [69.5, 14.3], [79.5, 14.6], [90.5, 16.5], [89.0, 21.6],
+      [64.5, 15.4], [69.5, 14.2], [79.5, 14.5], [90.5, 16.5], [89.0, 21.6],
       [90.8, 24.0], [90.2, 27.6], [84, 29.0], [11.5, 29.0],
     ], p, 9.5, 29.0, 16.8);
 
-    // Classic Challenger narrow side greenhouse with thick iconic C-pillar
+    // Classic Challenger narrow side greenhouse with thick iconic C-pillar + side mirror
     drawGlass(ctx, [
       [27.5, 15.0], [32.8, 10.8], [53.0, 10.7], [61.8, 15.4],
     ], p, [[45.5, 10.7, 45.0, 15.3]]);
+    drawMirror(ctx, 59.5, 15.0, p.body, p.outline);
 
-    // Functional Hellcat hood snorkel scoop + widebody black rocker skirt & front splitter
+    // Functional Hellcat twin hood extractors + center snorkel scoop + widebody rocker skirt
     ctx.fillStyle = p.trim;
-    ctx.fillRect(72.0, 14.8, 6.8, 1.5);
+    ctx.fillRect(67.2, 15.0, 3.6, 1.3); // rear extractor vent
+    ctx.fillRect(72.0, 14.6, 6.8, 1.6); // center Hellcat snorkel
     ctx.fillStyle = p.outline;
-    ctx.fillRect(30, 27.8, 36, 1.5); // black widebody side skirt
-    ctx.fillRect(83.5, 27.6, 8.8, 1.8); // front Hellcat chin splitter
+    ctx.fillRect(30, 27.8, 36, 1.5);
+    ctx.fillRect(83.5, 27.6, 8.8, 1.8);
 
-    // Forward-canted recessed dark Challenger grille brow + glowing quad-headlight eyes
+    // Forward-canted recessed dark Challenger grille brow + double glowing round halo headlamps!
     ctx.fillStyle = p.trim;
     ctx.beginPath();
-    ctx.moveTo(86.2, 17.0);
-    ctx.lineTo(90.2, 17.0);
-    ctx.lineTo(89.0, 21.8);
-    ctx.lineTo(85.8, 21.6);
+    ctx.moveTo(85.8, 16.9);
+    ctx.lineTo(90.3, 16.9);
+    ctx.lineTo(89.0, 22.0);
+    ctx.lineTo(85.5, 21.8);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = p.led;
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.arc(88.2, 19.3, 1.6, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.fillStyle = p.headlight;
     ctx.beginPath();
-    ctx.arc(88.2, 19.3, 1.45, 0, Math.PI * 2);
+    ctx.arc(88.2, 19.3, 1.0, 0, Math.PI * 2);
     ctx.fill();
-    // Yellow front splitter guard accent (iconic Dodge street detail!)
+    // Iconic Dodge yellow front splitter guard
     ctx.fillStyle = '#facc15';
     ctx.fillRect(88.2, 27.6, 3.8, 1.3);
 
-    // Flush matte-black Hellcat rear decklid lip spoiler + Dodge racetrack rear taillight
+    // Flush matte-black Hellcat rear decklid lip spoiler + racetrack tail + quad exhaust
     ctx.fillStyle = p.trim;
     ctx.strokeStyle = p.outline;
     ctx.lineWidth = 1;
@@ -414,13 +516,16 @@ const CAR_RENDERERS = {
     ctx.strokeRect(6.8, 14.3, 8.2, 2.0);
 
     ctx.fillStyle = p.trim;
-    ctx.fillRect(7.4, 17.5, 4.2, 3.4);
+    ctx.fillRect(7.4, 17.5, 4.4, 3.4);
     ctx.fillStyle = p.tail;
-    ctx.fillRect(7.8, 18.0, 3.2, 2.4);
+    ctx.fillRect(7.8, 18.0, 3.4, 2.4);
+    ctx.fillStyle = p.tailBright;
+    ctx.fillRect(8.2, 18.8, 2.2, 0.8);
+    drawExhaust(ctx, 6.2, 26.2, false);
 
-    // Subtle Dodge side body crease, door seam & silver Hellcat fender badge
-    ctx.strokeStyle = p.hi;
-    ctx.globalAlpha = 0.45;
+    // Dodge body shoulder crease, door seam & silver Hellcat fender emblem
+    ctx.strokeStyle = p.hi2;
+    ctx.globalAlpha = 0.48;
     ctx.lineWidth = 0.9;
     ctx.beginPath();
     ctx.moveTo(11, 19.6);
@@ -432,28 +537,25 @@ const CAR_RENDERERS = {
 
     drawDoorSeam(ctx, 36.5, 15.8, 60.5, 27.2, p, 39.5, 17.6);
     ctx.fillStyle = p.chrome;
-    ctx.fillRect(64.5, 18.6, 2.6, 1.6);
+    ctx.fillRect(64.2, 18.5, 2.8, 1.7);
 
-    // Chunky Hellcat SRT widebody wheels + Red Brembo calipers
-    drawWheel(ctx, 22.5, 26.2, 6.8, p, { caliper: '#ef4444', spokes: 5, wideArch: true });
-    drawWheel(ctx, 73.5, 26.2, 6.8, p, { caliper: '#ef4444', spokes: 5, wideArch: true });
+    // Chunky Hellcat SRT widebody wheels + drag tire lettering + Red Brembo calipers
+    drawWheel(ctx, 22.5, 26.2, 6.8, p, { caliper: '#ef4444', spokes: 5, wideArch: true, tireLetters: true });
+    drawWheel(ctx, 73.5, 26.2, 6.8, p, { caliper: '#ef4444', spokes: 5, wideArch: true, tireLetters: true });
     return { x: 10.5, y: 14.8 };
   },
 
   // 2. PORSCHE 911 GT2 RS CLUB (ID 23)
   porsche911(ctx, p) {
-    // Unmistakable Porsche 911 GT2 RS silhouette drawn with true smooth curves:
-    // Rounded teardrop roof peaking over the driver and sweeping continuously down to the tail,
-    // low dipping front hood, raised rounded frog-eye front fenders & wide rear haunches!
     const trace911Body = () => {
       ctx.beginPath();
       ctx.moveTo(9.0, 27.2);
-      ctx.quadraticCurveTo(7.0, 22.0, 10.0, 17.4); // rounded rear bumper & tail
-      ctx.quadraticCurveTo(22.0, 13.8, 34.5, 10.2); // iconic continuous 911 fastback slope!
-      ctx.quadraticCurveTo(44.5, 8.2, 54.0, 10.2); // rounded teardrop roof arch
-      ctx.lineTo(64.5, 15.8); // windshield base
-      ctx.quadraticCurveTo(74.5, 16.4, 83.5, 18.6); // sloping 911 hood & front fender brow
-      ctx.quadraticCurveTo(90.5, 20.6, 91.0, 24.4); // rounded Porsche front nose
+      ctx.quadraticCurveTo(7.0, 22.0, 10.0, 17.4);
+      ctx.quadraticCurveTo(22.0, 13.8, 34.5, 10.2);
+      ctx.quadraticCurveTo(44.5, 8.2, 54.0, 10.2);
+      ctx.lineTo(64.5, 15.8);
+      ctx.quadraticCurveTo(74.5, 16.4, 83.5, 18.6);
+      ctx.quadraticCurveTo(90.5, 20.6, 91.0, 24.4);
       ctx.lineTo(90.2, 27.8);
       ctx.lineTo(84.0, 29.0);
       ctx.lineTo(12.5, 29.0);
@@ -461,9 +563,10 @@ const CAR_RENDERERS = {
     };
 
     const grad = ctx.createLinearGradient(0, 8.5, 0, 29.0);
-    grad.addColorStop(0.0, p.hi);
-    grad.addColorStop(0.32, p.body);
-    grad.addColorStop(0.68, p.mid);
+    grad.addColorStop(0.0, p.hi2);
+    grad.addColorStop(0.20, p.hi);
+    grad.addColorStop(0.45, p.body);
+    grad.addColorStop(0.75, p.mid);
     grad.addColorStop(1.0, p.dark);
     trace911Body();
     ctx.fillStyle = grad;
@@ -472,22 +575,31 @@ const CAR_RENDERERS = {
     ctx.save();
     trace911Body();
     ctx.clip();
-    ctx.fillStyle = p.hi;
-    ctx.globalAlpha = 0.45;
-    ctx.fillRect(0, 17.2, 96, 1.5);
+    // Weissach carbon hood accent strip & roof carbon weave
+    ctx.fillStyle = '#111827';
+    ctx.globalAlpha = 0.72;
+    ctx.fillRect(65, 15.4, 15, 1.8);
+    ctx.globalAlpha = 1;
+    // Glossy shoulder highlight band
+    const gloss = ctx.createLinearGradient(0, 16.5, 0, 20.0);
+    gloss.addColorStop(0.0, 'rgba(255,255,255,0.48)');
+    gloss.addColorStop(0.5, 'rgba(255,255,255,0.10)');
+    gloss.addColorStop(1.0, 'rgba(0,0,0,0.18)');
+    ctx.fillStyle = gloss;
+    ctx.fillRect(0, 16.5, 96, 3.5);
     ctx.fillStyle = p.deep;
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = 0.6;
     ctx.fillRect(0, 26.2, 96, 4.0);
     ctx.globalAlpha = 1;
     ctx.restore();
 
     trace911Body();
     ctx.strokeStyle = p.outline;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.45;
     ctx.lineJoin = 'round';
     ctx.stroke();
 
-    // Iconic curved teardrop 911 side window (smooth rounded rear quarter taper!)
+    // Iconic curved teardrop 911 side window with interior bucket seat & Clubsport roll cage!
     const trace911Glass = () => {
       ctx.beginPath();
       ctx.moveTo(27.0, 15.2);
@@ -499,17 +611,30 @@ const CAR_RENDERERS = {
     const gg = ctx.createLinearGradient(0, 9.8, 0, 16.0);
     gg.addColorStop(0, p.glassTop);
     gg.addColorStop(0.6, p.glassBot);
-    gg.addColorStop(1, '#0b192c');
+    gg.addColorStop(1, '#091526');
     trace911Glass();
     ctx.fillStyle = gg;
     ctx.fill();
     ctx.save();
     trace911Glass();
     ctx.clip();
+    // Clubsport titanium roll cage bar inside rear quarter window
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.globalAlpha = 0.65;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(31, 15.8); ctx.lineTo(39, 10.6); ctx.lineTo(36.5, 15.8);
+    ctx.stroke();
+    // Bucket seat & gloss reflection
+    ctx.fillStyle = 'rgba(7,11,20,0.75)';
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.ellipse(44, 14.5, 2.6, 3.2, -0.1, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = p.glassSheen;
     ctx.globalAlpha = 0.30;
     ctx.beginPath();
-    ctx.moveTo(41, 9); ctx.lineTo(47, 9); ctx.lineTo(39, 17); ctx.lineTo(35, 17);
+    ctx.moveTo(42, 9); ctx.lineTo(48, 9); ctx.lineTo(40, 17); ctx.lineTo(36, 17);
     ctx.closePath();
     ctx.fill();
     ctx.globalAlpha = 1;
@@ -524,8 +649,9 @@ const CAR_RENDERERS = {
     ctx.strokeStyle = p.outline;
     ctx.lineWidth = 1.25;
     ctx.stroke();
+    drawMirror(ctx, 59.5, 15.1, p.carbon, p.outline);
 
-    // GT2 RS rear-quarter NACA side air intake ahead of rear wheel
+    // GT2 RS rear-quarter NACA carbon intake scoop + triple front fender Weissach louvers
     ctx.fillStyle = p.trim;
     ctx.beginPath();
     ctx.moveTo(27.5, 20.0);
@@ -534,25 +660,37 @@ const CAR_RENDERERS = {
     ctx.lineTo(28.0, 25.0);
     ctx.closePath();
     ctx.fill();
-
-    // Front fender Weissach carbon louvers + unmistakable oval frog-eye Porsche headlight!
-    ctx.fillStyle = p.trim;
-    ctx.fillRect(72.5, 17.2, 4.8, 1.4);
-    ctx.fillStyle = p.headlight;
-    ctx.beginPath();
-    ctx.ellipse(83.8, 19.8, 3.6, 2.0, 0.38, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = p.outline;
-    ctx.lineWidth = 1.0;
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 0.6;
     ctx.stroke();
 
-    // Front GT2 carbon splitter + slim continuous red Porsche LED taillight strip + rear diffuser
+    ctx.fillStyle = p.trim;
+    for (let i = 0; i < 3; i++) ctx.fillRect(72.0 + i * 2.0, 17.1, 1.3, 1.7);
+
+    // Unmistakable oval frog-eye Porsche PDLS quad-LED headlight!
+    ctx.fillStyle = p.trim;
+    ctx.beginPath();
+    ctx.ellipse(83.8, 19.8, 3.9, 2.2, 0.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = p.headlight;
+    ctx.beginPath();
+    ctx.ellipse(83.8, 19.8, 3.1, 1.6, 0.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(84.4, 19.6, 0.85, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Front GT2 carbon splitter + slim continuous red Porsche LED tail + titanium exhaust
     ctx.fillStyle = p.outline;
     ctx.fillRect(83.5, 27.6, 8.6, 1.6);
     ctx.fillStyle = p.tail;
-    ctx.fillRect(8.4, 18.8, 5.2, 1.8);
+    ctx.fillRect(8.4, 18.8, 5.4, 1.8);
+    ctx.fillStyle = p.tailBright;
+    ctx.fillRect(8.8, 19.3, 4.0, 0.7);
     ctx.fillStyle = p.trim;
     ctx.fillRect(8.0, 25.5, 6.5, 3.2);
+    drawExhaust(ctx, 6.4, 26.2, true);
 
     // Tall swan-neck GT2 RS carbon rear wing with crisp endplates
     drawFactoryWing(ctx, 4.0, 9.0, 17.5, 10.2, [[10.0, 10.0, 17.2], [14.2, 10.4, 16.5]], p.carbon, p.outline);
@@ -564,26 +702,25 @@ const CAR_RENDERERS = {
 
     drawDoorSeam(ctx, 37.5, 16.2, 60.5, 27.0, p, 40.5, 18.0);
 
-    // Center-lock GT2 RS race wheels + iconic Porsche yellow PCCB brake calipers
-    drawWheel(ctx, 22.0, 26.2, 6.9, p, { caliper: '#facc15', spokes: 6, wideArch: true });
-    drawWheel(ctx, 74.0, 26.4, 6.7, p, { caliper: '#facc15', spokes: 6, wideArch: true });
+    // Center-lock GT2 RS race wheels with red center-lock nut, Michelin white lettering & yellow PCCB calipers!
+    drawWheel(ctx, 22.0, 26.2, 6.9, p, { caliper: '#facc15', spokes: 6, wideArch: true, centerLock: true, tireLetters: true });
+    drawWheel(ctx, 74.0, 26.4, 6.7, p, { caliper: '#facc15', spokes: 6, wideArch: true, centerLock: true, tireLetters: true });
     return { x: 11, y: 16.0 };
   },
 
   // 3. LAMBORGHINI HURACAN TWIN-TURBO (ID 24)
   huracan(ctx, p) {
-    // Razor-sharp Lamborghini wedge: front splitter -> hood -> windshield in one crisp straight line
     drawBodyShell(ctx, [
       [7, 27.2], [6.5, 20.5], [9, 17.0], [26, 15.2], [38, 11.2], [53, 11.2],
       [70, 16.5], [84, 19.8], [91.5, 23.8], [91, 28.0], [84, 29.2], [11, 29.2],
     ], p, 11, 29.2, 19.2);
 
-    // Sharp angular Lamborghini side glass
     drawGlass(ctx, [
       [33, 15.8], [40, 12.2], [53, 12.2], [66.5, 16.6],
     ], p, [[49, 12.2, 48, 16.2]]);
+    drawMirror(ctx, 64.0, 16.0, p.body, p.outline);
 
-    // Signature hexagonal side air intake scoop behind door
+    // Signature hexagonal side air intake scoop with mesh strakes
     ctx.fillStyle = p.trim;
     ctx.beginPath();
     ctx.moveTo(31, 18.5);
@@ -593,51 +730,68 @@ const CAR_RENDERERS = {
     ctx.lineTo(30, 26.5);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(32, 21.0); ctx.lineTo(39.5, 21.0);
+    ctx.moveTo(31.5, 23.5); ctx.lineTo(38.5, 23.5);
+    ctx.stroke();
 
-    // Rear engine louvers + exposed Twin-Turbo snails & glowing titanium rear pipes!
+    // Rear louvered deck + exposed Underground Racing Twin-Turbo snail & glowing titanium rear pipes!
     ctx.fillStyle = p.carbon;
-    ctx.fillRect(11, 16.0, 16, 2.2);
-    ctx.fillStyle = p.chrome;
-    ctx.fillRect(6.5, 21.5, 5.5, 2.2); // exposed twin-turbo exhaust exit
+    ctx.fillRect(11, 16.0, 16, 2.4);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(9.2, 22.5, 2.3, 0, Math.PI * 2); // exposed polished rear turbo snail!
+    ctx.fill();
+    ctx.strokeStyle = p.outline;
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
     ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(6.8, 22.0, 2.0, 1.2); // titanium blue heat tip
+    ctx.beginPath();
+    ctx.arc(9.2, 22.5, 1.0, 0, Math.PI * 2);
+    ctx.fill();
+    drawExhaust(ctx, 5.2, 21.8, true);
     ctx.fillStyle = p.trim;
-    ctx.fillRect(7, 25.0, 7.5, 3.8); // deep rear diffuser
+    ctx.fillRect(7, 25.0, 7.5, 3.8);
 
-    // Angular Y-beam headlight & razor red taillight
+    // Angular Y-beam LED headlight & razor red taillight
+    ctx.fillStyle = p.trim;
+    ctx.beginPath();
+    ctx.moveTo(79.5, 20.2); ctx.lineTo(88.5, 22.0); ctx.lineTo(85.2, 23.5); ctx.lineTo(78.8, 21.6);
+    ctx.closePath();
+    ctx.fill();
     ctx.fillStyle = p.led;
     ctx.beginPath();
-    ctx.moveTo(81, 20.5);
-    ctx.lineTo(88, 22.2);
-    ctx.lineTo(85, 23.2);
-    ctx.lineTo(79.5, 21.4);
+    ctx.moveTo(81, 20.7); ctx.lineTo(87.8, 22.2); ctx.lineTo(85.2, 23.0); ctx.lineTo(80.0, 21.4);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = p.tail;
-    ctx.fillRect(7.5, 18.2, 4.5, 1.6);
+    ctx.fillRect(7.5, 18.2, 4.8, 1.7);
 
-    // Low carbon splitter
     ctx.fillStyle = p.outline;
     ctx.fillRect(83, 28.0, 9.2, 1.5);
 
-    drawWheel(ctx, 21.5, 26.5, 6.7, p, { caliper: '#facc15', spokes: 5, wideArch: true });
-    drawWheel(ctx, 74, 26.6, 6.5, p, { caliper: '#facc15', spokes: 5, wideArch: true });
+    drawWheel(ctx, 21.5, 26.5, 6.7, p, { caliper: '#facc15', spokes: 5, wideArch: true, centerLock: true });
+    drawWheel(ctx, 74, 26.6, 6.5, p, { caliper: '#facc15', spokes: 5, wideArch: true, centerLock: true });
     return { x: 11, y: 16.5 };
   },
 
   // 4. CORVETTE C8 Z06 (ID 22)
   c8z06(ctx, p) {
-    // Mid-engine C8 Corvette Z06: sharp pointed nose, sculpted boomerang side intake,
-    // flying-buttress mid-engine rear deck & Z06 wing
     drawBodyShell(ctx, [
       [8, 27.2], [7, 20.5], [9.5, 16.8], [28, 16.0], [39, 11.2], [53, 11.2],
       [65, 16.2], [79, 17.8], [91.5, 22.8], [90.5, 27.8], [84, 29], [12, 29],
     ], p, 11, 29, 18.5);
 
-    // Mid-engine cab-forward Corvette windshield & buttress window
+    // Mid-engine cab-forward Corvette windshield + rear glass revealing red LT6 V8 intake!
     drawGlass(ctx, [
       [35, 15.8], [41, 12.2], [53, 12.2], [63.5, 16.2],
     ], p, [[49.5, 12.2, 48.5, 16.0]]);
+    // Red LT6 flat-plane V8 manifold peeking under tinted mid-engine rear hatch
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(19, 16.0, 11, 1.6);
+    drawMirror(ctx, 61.5, 15.6, p.carbon, p.outline);
 
     // Iconic C8 black boomerang wishbone side air intake blade!
     ctx.fillStyle = p.trim;
@@ -651,13 +805,14 @@ const CAR_RENDERERS = {
     ctx.closePath();
     ctx.fill();
 
-    // Swept C8 LED headlight & angular Z06 tail
+    // Swept C8 LED headlight & angular Z06 tail + quad exhaust
     ctx.fillStyle = p.headlight;
     ctx.fillRect(82, 20.0, 6.5, 1.8);
     ctx.fillStyle = p.tail;
     ctx.fillRect(8.0, 18.2, 4.5, 2.2);
     ctx.fillStyle = p.outline;
     ctx.fillRect(83, 27.8, 8.8, 1.5);
+    drawExhaust(ctx, 6.5, 26.2, false);
 
     // Factory Z06 pedestal rear wing
     drawFactoryWing(ctx, 6.5, 12.2, 16.5, 12.8, [[11, 13.0, 17.0], [13.5, 13.2, 16.8]], p.carbon, p.outline);
@@ -669,26 +824,25 @@ const CAR_RENDERERS = {
 
   // 5. HONDA CIVIC EK9 TYPE R (ID 16)
   ek9(ctx, p) {
-    // Authentic 1998 Honda Civic EK9 3-door hatchback: short nose, tall crisp greenhouse,
-    // nearly vertical hatch rear with signature angled Type-R roof wing & red side trim
     drawBodyShell(ctx, [
       [14, 27.2], [13.5, 20.5], [16, 15.8], [21, 9.0], [49, 8.8], [62, 15.8],
       [75, 16.8], [83, 19.2], [84.5, 23.5], [84, 27.8], [78, 28.8], [18, 28.8],
     ], p, 8.8, 28.8, 17.5);
 
-    // Iconic tall Civic EK9 3-door side glass (long rear quarter glass + upright hatch)
     drawGlass(ctx, [
       [18.5, 15.5], [22.8, 10.2], [48.2, 10.1], [59.5, 15.8],
     ], p, [[39.5, 10.1, 39.0, 15.8]]);
+    drawMirror(ctx, 57.5, 15.0, p.body, p.outline);
 
     // Signature tilted EK9 Type-R rear roof wing!
     drawFactoryWing(ctx, 13.5, 7.2, 22.5, 9.2, [[19, 8.8, 10.2]], p.body, p.outline);
 
-    // Red Type-R side molding stripe & Honda bumper lip
+    // Red Type-R side molding stripe, front chin lip & cannon exhaust
     ctx.fillStyle = '#ef4444';
     ctx.fillRect(28, 23.2, 34, 1.3);
     ctx.fillStyle = p.outline;
     ctx.fillRect(77, 27.6, 8.0, 1.5);
+    drawExhaust(ctx, 12.2, 26.6, true);
 
     // Wraparound EK9 headlights (amber corner + clear lens) & boxy Civic taillights
     ctx.fillStyle = p.amber;
@@ -699,8 +853,6 @@ const CAR_RENDERERS = {
     ctx.fillRect(14.2, 18.0, 4.0, 3.2);
 
     drawDoorSeam(ctx, 37, 16.2, 59, 27, p, 40, 17.8);
-
-    // Compact wheelbase JDM 5-spoke wheels
     drawWheel(ctx, 27, 26.6, 6.2, p, { caliper: '#ef4444', spokes: 5 });
     drawWheel(ctx, 70, 26.6, 6.2, p, { caliper: '#ef4444', spokes: 5 });
     return { x: 18, y: 9.0 };
@@ -708,29 +860,30 @@ const CAR_RENDERERS = {
 
   // 6. NISSAN 240SX S13 ROCKET (ID 17)
   s13(ctx, p) {
-    // Low pointed S13 180SX/240SX fastback with pop-up nose, Rocket Bunny overfenders & FMIC
     drawBodyShell(ctx, [
       [8, 27.2], [8.5, 19.5], [12, 16.5], [27, 11.0], [50, 10.8], [63, 16.4],
       [78, 17.5], [89, 20.5], [90, 25.0], [89, 28.0], [82, 29], [12, 29],
     ], p, 10.8, 29, 18.5);
 
-    // Sleek S13 fastback greenhouse
     drawGlass(ctx, [
       [18.5, 16.0], [28.5, 12.0], [49.2, 11.9], [60.5, 16.4],
-    ], p, [[40, 12.0, 39.5, 16.3]]);
+    ], p, [[40, 12.0, 39.5, 16.3]], { rollCage: true, cageColor: '#facc15' });
+    drawMirror(ctx, 58.8, 15.8, p.body, p.outline);
 
-    // Pop-up headlight cutline + exposed front-mount intercooler (FMIC) in bumper
+    // Pop-up headlight cutline + finned silver FMIC with blue silicone coupler
     ctx.strokeStyle = p.deep;
     ctx.lineWidth = 1;
     ctx.strokeRect(79.5, 18.0, 5.5, 2.2);
     ctx.fillStyle = p.amber;
     ctx.fillRect(85.5, 21.5, 3.8, 1.8);
     ctx.fillStyle = p.chrome;
-    ctx.fillRect(84.5, 24.4, 5.0, 3.0); // silver intercooler core
+    ctx.fillRect(84.5, 24.4, 5.0, 3.0);
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(83.2, 25.0, 1.4, 1.8);
     ctx.fillStyle = p.outline;
     ctx.fillRect(83, 27.8, 8.2, 1.4);
 
-    // Rocket Bunny ducktail & Kouki taillights
+    // Rocket Bunny ducktail, Kouki taillights & blast-pipe titanium exhaust
     ctx.fillStyle = p.hi;
     ctx.strokeStyle = p.outline;
     ctx.lineWidth = 1.1;
@@ -745,10 +898,9 @@ const CAR_RENDERERS = {
 
     ctx.fillStyle = p.tail;
     ctx.fillRect(8.8, 19.0, 4.5, 2.5);
+    drawExhaust(ctx, 5.8, 26.2, true);
 
     drawDoorSeam(ctx, 35, 16.8, 60, 27, p, 38, 18.2);
-
-    // Deep-dish Rocket Bunny widebody drift wheels
     drawWheel(ctx, 23, 26.5, 6.5, p, { caliper: '#f59e0b', spokes: 6, wideArch: true });
     drawWheel(ctx, 73, 26.5, 6.5, p, { caliper: '#f59e0b', spokes: 6, wideArch: true });
     return { x: 11, y: 16.0 };
@@ -756,20 +908,18 @@ const CAR_RENDERERS = {
 
   // 7. MAZDA RX-7 FD3S SPIRIT (ID 18)
   rx7(ctx, p) {
-    // Iconic curvy FD3S RX-7: low sweeping rounded nose, curved double-bubble fastback,
-    // front-fender side vent, rounded tail & signature curved Spirit-R rear wing
     drawBodyShell(ctx, [
       [8.5, 27], [7.5, 21.5], [10, 17.5], [22, 16.0], [33, 10.8], [49, 10.6],
       [62, 16.0], [77, 17.2], [87.5, 19.8], [90.5, 23.5], [89.5, 27.6],
       [83, 28.8], [13, 28.8],
     ], p, 10.6, 28.8, 18.2);
 
-    // Smooth curved FD3S greenhouse
     drawGlass(ctx, [
       [25.5, 15.8], [34.5, 11.8], [48.5, 11.7], [59.8, 16.1],
     ], p, [[42, 11.8, 41.5, 16.0]]);
+    drawMirror(ctx, 58.2, 15.5, p.body, p.outline);
 
-    // Signature FD3S side fender vent behind front wheel
+    // Signature FD3S diagonal side fender vent behind front wheel
     ctx.fillStyle = p.trim;
     ctx.beginPath();
     ctx.moveTo(61.5, 20.5);
@@ -779,7 +929,6 @@ const CAR_RENDERERS = {
     ctx.closePath();
     ctx.fill();
 
-    // Pop-up headlight line + sleek front turn-signal light + Spirit-R curved rear wing
     ctx.strokeStyle = p.deep;
     ctx.lineWidth = 0.9;
     ctx.strokeRect(79, 18.2, 5.5, 2.0);
@@ -787,10 +936,11 @@ const CAR_RENDERERS = {
     ctx.fillRect(85.5, 22.0, 4.2, 1.8);
     ctx.fillStyle = p.tail;
     ctx.fillRect(8.5, 19.2, 5.0, 2.2);
+    drawExhaust(ctx, 6.6, 26.2, true);
 
     drawFactoryWing(ctx, 7.5, 13.5, 17.0, 14.0, [[10, 14.2, 17.5], [15.5, 14.2, 16.8]], p.body, p.outline);
 
-    drawDoorSeam(ctx, 36, 16.5, 59, 27, p, 39, 18.0);
+    drawDoorSeam(ctx, 36, 16.5, 59, 27, p, null, null); // FD3S hides door handle in B-pillar!
     drawWheel(ctx, 23, 26.4, 6.5, p, { caliper: '#ef4444', spokes: 5 });
     drawWheel(ctx, 73.5, 26.4, 6.5, p, { caliper: '#ef4444', spokes: 5 });
     return { x: 12, y: 16.5 };
@@ -798,57 +948,56 @@ const CAR_RENDERERS = {
 
   // 8. BMW M3 E46 GTR (ID 19)
   e46(ctx, p) {
-    // Crisp 3-box BMW M3 E46 GTR coupe: flat distinct trunk, upright cabin with Hofmeister kink,
-    // long vented power-bulge hood, M-fender gills, side-exit exhaust & ALMS GTR wing
     drawBodyShell(ctx, [
       [8.5, 27.2], [8.5, 19.5], [10.0, 16.4], [24, 16.2], [31, 9.8], [54, 9.8],
       [64, 15.8], [84, 16.8], [89, 19.2], [89.5, 26.8], [84, 28.8], [13, 28.8],
     ], p, 9.8, 28.8, 17.5);
 
-    // Classic BMW coupe greenhouse with signature Hofmeister kink at rear lower C-pillar
+    // Classic BMW Hofmeister-kink coupe greenhouse with ALMS roll cage + mirror
     drawGlass(ctx, [
       [27.5, 15.8], [32.5, 11.0], [53.2, 11.0], [61.5, 15.8],
-    ], p, [[44.5, 11.0, 44.0, 15.8]]);
+    ], p, [[44.5, 11.0, 44.0, 15.8]], { rollCage: true, cageColor: '#e2e8f0' });
+    drawMirror(ctx, 60.0, 15.2, p.body, p.outline);
 
-    // M3 front fender side gill vent + GTR hood vents
+    // M3 front fender side gill vent + GTR hood louvers + subtle BMW M-tricolor accent
     ctx.fillStyle = p.trim;
     ctx.fillRect(62, 18.8, 5.2, 2.0);
     ctx.fillStyle = p.chrome;
     ctx.fillRect(63, 19.4, 3.2, 0.8);
     ctx.fillStyle = p.trim;
-    ctx.fillRect(70, 16.0, 7.5, 1.2); // GTR hood louver
+    ctx.fillRect(70, 16.0, 7.5, 1.3);
+    // Subtle M-sport diagonal accent on rear fender
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(14.0, 21.0, 1.6, 4.0);
+    ctx.fillStyle = '#1d4ed8'; ctx.fillRect(15.6, 21.0, 1.6, 4.0);
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(17.2, 21.0, 1.6, 4.0);
 
     // Side-exit GTR exhaust tip & deep race chin splitter
     ctx.fillStyle = p.chrome;
-    ctx.fillRect(42, 27.2, 4.5, 1.8);
+    ctx.fillRect(42, 27.2, 4.8, 1.8);
     ctx.fillStyle = p.outline;
     ctx.fillRect(83, 27.4, 7.8, 1.6);
 
-    // BMW E46 headlights & squared L-shape taillights
     ctx.fillStyle = p.headlight;
     ctx.fillRect(84.5, 18.8, 4.5, 2.6);
     ctx.fillStyle = p.tail;
     ctx.fillRect(9.0, 17.8, 4.8, 2.8);
 
-    // Iconic tall M3 E46 GTR wing
     drawFactoryWing(ctx, 5.5, 10.8, 16.5, 11.2, [[9.5, 11.6, 16.6], [13.5, 11.6, 16.6]], p.carbon, p.outline);
 
     drawDoorSeam(ctx, 36, 16.4, 60, 27, p, 39, 17.8);
-    drawWheel(ctx, 23, 26.4, 6.6, p, { caliper: '#ef4444', spokes: 6, wideArch: true });
-    drawWheel(ctx, 73.5, 26.4, 6.6, p, { caliper: '#ef4444', spokes: 6, wideArch: true });
+    drawWheel(ctx, 23, 26.4, 6.6, p, { caliper: '#ef4444', spokes: 6, wideArch: true, tireLetters: true });
+    drawWheel(ctx, 73.5, 26.4, 6.6, p, { caliper: '#ef4444', spokes: 6, wideArch: true, tireLetters: true });
     return { x: 11, y: 16.2 };
   },
 
   // 9. AUDI RS6 AVANT DRAG (ID 20)
   rs6(ctx, p) {
-    // Sleek modern Audi RS6 Avant performance wagon: long gently sloping Avant roof,
-    // silver roof rails, 3 full side windows, aggressive black Audi grille & sharp LED DRL
     drawBodyShell(ctx, [
       [8.5, 27.2], [7.5, 21.0], [10.5, 15.8], [16.5, 9.6], [53, 9.4], [66, 15.8],
       [84, 17.2], [89.5, 20.0], [90.5, 25.5], [89, 28.0], [83, 28.8], [13, 28.8],
     ], p, 9.4, 28.8, 17.6);
 
-    // Brushed aluminum Audi Avant roof rail
+    // Brushed aluminum Audi Avant roof rail + iconic brushed-silver Audi RS side mirror cap!
     ctx.strokeStyle = p.chrome;
     ctx.lineWidth = 1.1;
     ctx.beginPath();
@@ -856,24 +1005,22 @@ const CAR_RENDERERS = {
     ctx.lineTo(52, 8.7);
     ctx.stroke();
 
-    // Sleek 3-window Avant greenhouse (front door, rear door, angled cargo D-pillar)
     drawGlass(ctx, [
       [13.5, 15.5], [18.2, 10.6], [52.2, 10.5], [63.5, 15.8],
     ], p, [[30.5, 10.6, 29.0, 15.6], [46.5, 10.5, 45.8, 15.8]]);
+    drawMirror(ctx, 61.5, 15.2, p.chrome, p.outline);
 
-    // Tailgate roof lip spoiler
     ctx.fillStyle = p.trim;
     ctx.fillRect(12.5, 9.2, 4.5, 1.8);
 
-    // Sharp Audi LED blade headlight + black Singleframe front grille + slim rear LED tail
+    // Sharp Audi LED matrix blade + black Singleframe grille + slim LED tail + massive oval RS exhaust
     ctx.fillStyle = p.led;
     ctx.fillRect(83.5, 19.6, 5.5, 1.8);
     ctx.fillStyle = p.trim;
     ctx.fillRect(86.5, 22.0, 4.0, 4.8);
     ctx.fillStyle = p.tail;
     ctx.fillRect(8.5, 18.2, 5.2, 2.2);
-    ctx.fillStyle = p.chrome;
-    ctx.fillRect(8.2, 26.2, 4.2, 1.8); // oval RS exhaust
+    drawExhaust(ctx, 7.2, 26.0, false);
 
     drawDoorSeam(ctx, 31, 16.0, 62, 27, p, 34, 17.6);
     drawWheel(ctx, 22, 26.3, 6.7, p, { caliper: '#ef4444', spokes: 5, wideArch: true });
@@ -883,19 +1030,16 @@ const CAR_RENDERERS = {
 
   // 10. NISSAN GT-R (APEX GTR, ID 12)
   gtr(ctx, p) {
-    // Muscular Nissan GT-R R35/R34 hero: high-shoulder boxy coupe, blacked-out A-pillar,
-    // squared rear deck with iconic twin-round red GT-R taillights, front fender vent & FMIC
     drawBodyShell(ctx, [
       [8.5, 27.2], [8, 19.8], [9.5, 16.0], [22, 15.8], [30, 10.0], [52, 10.0],
       [64, 16.0], [82, 17.2], [89.5, 20.5], [90, 26.5], [84, 28.8], [13, 28.8],
     ], p, 10.0, 28.8, 17.6);
 
-    // Signature GT-R angular greenhouse with crisp rear quarter kink
     drawGlass(ctx, [
       [25.5, 15.6], [31.5, 11.2], [51.5, 11.1], [61.5, 16.0],
     ], p, [[43.5, 11.2, 42.5, 15.9]]);
+    drawMirror(ctx, 59.8, 15.3, p.body, p.outline);
 
-    // Front fender GT-R vent blade + exposed front-mount intercooler
     ctx.fillStyle = p.trim;
     ctx.fillRect(62.5, 18.8, 3.8, 3.8);
     ctx.fillStyle = p.chrome;
@@ -903,16 +1047,21 @@ const CAR_RENDERERS = {
     ctx.fillStyle = p.outline;
     ctx.fillRect(83, 27.6, 8.0, 1.5);
 
-    // Swept GT-R headlights + unmistakable twin-round red taillights
     ctx.fillStyle = p.headlight;
     ctx.fillRect(83.5, 19.4, 5.2, 2.2);
+    // Iconic glowing twin-round GT-R afterburner taillights + titanium exhaust!
     ctx.fillStyle = p.tail;
     ctx.beginPath();
-    ctx.arc(10.0, 18.8, 1.5, 0, Math.PI * 2);
-    ctx.arc(13.2, 18.8, 1.3, 0, Math.PI * 2);
+    ctx.arc(10.0, 18.8, 1.6, 0, Math.PI * 2);
+    ctx.arc(13.4, 18.8, 1.4, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = p.tailBright;
+    ctx.beginPath();
+    ctx.arc(10.0, 18.8, 0.7, 0, Math.PI * 2);
+    ctx.arc(13.4, 18.8, 0.6, 0, Math.PI * 2);
+    ctx.fill();
+    drawExhaust(ctx, 6.6, 26.2, true);
 
-    // Factory GT-R rear wing
     drawFactoryWing(ctx, 7.5, 13.0, 16.5, 13.4, [[10, 13.6, 16.2], [14.5, 13.6, 16.2]], p.body, p.outline);
 
     drawDoorSeam(ctx, 36, 16.2, 60, 27, p, 40, 17.8);
@@ -923,14 +1072,12 @@ const CAR_RENDERERS = {
 
   // 11. ASTON MARTIN VALKYRIE CARBON (ID 14)
   valkyrie(ctx, p) {
-    // Ultra-low LMP/Valkyrie hypercar: teardrop cockpit canopy with roof air snorkel,
-    // dramatic undercut Venturi underbody airflow tunnel & razor-thin wheel fenders
     drawBodyShell(ctx, [
       [7, 26.8], [6, 20.5], [10, 17.2], [28, 15.8], [39, 9.8], [52, 10.2],
       [64, 16.2], [79, 17.5], [91.5, 22.5], [91.5, 27.8], [84, 28.8], [11, 28.8],
     ], p, 9.8, 28.8, 18.5);
 
-    // Dramatic dark Venturi underbody airflow tunnel cut under the cockpit floor!
+    // Dramatic open Venturi underbody airflow tunnel cut beneath cockpit floor!
     ctx.fillStyle = '#070b14';
     ctx.beginPath();
     ctx.moveTo(31, 28.8);
@@ -940,17 +1087,15 @@ const CAR_RENDERERS = {
     ctx.closePath();
     ctx.fill();
 
-    // Fighter-jet teardrop canopy + roof intake snorkel
     drawGlass(ctx, [
       [33, 15.8], [41, 11.4], [52.5, 11.6], [62, 16.2],
-    ], p);
+    ], p, [], { rollCage: true, cageColor: '#38bdf8' });
     ctx.fillStyle = p.carbon;
     ctx.strokeStyle = p.outline;
     ctx.lineWidth = 1;
     ctx.fillRect(36, 8.6, 8.5, 2.4);
     ctx.strokeRect(36, 8.6, 8.5, 2.4);
 
-    // Shark-fin spine & LMP low rear diffuser + LED lights
     ctx.fillStyle = p.carbon;
     ctx.beginPath();
     ctx.moveTo(14, 16.5);
@@ -963,19 +1108,15 @@ const CAR_RENDERERS = {
     ctx.fillRect(83, 20.5, 6.5, 1.5);
     ctx.fillStyle = p.tail;
     ctx.fillRect(7.0, 18.8, 5.0, 1.5);
+    drawExhaust(ctx, 5.6, 26.0, true);
 
-    drawWheel(ctx, 20.5, 26.6, 6.5, p, { caliper: '#38bdf8', spokes: 6, wideArch: true });
-    drawWheel(ctx, 75, 26.6, 6.4, p, { caliper: '#38bdf8', spokes: 6, wideArch: true });
+    drawWheel(ctx, 20.5, 26.6, 6.5, p, { caliper: '#38bdf8', spokes: 6, wideArch: true, centerLock: true });
+    drawWheel(ctx, 75, 26.6, 6.4, p, { caliper: '#38bdf8', spokes: 6, wideArch: true, centerLock: true });
     return { x: 11, y: 16.8 };
   },
 
   // 12. NHRA TOP-FUEL DRAGSTER RAIL (ID 25)
   topfuel(ctx, p) {
-    // True 11,000 HP NHRA Top-Fuel Dragster Rail!!
-    // Massive towering rear wing, giant rear drag slicks, exposed mid-mounted chrome blown HEMI
-    // with angled zoomie exhaust headers, slender roll-cage cockpit, ultra-long needle nosecone,
-    // front canard wing & tiny front wire-spoke drag runner wheels!
-
     // Wheelie bar extending behind rear slick
     ctx.strokeStyle = p.steel;
     ctx.lineWidth = 1.4;
@@ -997,35 +1138,44 @@ const CAR_RENDERERS = {
     ctx.lineWidth = 1;
     ctx.strokeRect(5.2, 3.0, 2.2, 4.8);
 
-    // Long slender Top-Fuel needle chassis body stretching all the way to x=93
+    // Long slender Top-Fuel needle chassis body stretching to x=93.5
     drawBodyShell(ctx, [
       [14, 27.0], [16, 19.0], [32, 19.0], [38, 16.5], [48, 17.2],
       [56, 21.8], [93.5, 25.6], [93.5, 27.6], [86, 28.4], [18, 28.4],
     ], p, 16.5, 28.4, 22.8);
 
-    // Driver canopy & chromoly roll-cage hoops
+    // Driver canopy with racing helmet silhouette & roll-cage bar!
     drawGlass(ctx, [
       [37.5, 21.5], [40.5, 17.5], [47.5, 18.0], [53.5, 21.8],
-    ], p);
+    ], p, [], { rollCage: true, cageColor: '#f8fafc' });
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(43.5, 19.8, 1.6, 0, Math.PI * 2); // driver helmet
+    ctx.fill();
 
-    // Exposed massive chrome supercharged 500ci HEMI blower + bug-catcher scoop behind cockpit!
+    // Exposed massive chrome supercharged 500ci HEMI blower + ribbed drive belt + red butterfly scoop!
     ctx.fillStyle = p.chrome;
     ctx.strokeStyle = p.outline;
     ctx.lineWidth = 1.1;
-    ctx.fillRect(25, 13.0, 11.5, 6.2);
-    ctx.strokeRect(25, 13.0, 11.5, 6.2);
-    // Red butterfly intake mouth facing right
+    ctx.fillRect(24.5, 12.6, 12.0, 6.4);
+    ctx.strokeRect(24.5, 12.6, 12.0, 6.4);
+    // Cogged blower belt on engine front
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(34.0, 14.5, 2.0, 6.5);
+    // Red butterfly intake mouth
     ctx.fillStyle = '#ef4444';
-    ctx.fillRect(35.0, 13.8, 2.4, 3.4);
-    // 4 angled chrome Zoomie exhaust headers
+    ctx.fillRect(35.2, 13.4, 2.4, 3.4);
+    // 4 angled chrome Zoomie exhaust headers with titanium blue tips
     ctx.strokeStyle = p.chrome;
     ctx.lineWidth = 1.3;
     for (let i = 0; i < 4; i++) {
-      const hx = 25.5 + i * 2.4;
+      const hx = 25.2 + i * 2.4;
       ctx.beginPath();
-      ctx.moveTo(hx, 20.5);
-      ctx.lineTo(hx - 2.5, 16.5);
+      ctx.moveTo(hx, 20.6);
+      ctx.lineTo(hx - 2.6, 16.4);
       ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(hx - 3.0, 15.8, 1.2, 1.0);
     }
 
     // Dual parachute pack behind rear axle
@@ -1040,16 +1190,14 @@ const CAR_RENDERERS = {
     ctx.fillRect(85, 21.6, 6.5, 2.0);
     ctx.strokeRect(85, 21.6, 6.5, 2.0);
 
-    // GIGANTIC wrinkled-sidewall Rear Drag Slick + TINY Front Bicycle Drag Wheel!
-    drawWheel(ctx, 19.5, 24.4, 8.6, p, { caliper: null, dragSlick: true, spokes: 5 });
+    // GIGANTIC white-lettered Rear Drag Slick + TINY Front Spindle-Mount Wire Drag Wheel!
+    drawWheel(ctx, 19.5, 24.4, 8.6, p, { caliper: null, dragSlick: true, spokes: 5, tireLetters: true });
     drawWheel(ctx, 84.5, 28.8, 4.2, p, { caliper: null, rimRatio: 0.72, spokes: 6 });
-    return null; // Top-Fuel rail already has its iconic giant wing — skip aftermarket spoiler overlap
+    return null;
   },
 
   // 13. PRO-MOD DRAGSTER COUPE (NOVA TOP-FUEL, ID 15)
   promod(ctx, p) {
-    // Stretched ultra-low NHRA Pro-Mod drag doorslammer with huge hood blower scoop,
-    // massive rear slicks, skinny front runners, wheelie bar, chute & extended Pro-Mod wing!
     ctx.strokeStyle = p.steel;
     ctx.lineWidth = 1.3;
     ctx.beginPath();
@@ -1068,7 +1216,7 @@ const CAR_RENDERERS = {
 
     drawGlass(ctx, [
       [27, 15.8], [35, 11.7], [50.2, 11.7], [60.8, 16.2],
-    ], p, [[43, 11.7, 42.5, 16.0]]);
+    ], p, [[43, 11.7, 42.5, 16.0]], { rollCage: true, cageColor: '#facc15' });
 
     // Towering chrome supercharger blower scoop out of the hood
     ctx.fillStyle = p.chrome;
@@ -1091,8 +1239,8 @@ const CAR_RENDERERS = {
     ctx.strokeRect(5.5, 20.5, 4.5, 4.5);
     drawFactoryWing(ctx, 2.5, 13.8, 16.0, 15.6, [[10, 15.2, 17.2]], p.chrome, p.outline);
 
-    // Extreme Pro-Mod drag stagger: huge 8.2px rear slick + skinny 5.5px front runner
-    drawWheel(ctx, 22, 24.8, 8.2, p, { caliper: null, dragSlick: true, spokes: 5, wideArch: true });
+    // Extreme Pro-Mod drag stagger with white-lettered drag slick
+    drawWheel(ctx, 22, 24.8, 8.2, p, { caliper: null, dragSlick: true, spokes: 5, wideArch: true, tireLetters: true });
     drawWheel(ctx, 76.5, 27.4, 5.6, p, { caliper: '#ef4444', spokes: 5 });
     return { x: 11, y: 15.8 };
   },

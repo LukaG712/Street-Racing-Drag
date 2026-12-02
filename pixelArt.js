@@ -5,7 +5,8 @@
 // plus 25 model-accurate side-profile car silhouettes via carSprites.js.
 
 import { renderCarSpriteCanvas, hasCarStyle, CAR_STYLE_KEYS } from './carSprites.js';
-export { CAR_STYLE_KEYS };
+import { renderEngineSpriteCanvas, renderCrateEngineSpriteCanvas, ENGINE_ARCHITECTURES } from './engineSprites.js';
+export { CAR_STYLE_KEYS, ENGINE_ARCHITECTURES };
 
 function shadeHex(hex, factor) {
   const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 0xff) * factor)));
@@ -494,23 +495,29 @@ export function getEngineVisualProfile(engineDef) {
     valve = '#dc2626'; highlight = '#fca5a5'; plenum = '#e2e8f0'; turbo = '#ef4444';
   } else if (name.includes('lamborghini') || name.includes('mclaren') || name.includes('pagani')) {
     valve = '#facc15'; highlight = '#fef08a'; plenum = '#eab308'; block = '#334155'; turbo = '#f59e0b';
+  } else if (name.includes('koenigsegg') || name.includes('jesko') || name.includes('hennessey')) {
+    valve = '#f59e0b'; highlight = '#fde68a'; plenum = '#1e293b'; block = '#334155'; turbo = '#38bdf8';
+  } else if (name.includes('top fuel') || name.includes('pro-mod') || name.includes('500ci') || name.includes('572ci')) {
+    valve = '#e2e8f0'; highlight = '#ffffff'; plenum = '#cbd5e1'; block = '#64748b'; turbo = '#f97316';
+  } else if (name.includes('formula 1')) {
+    valve = '#ef4444'; highlight = '#fca5a5'; plenum = '#facc15'; block = '#1e293b'; turbo = '#38bdf8';
   } else if (name.includes('bugatti')) {
     valve = '#06b6d4'; highlight = '#67e8f9'; plenum = '#38bdf8'; turbo = '#facc15'; block = '#1e293b';
-  } else if (name.includes('dodge') || name.includes('hellcat') || name.includes('hemi')) {
+  } else if (name.includes('dodge') || name.includes('hellcat') || name.includes('demon') || name.includes('hemi') || name.includes('viper')) {
     valve = '#f97316'; highlight = '#fdba74'; block = '#ea580c'; plenum = '#e2e8f0';
   } else if (name.includes('ford') && name.includes('barra')) {
     valve = '#10b981'; highlight = '#6ee7b7'; turbo = '#38bdf8';
-  } else if (name.includes('ford') || name.includes('mustang') || name.includes('coyote') || name.includes('voodoo')) {
+  } else if (name.includes('ford') || name.includes('mustang') || name.includes('coyote') || name.includes('voodoo') || name.includes('predator')) {
     valve = '#2563eb'; highlight = '#60a5fa'; plenum = '#cbd5e1';
-  } else if (name.includes('chevrolet') || name.includes('corvette') || name.includes('ls3') || name.includes('ls7') || name.includes('lt4')) {
+  } else if (name.includes('chevrolet') || name.includes('chevy') || name.includes('corvette') || name.includes('camaro') || name.includes('ls3') || name.includes('ls7') || name.includes('lt4') || name.includes('lt6')) {
     valve = '#ef4444'; highlight = '#fca5a5'; plenum = '#94a3b8';
-  } else if (name.includes('honda') || name.includes('k20') || name.includes('b16') || name.includes('f20')) {
+  } else if (name.includes('honda') || name.includes('k20') || name.includes('b16') || name.includes('b18') || name.includes('f20')) {
     valve = '#dc2626'; highlight = '#fecaca'; plenum = '#e2e8f0';
-  } else if (name.includes('nissan') || name.includes('skyline') || name.includes('gt-r') || name.includes('rb2') || name.includes('sr20')) {
+  } else if (name.includes('nissan') || name.includes('nismo') || name.includes('skyline') || name.includes('gt-r') || name.includes('rb2') || name.includes('sr20')) {
     valve = '#b91c1c'; highlight = '#f87171'; plenum = '#64748b'; turbo = '#38bdf8';
-  } else if (name.includes('toyota') || name.includes('2jz') || name.includes('supra')) {
+  } else if (name.includes('toyota') || name.includes('2jz') || name.includes('1jz') || name.includes('supra')) {
     valve = '#94a3b8'; highlight = '#f8fafc'; plenum = '#cbd5e1'; turbo = '#ef4444';
-  } else if (name.includes('subaru') || name.includes('ej207')) {
+  } else if (name.includes('subaru') || name.includes('ej207') || name.includes('fa24')) {
     valve = '#dc2626'; highlight = '#f87171'; plenum = '#e2e8f0'; block = '#1d4ed8';
   } else if (name.includes('porsche')) {
     valve = '#eab308'; highlight = '#fef08a'; plenum = '#cbd5e1';
@@ -605,85 +612,28 @@ export function getTurboSpriteKey(turboDef) {
 }
 
 /**
- * Create (or retrieve cached) crisp pixel-art sprite for any specific engine from parts.json.
+ * Create (or retrieve cached) 2x HiDPI mechanical engine model (120x96 px) for any engine in parts.json.
  */
-export function createPixelEngineTexture(scene, engineDef, pixelScale = 3) {
+export function createPixelEngineTexture(scene, engineDef) {
   if (!scene?.textures || !engineDef) return 'px_engine_i4';
   const key = getEngineSpriteKey(engineDef);
   if (scene.textures.exists(key)) return key;
 
   const { layout, palette } = getEngineVisualProfile(engineDef);
-  const grid = ENGINE_GRIDS[layout] || ENGINE_GRIDS.i4;
-  return renderPixelGrid(scene, key, grid, palette, pixelScale);
+  return renderEngineSpriteCanvas(scene, key, layout, palette, 120, 96);
 }
 
 /**
- * Create (or retrieve cached) crisp pixel-art CRATE ENGINE sprite:
- * the specific engine sitting inside an open wooden/metal shipping pallet with rarity trim!
+ * Create (or retrieve cached) 2x HiDPI CRATE ENGINE sprite (144x132 px):
+ * the detailed mechanical engine mounted on a 3D wooden shipping skid pallet with rarity brackets!
  */
-export function createPixelCrateEngineTexture(scene, engineDef, rarityColor = '#f59e0b', pixelScale = 3) {
+export function createPixelCrateEngineTexture(scene, engineDef, rarityColor = '#f59e0b') {
   if (!scene?.textures || !engineDef) return 'px_crate_street';
   const key = getCrateEngineSpriteKey(engineDef);
   if (scene.textures.exists(key)) return key;
 
   const { layout, palette } = getEngineVisualProfile(engineDef);
-  const grid = ENGINE_GRIDS[layout] || ENGINE_GRIDS.i4;
-  const rows = grid.length; // 16
-  const cols = grid[0].length; // 20
-  const padX = 2;
-  const padTop = 1;
-  const palletH = 5;
-  const totalW = (cols + padX * 2) * pixelScale;
-  const totalH = (rows + padTop + palletH) * pixelScale;
-
-  const canvasTex = scene.textures.createCanvas(key, totalW, totalH);
-  const ctx = canvasTex.getContext();
-  ctx.imageSmoothingEnabled = false;
-
-  // Back wooden crate frame rails
-  ctx.fillStyle = '#090d16';
-  ctx.fillRect(0, totalH - (palletH + 6) * pixelScale, totalW, (palletH + 6) * pixelScale);
-  ctx.fillStyle = '#78350f';
-  ctx.fillRect(pixelScale, totalH - (palletH + 5) * pixelScale, totalW - pixelScale * 2, 4 * pixelScale);
-  ctx.fillStyle = '#b45309';
-  ctx.fillRect(pixelScale, totalH - (palletH + 4) * pixelScale, totalW - pixelScale * 2, 2 * pixelScale);
-
-  // Draw the engine pixels centered on the crate pallet
-  for (let y = 0; y < rows; y++) {
-    const row = grid[y];
-    for (let x = 0; x < cols; x++) {
-      const ch = row[x];
-      if (ch === '.' || ch === ' ') continue;
-      const fill = palette[ch];
-      if (!fill) continue;
-      ctx.fillStyle = fill;
-      ctx.fillRect((x + padX) * pixelScale, (y + padTop) * pixelScale, pixelScale, pixelScale);
-    }
-  }
-
-  // Front wooden shipping pallet base + iron brackets + rarity stencil stripe
-  const baseY = (rows + padTop - 1) * pixelScale;
-  ctx.fillStyle = '#090d16';
-  ctx.fillRect(0, baseY, totalW, (palletH + 1) * pixelScale);
-  ctx.fillStyle = '#92400e';
-  ctx.fillRect(pixelScale, baseY + pixelScale, totalW - pixelScale * 2, 4 * pixelScale);
-  ctx.fillStyle = '#d97706';
-  ctx.fillRect(pixelScale, baseY + pixelScale, totalW - pixelScale * 2, pixelScale);
-  // Forklift cutouts on bottom pallet
-  ctx.fillStyle = '#090d16';
-  ctx.fillRect(5 * pixelScale, baseY + 3 * pixelScale, 5 * pixelScale, 2 * pixelScale);
-  ctx.fillRect(totalW - 10 * pixelScale, baseY + 3 * pixelScale, 5 * pixelScale, 2 * pixelScale);
-  // Rarity-colored metal corner brackets & shipping strap
-  ctx.fillStyle = rarityColor;
-  ctx.fillRect(pixelScale, baseY + pixelScale, 2 * pixelScale, 3 * pixelScale);
-  ctx.fillRect(totalW - 3 * pixelScale, baseY + pixelScale, 2 * pixelScale, 3 * pixelScale);
-  ctx.fillRect(Math.floor(totalW / 2) - 2 * pixelScale, baseY + 2 * pixelScale, 4 * pixelScale, pixelScale);
-
-  canvasTex.refresh();
-  if (canvasTex.setFilter && typeof Phaser !== 'undefined' && Phaser.Textures?.FilterMode) {
-    canvasTex.setFilter(Phaser.Textures.FilterMode.NEAREST);
-  }
-  return key;
+  return renderCrateEngineSpriteCanvas(scene, key, layout, palette, rarityColor, 144, 132);
 }
 
 /**
@@ -703,24 +653,24 @@ export function registerCorePixelArt(scene, partsData = null) {
     b: '#020617', C: '#38bdf8', c: '#0284c7', w: '#1e1b4b', D: '#0f172a', l: '#312e81', S: '#38bdf8', d: '#000000'
   }, 4);
 
-  // 2. Fallback generic engine sprites
-  renderPixelGrid(scene, 'px_engine_i4', ENGINE_GRIDS.i4, getEngineVisualProfile({ name: 'Honda K20A', type: 'I4', cylinders: 4 }).palette, 3);
-  renderPixelGrid(scene, 'px_engine_v6', ENGINE_GRIDS.v6, getEngineVisualProfile({ name: 'Nissan V6', type: 'V6', cylinders: 6 }).palette, 3);
-  renderPixelGrid(scene, 'px_engine_v8', ENGINE_GRIDS.v8_sc, getEngineVisualProfile({ name: 'Dodge Hellcat', type: 'V8-Supercharged', cylinders: 8 }).palette, 3);
-  renderPixelGrid(scene, 'px_engine_w16', ENGINE_GRIDS.w16, getEngineVisualProfile({ name: 'Bugatti W16', type: 'W16', cylinders: 16 }).palette, 3);
+  // 2. Fallback generic engine sprites (2x HiDPI 120x96)
+  renderEngineSpriteCanvas(scene, 'px_engine_i4', 'i4', getEngineVisualProfile({ name: 'Honda K20A', type: 'I4', cylinders: 4 }).palette, 120, 96);
+  renderEngineSpriteCanvas(scene, 'px_engine_v6', 'v6', getEngineVisualProfile({ name: 'Nissan V6', type: 'V6', cylinders: 6 }).palette, 120, 96);
+  renderEngineSpriteCanvas(scene, 'px_engine_v8', 'v8_sc', getEngineVisualProfile({ name: 'Dodge Hellcat', type: 'V8-Supercharged', cylinders: 8 }).palette, 120, 96);
+  renderEngineSpriteCanvas(scene, 'px_engine_w16', 'w16', getEngineVisualProfile({ name: 'Bugatti W16', type: 'W16', cylinders: 16 }).palette, 120, 96);
 
-  // 3. Register EVERY engine in parts.json as both standalone pixel art and Crate Engine!
+  // 3. Register EVERY engine in parts.json as both high-detail mechanical engine & Crate Engine!
   const engines = partsData?.engines || scene.registry?.get('parts')?.engines || [];
   for (const eng of engines) {
-    createPixelEngineTexture(scene, eng, 3);
-    const rarityColor = eng.power >= 650 || eng.price >= 48000
+    createPixelEngineTexture(scene, eng);
+    const rarityColor = eng.power >= 650 || eng.price >= 140000
       ? '#facc15'
-      : eng.power >= 450 || eng.price >= 26000
+      : eng.power >= 450 || eng.price >= 55000
         ? '#a855f7'
-        : eng.power >= 300 || eng.price >= 12000
+        : eng.power >= 300 || eng.price >= 22000
           ? '#38bdf8'
           : '#94a3b8';
-    createPixelCrateEngineTexture(scene, eng, rarityColor, 3);
+    createPixelCrateEngineTexture(scene, eng, rarityColor);
   }
 
   // 4. Turbos T1-T6 (16x16 @ 3x = 48x48)

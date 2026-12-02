@@ -370,12 +370,13 @@ export default class CrateScene extends Phaser.Scene {
       fontSize: drop.crateOnly ? '17px' : '20px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: rarityColor
     }).setOrigin(0.5));
 
-    // Pixel-art reward sprite
-    const sprite = this.add.image(cx, cy - 52, drop.spriteKey).setScale(2.4);
+    // High-detail reward sprite (2x HiDPI for crate engines)
+    const baseDropScale = drop.type === 'engine' ? 1.2 : 2.4;
+    const sprite = this.add.image(cx, cy - 52, drop.spriteKey).setScale(baseDropScale);
     modal.add(sprite);
     this.tweens.add({
       targets: sprite,
-      scale: 2.7,
+      scale: baseDropScale * 1.12,
       duration: 600,
       yoyo: true,
       repeat: -1,

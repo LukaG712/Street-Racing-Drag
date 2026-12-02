@@ -560,7 +560,7 @@ export default class ShopScene extends Phaser.Scene {
 
       const iconKey = getEngineSpriteKey(eng);
       if (this.textures.exists(iconKey)) {
-        this.scrollContainer.add(this.add.image(x + 36, y + cardH / 2, iconKey).setScale(0.92));
+        this.scrollContainer.add(this.add.image(x + 36, y + cardH / 2, iconKey).setScale(0.46));
       }
 
       if (eng.crateOnly) {

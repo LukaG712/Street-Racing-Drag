@@ -170,8 +170,8 @@ export class GarageWorkshop {
     this.carVisual.removeAll(true);
 
     const style = customStyle || getCarStyleForId(carId);
-    const texKey = createPixelCarTexture(this.scene, style, color, 3, wheelColor, spoilerId);
-    const spriteScale = this.carScale / 3;
+    const texKey = createPixelCarTexture(this.scene, style, color, 4, wheelColor, spoilerId);
+    const spriteScale = this.carScale / 4;
 
     // Glossy showroom floor mirror reflection underneath turntable
     if (texKey) {
