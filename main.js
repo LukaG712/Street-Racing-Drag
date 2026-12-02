@@ -227,7 +227,9 @@ function installHiDpiTextPatch() {
   const FactoryProto = Phaser?.GameObjects?.GameObjectFactory?.prototype;
   if (!FactoryProto || FactoryProto.__hiDpiTextPatched) return;
   const origText = FactoryProto.text;
-  const textRes = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
+  // Cap at 2x (our 500px logical mobile canvas already gives >2.5x effective density!)
+  // Prevents 3x-DPR phones from uploading 9x-area textures on every text update.
+  const textRes = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2);
   FactoryProto.text = function patchedText(x, y, text, style) {
     const enhancedStyle = style ? { resolution: textRes, ...style } : { resolution: textRes };
     return origText.call(this, x, y, text, enhancedStyle);

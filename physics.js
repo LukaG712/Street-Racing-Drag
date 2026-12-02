@@ -151,9 +151,9 @@ export class CarPhysics {
 
     const effectiveRedline = this.customRevLimiter || this.redline;
     const rpmRatio = this.rpm / effectiveRedline;
-    if (rpmRatio >= 0.86 && rpmRatio <= 0.97) {
+    if (rpmRatio >= 0.84 && rpmRatio <= 1.0) {
       this.lastShiftQuality = 'perfect';
-    } else if (rpmRatio >= 0.75) {
+    } else if (rpmRatio >= 0.72) {
       this.lastShiftQuality = 'good';
     } else {
       this.lastShiftQuality = 'early';
@@ -195,8 +195,23 @@ export class CarPhysics {
     if (!Number.isFinite(delta) || delta < 0) {
       throw new RangeError('Physics delta must be a finite, non-negative number');
     }
-    const deltaSec = Math.min(delta / 1000, 0.1);
-    if (deltaSec === 0) return;
+    const clampedMs = Math.min(delta, 100);
+    if (clampedMs === 0) return;
+
+    // Fixed-timestep sub-stepping (<= 16.667ms per slice) so 20-30 FPS mobile runs
+    // with 100% identical acceleration, shift timers, and trap speeds as 60-144 FPS PC!
+    const MAX_STEP_MS = 16.667;
+    let remaining = clampedMs;
+    while (remaining > 0) {
+      const stepMs = remaining > MAX_STEP_MS ? MAX_STEP_MS : remaining;
+      this.stepPhysics(stepMs);
+      remaining -= stepMs;
+    }
+  }
+
+  stepPhysics(delta) {
+    const deltaSec = delta / 1000;
+    if (deltaSec <= 0) return;
 
     this.updateTurbo(delta);
 

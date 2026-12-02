@@ -122,6 +122,19 @@ class TouchControls {
         this.toggleBtn.setText(this.isVisible ? 'HIDE PEDALS' : 'SHOW PEDALS');
       });
     }
+
+    // Global multi-touch release listener: releases whichever pedal that specific finger (pointer.id) owns!
+    this._onGlobalPointerUp = (pointer) => {
+      if (!pointer) return;
+      Object.keys(this.buttons).forEach((key) => {
+        const b = this.buttons[key];
+        if (b && b.pressed && b.pointerId === pointer.id) {
+          this.onButtonUp(key);
+        }
+      });
+    };
+    this.scene.input.on('pointerup', this._onGlobalPointerUp);
+    this.scene.input.on('pointerupoutside', this._onGlobalPointerUp);
   }
 
   createButton(key, x, y, width, height, label, bgColor, hoverColor, fontSize = '14px') {
@@ -146,7 +159,10 @@ class TouchControls {
     };
     drawPedal(false);
 
-    const hit = scene.add.rectangle(0, 0, width, height, 0x000000, 0).setInteractive({ useHandCursor: true });
+    // Forgiving invisible hit area (+10px around primary pedals so hurried thumb taps never miss!)
+    const hitPad = (key === 'throttle' || key === 'brake' || key === 'shiftUp') ? 10 : 4;
+    const hit = scene.add.rectangle(0, 0, width + hitPad, height + hitPad, 0x000000, 0)
+      .setInteractive({ useHandCursor: true });
     const text = scene.add.text(0, 0, label, {
       fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif',
       fontSize,
@@ -157,17 +173,20 @@ class TouchControls {
 
     btnContainer.add([gfx, hit, text]);
     this.container.add(btnContainer);
-    this.buttons[key] = { bg: btnContainer, gfx, drawPedal, text, bgColor, hoverColor, pressed: false };
+    this.buttons[key] = { bg: btnContainer, gfx, drawPedal, text, bgColor, hoverColor, pressed: false, pointerId: null };
 
-    hit.on('pointerdown', () => this.onButtonDown(key));
-    hit.on('pointerup', () => this.onButtonUp(key));
-    hit.on('pointerupoutside', () => {
-      if (this.buttons[key]?.pressed) {
+    hit.on('pointerdown', (pointer) => this.onButtonDown(key, pointer));
+    hit.on('pointerup', (pointer) => {
+      const b = this.buttons[key];
+      if (b && b.pressed && (b.pointerId === null || !pointer || b.pointerId === pointer.id)) {
         this.onButtonUp(key);
       }
     });
-    hit.on('pointerout', () => {
-      if (this.buttons[key]?.pressed) {
+    // Note: Do NOT cancel held GAS or BRAKE on pointerout — thumb wiggle on mobile must NEVER drop full throttle!
+    hit.on('pointerout', (pointer) => {
+      if (key === 'throttle' || key === 'brake') return;
+      const b = this.buttons[key];
+      if (b && b.pressed && (b.pointerId === null || !pointer || b.pointerId === pointer.id)) {
         this.onButtonUp(key);
       }
     });
@@ -176,11 +195,12 @@ class TouchControls {
     });
   }
 
-  onButtonDown(key) {
+  onButtonDown(key, pointer = null) {
     const btn = this.buttons[key];
     if (!btn) return;
 
     btn.pressed = true;
+    btn.pointerId = pointer ? pointer.id : null;
     if (btn.drawPedal) btn.drawPedal(true);
     btn.bg.setScale(0.95);
 
@@ -190,25 +210,19 @@ class TouchControls {
     } else if (key === 'brake') {
       this.brakePressed = true;
       this.scene.events.emit('touchBrakeDown');
-      this.vibrate(20);
     } else if (key === 'burnout') {
       this.burnoutPressed = true;
       this.scene.events.emit('touchBurnoutDown');
-      this.vibrate(25);
     } else if (key === 'twoStep') {
       this.twoStepPressed = true;
       this.scene.events.emit('touchTwoStepDown');
-      this.vibrate(30);
     } else if (key === 'shiftUp') {
       this.scene.events.emit('touchShift');
-      this.vibrate(45);
     } else if (key === 'shiftDown') {
       this.scene.events.emit('touchShiftDown');
-      this.vibrate(35);
     } else if (key === 'nitrous') {
       this.nitrousPressed = true;
       this.scene.events.emit('touchNitrousDown');
-      this.vibrate(30);
     }
   }
 
@@ -217,6 +231,7 @@ class TouchControls {
     if (!btn) return;
 
     btn.pressed = false;
+    btn.pointerId = null;
     if (btn.drawPedal) btn.drawPedal(false);
     btn.bg.setScale(1);
 
@@ -243,6 +258,7 @@ class TouchControls {
       const btn = this.buttons[key];
       if (!btn) return;
       btn.pressed = false;
+      btn.pointerId = null;
       if (btn.drawPedal) btn.drawPedal(false);
       if (btn.bg) btn.bg.setScale(1);
     });
@@ -314,6 +330,11 @@ class TouchControls {
   }
 
   destroy() {
+    if (this._onGlobalPointerUp && this.scene?.input) {
+      this.scene.input.off('pointerup', this._onGlobalPointerUp);
+      this.scene.input.off('pointerupoutside', this._onGlobalPointerUp);
+      this._onGlobalPointerUp = null;
+    }
     if (this.container) {
       this.container.destroy(true);
       this.container = null;

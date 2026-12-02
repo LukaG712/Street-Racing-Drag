@@ -556,8 +556,40 @@ test('modes, secret race & dailyChallenges: ghost removed, all race modes valid,
   assert.equal(save.getSecretRaceUnlocked(), true);
 });
 
+test('CarPhysics: framerate-independent parity (60 FPS vs 20 FPS) and mobile-friendly redline shift window', async () => {
+  const stats = buildCar(partsData, 1, 1, []);
 
+  // Run identical 3.0-second acceleration at 60 FPS (16.6667ms) vs 20 FPS (50ms)
+  const car60 = { x: 0 };
+  const p60 = new CarPhysics(null, car60, { ...stats });
+  p60.setThrottle(1);
+  for (let i = 0; i < 180; i++) {
+    p60.update(1000 / 60);
+    if (p60.rpm >= p60.redline * 0.90) p60.shiftUp();
+  }
 
+  const car20 = { x: 0 };
+  const p20 = new CarPhysics(null, car20, { ...stats });
+  p20.setThrottle(1);
+  for (let i = 0; i < 60; i++) {
+    p20.update(50);
+    if (p20.rpm >= p20.redline * 0.90) p20.shiftUp();
+  }
 
+  const speedDiffRatio = Math.abs(p60.speed - p20.speed) / Math.max(1, p60.speed);
+  const distDiffRatio = Math.abs(p60.distanceTraveled - p20.distanceTraveled) / Math.max(1, p60.distanceTraveled);
+  assert.ok(speedDiffRatio < 0.015, `Expected 60 FPS vs 20 FPS speed parity < 1.5%, got ${(speedDiffRatio * 100).toFixed(2)}%`);
+  assert.ok(distDiffRatio < 0.015, `Expected 60 FPS vs 20 FPS distance parity < 1.5%, got ${(distDiffRatio * 100).toFixed(2)}%`);
 
+  // Shifting right at redline (0.985 * redline) should award 'perfect' so touch latency doesn't punish players
+  const carRedline = { x: 0 };
+  const pRedline = new CarPhysics(null, carRedline, { ...stats });
+  pRedline.setThrottle(1);
+  pRedline.rpm = pRedline.redline * 0.985;
+  assert.equal(pRedline.shiftUp(), true);
+  assert.equal(pRedline.lastShiftQuality, 'perfect');
 
+  // Verify touchControls module parses cleanly
+  const { default: TouchControls } = await import('../touchControls.js');
+  assert.equal(typeof TouchControls, 'function');
+});

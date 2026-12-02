@@ -399,68 +399,127 @@ export class RaceHUD {
 
   update({ rpm, redline, speedKmh, gearIndex, turboMultiplier, nitrousActive, elapsedTime, engineTemp, oilTemp, transTemp, wheelspin, split60ft, split330ft, split18mi }) {
     if (!this.container || !this.layout) return;
+    const c = this._cache || (this._cache = {});
 
     const kmh = Math.max(0, Math.round(speedKmh));
-    const mph = Math.max(0, Math.round(speedKmh * 0.621371));
-    this.speedText.setText(kmh.toString());
-    this.mphText.setText(`${mph} MPH`);
+    if (c.kmh !== kmh) {
+      c.kmh = kmh;
+      this.speedText.setText(String(kmh));
+      this.mphText.setText(`${Math.max(0, Math.round(speedKmh * 0.621371))} MPH`);
+    }
 
-    this.gearText.setText((gearIndex + 1).toString());
+    if (c.gearIndex !== gearIndex) {
+      c.gearIndex = gearIndex;
+      this.gearText.setText(String(gearIndex + 1));
+    }
 
-    const isShiftNow = rpm >= redline * 0.91;
-    this.updateShiftLight(isShiftNow, this.layout.shiftLightX, this.layout.shiftLightY);
+    // Earlier 86% shift light gives mobile thumbs clean reaction lead time!
+    const isShiftNow = rpm >= redline * 0.86;
+    if (c.isShiftNow !== isShiftNow) {
+      c.isShiftNow = isShiftNow;
+      this.updateShiftLight(isShiftNow, this.layout.shiftLightX, this.layout.shiftLightY);
+    }
 
-    this.rpmText.setText(`${Math.round(rpm)} / ${redline} RPM`);
+    // Quantize RPM readout to nearest 50 RPM to avoid 60x/sec canvas text uploads
+    const rpmStep = Math.round(rpm / 50) * 50;
+    if (c.rpmStep !== rpmStep || c.redline !== redline) {
+      c.rpmStep = rpmStep;
+      c.redline = redline;
+      this.rpmText.setText(`${rpmStep} / ${redline} RPM`);
+    }
     this.drawTachometer(rpm, redline);
 
     const boostPsi = Math.max(0, (turboMultiplier - 1.0) * 14.7);
-    this.boostValText.setText(this.layout.isMobile ? `${boostPsi.toFixed(1)}` : `${boostPsi.toFixed(1)} PSI`);
-    this.drawBoostBar(Math.min(1, boostPsi / 25.0));
-
-    this.drawNitrousBar(nitrousActive);
-
-    const temp = engineTemp !== undefined ? engineTemp : 180;
-    const tempNormalized = Math.min(1, Math.max(0, (temp - 160) / 240));
-    if (this.tempValText) {
-      this.tempValText.setText(`${temp}°F`);
-      this.tempValText.setStyle({ color: temp > 240 ? '#ef4444' : (temp > 200 ? '#f59e0b' : '#fbbf24') });
+    const boostTenth = Math.round(boostPsi * 10);
+    if (c.boostTenth !== boostTenth) {
+      c.boostTenth = boostTenth;
+      const boostStr = (boostTenth / 10).toFixed(1);
+      this.boostValText.setText(this.layout.isMobile ? boostStr : `${boostStr} PSI`);
+      this.drawBoostBar(Math.min(1, boostPsi / 25.0));
     }
-    if (this.tempBar) this.drawTempBar(tempNormalized, this.tempBar, this.layout.tempBarY);
+
+    const nosFlag = Boolean(nitrousActive);
+    if (c.nosFlag !== nosFlag) {
+      c.nosFlag = nosFlag;
+      this.drawNitrousBar(nosFlag);
+    }
+
+    const temp = engineTemp !== undefined ? Math.round(engineTemp) : 180;
+    if (c.temp !== temp) {
+      c.temp = temp;
+      const tempNormalized = Math.min(1, Math.max(0, (temp - 160) / 240));
+      if (this.tempValText) {
+        this.tempValText.setText(`${temp}°F`);
+        const tCol = temp > 240 ? '#ef4444' : (temp > 200 ? '#f59e0b' : '#fbbf24');
+        if (c.tempCol !== tCol) {
+          c.tempCol = tCol;
+          this.tempValText.setColor(tCol);
+        }
+      }
+      if (this.tempBar) this.drawTempBar(tempNormalized, this.tempBar, this.layout.tempBarY);
+    }
 
     if (this.oilValText) {
-      const oil = oilTemp !== undefined ? oilTemp : 180;
-      const oilNorm = Math.min(1, Math.max(0, (oil - 160) / 240));
-      this.oilValText.setText(`${oil}°F`);
-      this.oilValText.setStyle({ color: oil > 260 ? '#ef4444' : (oil > 220 ? '#f59e0b' : '#c084fc') });
-      if (this.oilBar) this.drawTempBar(oilNorm, this.oilBar, this.layout.oilBarY);
+      const oil = oilTemp !== undefined ? Math.round(oilTemp) : 180;
+      if (c.oil !== oil) {
+        c.oil = oil;
+        const oilNorm = Math.min(1, Math.max(0, (oil - 160) / 240));
+        this.oilValText.setText(`${oil}°F`);
+        const oCol = oil > 260 ? '#ef4444' : (oil > 220 ? '#f59e0b' : '#c084fc');
+        if (c.oilCol !== oCol) {
+          c.oilCol = oCol;
+          this.oilValText.setColor(oCol);
+        }
+        if (this.oilBar) this.drawTempBar(oilNorm, this.oilBar, this.layout.oilBarY);
+      }
     }
 
     if (this.transValText) {
-      const trans = transTemp !== undefined ? transTemp : 170;
-      const transNorm = Math.min(1, Math.max(0, (trans - 160) / 240));
-      this.transValText.setText(`${trans}°F`);
-      this.transValText.setStyle({ color: trans > 250 ? '#ef4444' : (trans > 210 ? '#f59e0b' : '#67e8f9') });
-      if (this.transBar) this.drawTempBar(transNorm, this.transBar, this.layout.transBarY);
+      const trans = transTemp !== undefined ? Math.round(transTemp) : 170;
+      if (c.trans !== trans) {
+        c.trans = trans;
+        const transNorm = Math.min(1, Math.max(0, (trans - 160) / 240));
+        this.transValText.setText(`${trans}°F`);
+        const trCol = trans > 250 ? '#ef4444' : (trans > 210 ? '#f59e0b' : '#67e8f9');
+        if (c.transCol !== trCol) {
+          c.transCol = trCol;
+          this.transValText.setColor(trCol);
+        }
+        if (this.transBar) this.drawTempBar(transNorm, this.transBar, this.layout.transBarY);
+      }
     }
 
     if (this.wheelspinText) {
-      if (wheelspin) {
-        this.wheelspinText.setText('WHEELSPIN');
-        this.wheelspinText.setColor('#ef4444');
-      } else {
-        this.wheelspinText.setText('');
+      const ws = Boolean(wheelspin);
+      if (c.wheelspin !== ws) {
+        c.wheelspin = ws;
+        this.wheelspinText.setText(ws ? 'WHEELSPIN' : '');
       }
     }
 
     const s60 = split60ft !== null && split60ft !== undefined ? split60ft : (typeof split60ft === 'object' && split60ft?.time !== undefined ? split60ft.time : null);
     const s330 = split330ft !== null && split330ft !== undefined ? split330ft : (typeof split330ft === 'object' && split330ft?.time !== undefined ? split330ft.time : null);
     const s18 = split18mi !== null && split18mi !== undefined ? split18mi : (typeof split18mi === 'object' && split18mi?.time !== undefined ? split18mi.time : null);
-    this.split60Text.setText(s60 !== null && s60 !== undefined ? `60ft: ${s60.toFixed(3)}s` : '60ft: ---');
-    this.split330Text.setText(s330 !== null && s330 !== undefined ? `330ft: ${s330.toFixed(3)}s` : '330ft: ---');
-    this.split18Text.setText(s18 !== null && s18 !== undefined ? `1/8mi: ${s18.toFixed(3)}s` : '1/8mi: ---');
+    if (c.s60 !== s60) {
+      c.s60 = s60;
+      this.split60Text.setText(s60 !== null && s60 !== undefined ? `60ft: ${s60.toFixed(3)}s` : '60ft: ---');
+    }
+    if (c.s330 !== s330) {
+      c.s330 = s330;
+      this.split330Text.setText(s330 !== null && s330 !== undefined ? `330ft: ${s330.toFixed(3)}s` : '330ft: ---');
+    }
+    if (c.s18 !== s18) {
+      c.s18 = s18;
+      this.split18Text.setText(s18 !== null && s18 !== undefined ? `1/8mi: ${s18.toFixed(3)}s` : '1/8mi: ---');
+    }
 
     if (elapsedTime !== null) {
-      this.timerText.setText(`TIME: ${elapsedTime.toFixed(2)}s`);
+      // Update timer display at 25 Hz (0.04s buckets) during live racing to cut GPU text uploads
+      const tBucket = Math.floor(elapsedTime * 25);
+      if (c.tBucket !== tBucket) {
+        c.tBucket = tBucket;
+        this.timerText.setText(`TIME: ${elapsedTime.toFixed(2)}s`);
+      }
     }
   }
 
@@ -470,22 +529,24 @@ export class RaceHUD {
     const { rightX, barW } = this.layout;
     const color = progress > 0.8 ? 0xef4444 : (progress > 0.5 ? 0xf59e0b : 0x22c55e);
     barGraphics.fillStyle(0x1e1b4b, 1);
-    barGraphics.fillRoundedRect(rightX, barY, barW, 8, 3);
+    barGraphics.fillRect(rightX, barY, barW, 8);
     if (progress > 0) {
       barGraphics.fillStyle(color, 1);
-      barGraphics.fillRoundedRect(rightX, barY, Math.max(4, barW * progress), 8, 3);
+      barGraphics.fillRect(rightX, barY, Math.max(4, barW * progress), 8);
     }
   }
 
   drawTachometer(rpm, redline) {
     if (!this.tachGraphics || !this.layout) return;
+    const ratio = Math.max(0, Math.min(1, rpm / redline));
+    const activeBlocks = Math.floor(ratio * this.numBlocks);
+    if (this._lastTachBlocks === activeBlocks) return;
+    this._lastTachBlocks = activeBlocks;
+
     this.tachGraphics.clear();
     const { tachX, tachY, tachW, tachH } = this.layout;
     const gap = 2;
     const blockW = Math.max(4, Math.floor((tachW - gap * (this.numBlocks - 1)) / this.numBlocks));
-
-    const ratio = Math.max(0, Math.min(1, rpm / redline));
-    const activeBlocks = Math.floor(ratio * this.numBlocks);
 
     for (let i = 0; i < this.numBlocks; i++) {
       const bx = tachX + i * (blockW + gap);
@@ -496,7 +557,7 @@ export class RaceHUD {
         else color = 0xef4444;
       }
       this.tachGraphics.fillStyle(color, 1);
-      this.tachGraphics.fillRoundedRect(bx, tachY, blockW, tachH, 2);
+      this.tachGraphics.fillRect(bx, tachY, blockW, tachH);
     }
   }
 
@@ -505,10 +566,10 @@ export class RaceHUD {
     this.boostBar.clear();
     const { rightX, barW, boostBarY } = this.layout;
     this.boostBar.fillStyle(0x1e1b4b, 1);
-    this.boostBar.fillRoundedRect(rightX, boostBarY, barW, 10, 3);
+    this.boostBar.fillRect(rightX, boostBarY, barW, 10);
     if (progress > 0) {
       this.boostBar.fillStyle(0xa855f7, 1);
-      this.boostBar.fillRoundedRect(rightX, boostBarY, Math.max(4, barW * progress), 10, 3);
+      this.boostBar.fillRect(rightX, boostBarY, Math.max(4, barW * progress), 10);
     }
   }
 
@@ -517,15 +578,17 @@ export class RaceHUD {
     this.nosBar.clear();
     const { rightX, barW, nosBarY } = this.layout;
     this.nosBar.fillStyle(0x0f172a, 1);
-    this.nosBar.fillRoundedRect(rightX, nosBarY, barW, 10, 3);
+    this.nosBar.fillRect(rightX, nosBarY, barW, 10);
     const color = isActive ? 0x38bdf8 : 0x0284c7;
     this.nosBar.fillStyle(color, 1);
-    this.nosBar.fillRoundedRect(rightX, nosBarY, barW, 10, 3);
+    this.nosBar.fillRect(rightX, nosBarY, barW, 10);
     this.nosValText.setText(isActive ? 'BOOST' : 'READY');
-    this.nosValText.setStyle({ color: isActive ? '#38bdf8' : '#94a3b8' });
+    this.nosValText.setColor(isActive ? '#38bdf8' : '#94a3b8');
   }
 
   destroy() {
+    this._cache = null;
+    this._lastTachBlocks = -1;
     if (this.container) {
       this.container.destroy();
       this.container = null;

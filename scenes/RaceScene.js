@@ -537,17 +537,26 @@ export default class RaceScene extends Phaser.Scene {
     g.fillCircle(pX, y + 5, 6);
 
     if (this.gapText && this.raceStarted && !this.raceFinished) {
+      let gapStr;
+      let gapPositive;
       if (this.isSpeedRace) {
         const spanKmh = Math.max(1, (this.targetSpeedKmh || 100) - (this.rollStartKmh || 0));
         const gapKmh = Math.round((playerRatio - opponentRatio) * spanKmh);
-        const sign = gapKmh >= 0 ? '+' : '';
-        this.gapText.setText(`${sign}${gapKmh}km/h`);
-        this.gapText.setColor(gapKmh >= 0 ? '#22c55e' : '#ef4444');
+        gapPositive = gapKmh >= 0;
+        gapStr = `${gapPositive ? '+' : ''}${gapKmh}km/h`;
       } else {
         const gapMeters = Math.round((playerRatio - opponentRatio) * (this.targetDistanceMeters || 402));
-        const sign = gapMeters >= 0 ? '+' : '';
-        this.gapText.setText(`${sign}${gapMeters}m`);
-        this.gapText.setColor(gapMeters >= 0 ? '#22c55e' : '#ef4444');
+        gapPositive = gapMeters >= 0;
+        gapStr = `${gapPositive ? '+' : ''}${gapMeters}m`;
+      }
+      if (gapStr !== this._lastGapStr) {
+        this._lastGapStr = gapStr;
+        this.gapText.setText(gapStr);
+      }
+      const gapColor = gapPositive ? '#22c55e' : '#ef4444';
+      if (gapColor !== this._lastGapColor) {
+        this._lastGapColor = gapColor;
+        this.gapText.setColor(gapColor);
       }
     }
   }
@@ -855,32 +864,40 @@ export default class RaceScene extends Phaser.Scene {
         }
 
         if (this.burnoutHintText) {
-          const pct = Math.round(this.tireTemp);
-          const lagPct = Math.round(this.antiLagCharge || 0);
-          const brakePct = Math.round(this.brakeLaunchCharge || 0);
+          const pct = Math.round(this.tireTemp / 5) * 5;
+          const lagPct = Math.round((this.antiLagCharge || 0) / 5) * 5;
+          const brakePct = Math.round((this.brakeLaunchCharge || 0) / 5) * 5;
+          let hintText;
+          let hintColor;
           if (isBrakeStaged) {
-            this.burnoutHintText.setText(
-              brakePct >= 75
-                ? 'TRANSBRAKE LOCKED! RELEASE BRAKE ON GREEN!!'
-                : `STAGING ON BRAKE (${brakePct}%) — RELEASE BRAKE ON GO!`
-            );
-            this.burnoutHintText.setColor(brakePct >= 75 ? '#22c55e' : '#facc15');
+            hintText = brakePct >= 75
+              ? 'TRANSBRAKE LOCKED! RELEASE BRAKE ON GREEN!!'
+              : `STAGING ON BRAKE (${brakePct}%) — RELEASE BRAKE ON GO!`;
+            hintColor = brakePct >= 75 ? '#22c55e' : '#facc15';
           } else if (isBrakeHeld) {
-            this.burnoutHintText.setText('BRAKE LOCKED — NOW HOLD GAS TO REV FOR LAUNCH!');
-            this.burnoutHintText.setColor('#facc15');
+            hintText = 'BRAKE LOCKED — NOW HOLD GAS TO REV FOR LAUNCH!';
+            hintColor = '#facc15';
           } else if (lagPct > 0) {
-            this.burnoutHintText.setText(`2-STEP SPOOLED: ${lagPct}%  |  HOLD BRAKE + GAS TO LAUNCH!`);
-            this.burnoutHintText.setColor(lagPct >= 80 ? '#ef4444' : '#f59e0b');
+            hintText = `2-STEP SPOOLED: ${lagPct}%  |  HOLD BRAKE + GAS TO LAUNCH!`;
+            hintColor = lagPct >= 80 ? '#ef4444' : '#f59e0b';
           } else if (pct > 0) {
-            this.burnoutHintText.setText(
-              pct >= 95
-                ? 'TIRES HOT! HOLD BRAKE + GAS, RELEASE BRAKE ON GREEN!'
-                : `WARMING TIRES: ${pct}%  |  HOLD BRAKE + GAS TO STAGE`
-            );
-            this.burnoutHintText.setColor(pct >= 95 ? '#22c55e' : '#f59e0b');
+            hintText = pct >= 95
+              ? 'TIRES HOT! HOLD BRAKE + GAS, RELEASE BRAKE ON GREEN!'
+              : `WARMING TIRES: ${pct}%  |  HOLD BRAKE + GAS TO STAGE`;
+            hintColor = pct >= 95 ? '#22c55e' : '#f59e0b';
           } else {
-            this.burnoutHintText.setText('HOLD BRAKE + GAS TO STAGE  •  RELEASE BRAKE ON GREEN!');
-            this.burnoutHintText.setColor('#38bdf8');
+            hintText = this.isRollRace
+              ? 'ROLLING START AT 60 KM/H  •  SLAM GAS ON GREEN!'
+              : 'HOLD BRAKE + GAS TO STAGE  •  RELEASE BRAKE ON GREEN!';
+            hintColor = '#38bdf8';
+          }
+          if (hintText !== this._lastHintStr) {
+            this._lastHintStr = hintText;
+            this.burnoutHintText.setText(hintText);
+          }
+          if (hintColor !== this._lastHintColor) {
+            this._lastHintColor = hintColor;
+            this.burnoutHintText.setColor(hintColor);
           }
         }
       }
@@ -1046,7 +1063,9 @@ export default class RaceScene extends Phaser.Scene {
 
     if (this.aiPhysics && this.raceStarted && !this.raceFinished) {
       this.aiReactionTimer = (this.aiReactionTimer || 0) + (this.game.loop.delta / 1000);
-      const aiReactDelay = this.rivalBehavior?.reactionTime ?? 0.3;
+      // Mobile touchscreen digitizer + thumb-lift adds ~75ms vs mechanical PC keyboard — give touch players fair parity
+      const touchParity = this.touchControls?.isTouchDevice ? 0.075 : 0;
+      const aiReactDelay = (this.rivalBehavior?.reactionTime ?? 0.3) + touchParity;
 
       if (this.aiReactionTimer >= aiReactDelay) {
         aiThrottle = Math.max(0, Math.min(1, this.rivalBehavior.throttleBase + (Math.random() - 0.5) * this.rivalBehavior.throttleVariance));
@@ -1120,7 +1139,8 @@ export default class RaceScene extends Phaser.Scene {
         ? (this.physicsScene.topSpeed >= (this.aiPhysics?.topSpeed || 0))
         : (playerRatio >= opponentRatio);
       const position = isLeading ? 1 : 2;
-      if (this.raceHud.positionText) {
+      if (this.raceHud.positionText && position !== this._lastPosition) {
+        this._lastPosition = position;
         this.raceHud.positionText.setText(`${position}${position === 1 ? 'st' : 'nd'}`);
         this.raceHud.positionText.setColor(position === 1 ? '#facc15' : '#ef4444');
       }

@@ -233,17 +233,20 @@ export class RaceTrack {
   }
 
   updateParallaxLayers(speed) {
-    if (!this.parallaxGraphics.length) return;
-    
-    const track = getTrack(this.trackId);
-    const { width } = this.scene.cameras.main;
-    const baseY = this.roadY - 40;
-    
-    // Update distance traveled
+    if (!this.parallaxGraphics.length || speed <= 0.01) return;
+
+    // Update distance traveled every frame so visual speed stays exact even when throttled
     this.distanceTraveled += speed * 0.5;
-    
+
+    const { width } = this.scene.cameras.main;
+    if (width < 640) {
+      this._parallaxFrame = ((this._parallaxFrame || 0) + 1) % 2;
+      if (this._parallaxFrame !== 0) return;
+    }
+
+    const baseY = this.roadY - 40;
     const positions = getParallaxPositions(this.trackId, this.distanceTraveled);
-    
+
     this.parallaxGraphics.forEach((g, index) => {
       if (index < positions.length) {
         g.clear();
@@ -601,8 +604,9 @@ export class RaceTrack {
       this.carVisual.setAngle(this.reducedMotion ? 0 : this.pitchAngle);
     }
 
-    // High-speed scrolling lane dashes & guardrail posts
-    if (this.roadMotionGraphics) {
+    // High-speed scrolling lane dashes & guardrail posts (skip redundant redraws when stationary)
+    if (this.roadMotionGraphics && (speedRatio > 0.001 || !this._roadDrawnOnce)) {
+      this._roadDrawnOnce = true;
       const { width } = this.scene.cameras.main;
       this.roadScrollOffset = ((this.roadScrollOffset || 0) + (speedRatio * 26)) % 80;
       this.roadMotionGraphics.clear();
@@ -618,8 +622,9 @@ export class RaceTrack {
 
     // Nitrous Cyan Edge Vignette Glow
     if (this.nitrousVignette) {
-      this.nitrousVignette.clear();
       if (nitrousActive && !this.reducedMotion) {
+        this._vignetteActive = true;
+        this.nitrousVignette.clear();
         const { width, height } = this.scene.cameras.main;
         const pulse = 0.14 + Math.sin(this.scene.time.now * 0.03) * 0.05;
         this.nitrousVignette.fillStyle(0x38bdf8, pulse);
@@ -627,6 +632,9 @@ export class RaceTrack {
         this.nitrousVignette.fillRect(0, height - 18, width, 18);
         this.nitrousVignette.fillRect(0, 0, 18, height);
         this.nitrousVignette.fillRect(width - 18, 0, 18, height);
+      } else if (this._vignetteActive) {
+        this._vignetteActive = false;
+        this.nitrousVignette.clear();
       }
     }
 
@@ -663,14 +671,16 @@ export class RaceTrack {
     // Update parallax layers
     this.updateParallaxLayers(speedRatio * 100);
 
-    // Speed lines effect at high speed or nitrous (disabled in reduced motion)
+    // Speed lines effect at high speed or nitrous (disabled in reduced motion, lighter on mobile)
     if (this.speedLines && !this.reducedMotion) {
-      this.speedLines.clear();
       if (speedRatio > 0.45 || nitrousActive) {
+        this.speedLines.clear();
         this.speedLines.setVisible(true);
-        const intensity = nitrousActive ? 1.0 : Math.min(1, (speedRatio - 0.45) * 2);
-        const lineCount = Math.floor(intensity * (nitrousActive ? 24 : 16));
         const { width, height } = this.scene.cameras.main;
+        const isMobile = width < 640;
+        const intensity = nitrousActive ? 1.0 : Math.min(1, (speedRatio - 0.45) * 2);
+        const maxLines = isMobile ? (nitrousActive ? 12 : 8) : (nitrousActive ? 24 : 16);
+        const lineCount = Math.floor(intensity * maxLines);
         for (let i = 0; i < lineCount; i++) {
           const ly = Math.random() * height;
           const lx = Math.random() * width;
@@ -679,33 +689,20 @@ export class RaceTrack {
           this.speedLines.lineStyle(nitrousActive ? 2 : 1, nitrousActive ? 0x7dd3fc : 0x38bdf8, alpha);
           this.speedLines.lineBetween(lx, ly, lx - ll, ly);
         }
-      } else {
+      } else if (this.speedLines.visible) {
+        this.speedLines.clear();
         this.speedLines.setVisible(false);
       }
-    } else if (this.speedLines && this.reducedMotion) {
+    } else if (this.speedLines && this.reducedMotion && this.speedLines.visible) {
       this.speedLines.setVisible(false);
-    }
-
-    // Twinkle stars
-    if (this.stars && Math.random() < 0.1) {
-      this.stars.clear();
-      const { width } = this.scene.cameras.main;
-      for (let i = 0; i < 60; i++) {
-        const sx = Math.random() * width;
-        const sy = Math.random() * (this.roadY - 60);
-        const sr = Math.random() * 1.5 + 0.5;
-        const sa = Math.random() * 0.5 + 0.3;
-        this.stars.fillStyle(0xffffff, sa);
-        this.stars.fillCircle(sx, sy, sr);
-      }
     }
 
     // Update weather effects
     this.updateWeather();
 
-    // Update post-processing effects
-    this.updateBloom(carX, opponentX);
-    this.updateMotionBlur(speedRatio);
+    // Update post-processing effects (only when enabled)
+    if (this.bloomEnabled) this.updateBloom(carX, opponentX);
+    if (this.motionBlurEnabled) this.updateMotionBlur(speedRatio);
   }
 
   setCustomCarColor(color) {
