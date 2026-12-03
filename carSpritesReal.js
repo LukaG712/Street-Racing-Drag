@@ -167,46 +167,62 @@ export const REAL_RENDERERS = {
     return { x: 11, y: 15.4 };
   },
 
-  // FERRARI F40 LM: low wedge, NACA duct, louvered engine window, huge fixed wing on stanchions
+  // FERRARI F40: ultra-low wedge, pointed nose, steep windscreen, flat louvered engine deck,
+  // integrated tail wing, black sills, door NACA scoop, yellow prancing-horse badge, 5-hole centre-lock wheels
   f40(ctx, p) {
     drawBodyShell(ctx, [
-      [8, 26.6], [7.5, 21.5], [10, 17.8], [21, 16.4], [33, 12.6], [43, 11.2], [53, 13.4],
-      [70, 17.2], [85, 21.6], [90.5, 24.6], [88.5, 27.8], [83, 28.8], [13, 28.8],
-    ], p, 11.2, 28.8, 18.6);
-    drawGlass(ctx, [[36, 17.0], [40, 12.4], [48.5, 12.4], [57.5, 15.6]], p, [[45.5, 12.5, 45, 16.4]]);
-    // Louvered engine cover behind the cabin
+      [8, 26.6], [7.6, 15.4], [14, 14.6], [30, 13.6], [36, 11.4], [42, 9.8], [51, 10.0],
+      [62, 17.6], [74, 19.8], [85, 22.8], [91.5, 25.2], [89.5, 27.9], [83, 28.8], [13, 28.8],
+    ], p, 9.8, 28.8, 19.4);
+    // Small glasshouse set far forward + side window
+    drawGlass(ctx, [[36.5, 17.4], [41, 10.8], [51, 10.8], [60.5, 17.6]], p, [[47.0, 10.9, 46.6, 17.4]]);
+    // Plexiglass engine cover with louvres running to the tail
+    ctx.fillStyle = p.glassTop;
+    ctx.fillRect(14, 14.6, 22, 3.2);
     ctx.fillStyle = p.trim;
-    ctx.fillRect(18, 15.8, 16, 2.4);
+    for (let i = 0; i < 8; i++) ctx.fillRect(15.2 + i * 2.7, 14.8, 1.5, 2.8);
+    // Integrated tail wing (body colour) with black end plates
     ctx.fillStyle = p.deep;
-    for (let i = 0; i < 6; i++) ctx.fillRect(19 + i * 2.5, 16.0, 1.2, 2.0);
-    // NACA door duct, side scoop and front splitter
+    ctx.fillRect(7.0, 11.8, 14.5, 2.4);
+    ctx.fillStyle = p.body;
+    ctx.fillRect(7.0, 11.2, 14.5, 1.4);
     ctx.fillStyle = p.trim;
-    ctx.fillRect(58, 19.4, 7.0, 1.6);
+    ctx.fillRect(6.6, 10.8, 1.2, 4.6);
+    ctx.fillRect(20.8, 10.8, 1.2, 4.6);
+    // Rear fender air extractors + black sills + front splitter
+    ctx.fillStyle = p.trim;
+    for (let i = 0; i < 3; i++) ctx.fillRect(14 + i * 2.6, 19.2, 1.7, 3.4);
+    ctx.fillRect(14, 26.4, 70, 1.8);
+    ctx.fillRect(84, 27.0, 8, 1.4);
+    // Door NACA duct + side mirror
     ctx.beginPath();
-    ctx.moveTo(47, 20.6);
-    ctx.lineTo(54, 22.4);
-    ctx.lineTo(54, 26.0);
-    ctx.lineTo(47, 26.0);
+    ctx.moveTo(47, 20.8);
+    ctx.lineTo(56, 22.6);
+    ctx.lineTo(56, 25.6);
+    ctx.lineTo(47, 25.6);
     ctx.closePath();
     ctx.fill();
-    ctx.fillRect(84.5, 27.0, 8, 1.4);
-    // Slim pop-up style headlights + red quad taillights
+    drawMirror(ctx, 57.6, 17.2, p.body, p.outline);
+    // Pop-up headlight cover, grille slit and Ferrari yellow shield badge
     ctx.fillStyle = p.headlight;
-    ctx.fillRect(81, 20.4, 4.4, 1.6);
-    ctx.fillStyle = p.tail;
-    ctx.fillRect(8.0, 19.6, 4.6, 2.2);
-    ctx.fillRect(8.0, 22.2, 4.6, 1.6);
-    // Racing number roundel on the door
-    ctx.fillStyle = '#f8fafc';
-    ctx.beginPath();
-    ctx.arc(63, 23.8, 2.1, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(79.5, 20.8, 3.8, 1.5);
+    ctx.fillStyle = p.trim;
+    ctx.fillRect(86.0, 24.0, 4.8, 1.2);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(70.0, 20.4, 2.4, 2.6);
     ctx.fillStyle = p.outline;
-    ctx.fillRect(62.4, 22.6, 1.2, 2.4);
-    drawExhaust(ctx, 6.2, 26.4, true);
-    drawFactoryWing(ctx, 3.8, 8.2, 20.5, 9.0, [[8.5, 9.6, 18.4], [16.5, 9.6, 17.2]], p.carbon, p.outline);
-    drawWheel(ctx, 22.5, 26.3, 6.8, p, { caliper: '#f59e0b', spokes: 5, centerLock: true, wideArch: true });
-    drawWheel(ctx, 74, 26.3, 6.5, p, { caliper: '#f59e0b', spokes: 5, centerLock: true });
+    ctx.fillRect(70.8, 21.2, 0.8, 1.2);
+    // Quad round tail-lights + twin tailpipes
+    ctx.fillStyle = p.tail;
+    ctx.beginPath();
+    ctx.arc(10.0, 19.2, 1.3, 0, Math.PI * 2);
+    ctx.arc(10.0, 22.4, 1.3, 0, Math.PI * 2);
+    ctx.arc(13.2, 19.2, 1.3, 0, Math.PI * 2);
+    ctx.arc(13.2, 22.4, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+    drawExhaust(ctx, 5.6, 26.0, true);
+    drawWheel(ctx, 22.5, 26.3, 6.8, p, { caliper: '#facc15', spokes: 5, centerLock: true, wideArch: true });
+    drawWheel(ctx, 74, 26.3, 6.4, p, { caliper: '#facc15', spokes: 5, centerLock: true });
     return null;
   },
 

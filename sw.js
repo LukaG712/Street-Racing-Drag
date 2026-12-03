@@ -17,6 +17,7 @@ const ASSETS_TO_CACHE = [
   './pixelArt.js',
   './carSprites.js',
   './carSpritesReal.js',
+  './signaturePaint.js',
   './engineSignatures.js',
   './engineSprites.js',
   './crates.js',

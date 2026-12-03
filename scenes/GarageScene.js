@@ -4,6 +4,7 @@
 // drag-vs-tap touch scrolling, clipped viewport rendering, and live turntable previews.
 
 import * as save from '../save.js';
+import { getSignaturePaint } from '../signaturePaint.js';
 import { getCurrentCarId, setCurrentCarId } from '../save.js';
 import { GarageWorkshop } from '../garageWorkshop.js';
 import { buildCar } from '../carBuilder.js';
@@ -1505,7 +1506,7 @@ export default class GarageScene extends Phaser.Scene {
         0x334155, 0x2563eb, 0xb91c1c, 0x14b8a6, 0xfacc15, 0xea580c, 0x0ea5e9, 0xe11d48, 0x22c55e, 0x6366f1,
         0x9333ea, 0xd946ef, 0xf43f5e, 0x10b981, 0xfacc15,
       ];
-      const paint = owned ? (save.getCarPaint(car.id) || defaultPalette[(car.id - 1) % defaultPalette.length]) : defaultPalette[(car.id - 1) % defaultPalette.length];
+      const paint = (owned && save.getCarPaint(car.id)) || getSignaturePaint(car.id) || defaultPalette[(car.id - 1) % defaultPalette.length];
       const wheelColor = owned ? getWheelById(save.getCarWheelStyle(car.id)).color : '#94a3b8';
       const spoilerId = owned ? save.getCarSpoiler(car.id) : 'none';
       const texKey = createPixelCarTexture(this, style, paint, 2, wheelColor, spoilerId);

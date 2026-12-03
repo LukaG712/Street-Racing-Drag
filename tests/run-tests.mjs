@@ -705,3 +705,13 @@ test('Engine signatures: every engine gets a badge tag and signature overrides a
   assert.equal(engineTag('Honda K20A'), 'K20A');
   assert.equal(engineTag('Lexus IS F - 2UR-GSE'), '2UR-GSE');
 });
+
+import { getSignaturePaint, SIGNATURE_PAINT } from '../signaturePaint.js';
+
+test('Signature paint: real-named cars default to their factory colour', () => {
+  for (const id of Object.keys(SIGNATURE_PAINT)) {
+    assert.ok(partsData.cars.some((c) => c.id === Number(id)), `car ${id} exists`);
+  }
+  assert.equal(getSignaturePaint(22), 0xfacc15);
+  assert.equal(getSignaturePaint(1), null);
+});

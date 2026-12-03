@@ -1665,18 +1665,30 @@ function applyFinishingPass(ctx) {
   glow(87, 20.6, 5.5, '255,244,190');
   glow(10.5, 19.8, 4.5, '255,60,60');
 
-  ctx.globalCompositeOperation = 'destination-over';
-  const shadow = ctx.createRadialGradient(48, 33, 2, 48, 33, 44);
-  shadow.addColorStop(0, 'rgba(0,0,0,0.50)');
-  shadow.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.save();
-  ctx.translate(48, 33);
-  ctx.scale(1, 0.09);
-  ctx.translate(-48, -33);
-  ctx.fillStyle = shadow;
-  ctx.fillRect(0, 0, 96, 70);
   ctx.restore();
-  ctx.restore();
+}
+
+// Turns the smooth vector render into true pixel art: hard silhouette edges, a limited colour
+// palette (banded shading) and a chunky stepped ground shadow.
+function pixelize(octx, w, h, levels = 22) {
+  const img = octx.getImageData(0, 0, w, h);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 100) { d[i + 3] = 0; continue; }
+    d[i + 3] = 255;
+    d[i] = Math.min(255, Math.round(d[i] / levels) * levels);
+    d[i + 1] = Math.min(255, Math.round(d[i + 1] / levels) * levels);
+    d[i + 2] = Math.min(255, Math.round(d[i + 2] / levels) * levels);
+  }
+  // Stepped contact shadow under the wheels
+  const shadowRows = [[34, 40, 110], [35, 30, 70]];
+  for (const [y, half, alpha] of shadowRows) {
+    for (let x = 48 - half; x <= 48 + half; x++) {
+      const idx = (y * w + x) * 4;
+      if (d[idx + 3] === 0) { d[idx] = 0; d[idx + 1] = 0; d[idx + 2] = 0; d[idx + 3] = alpha; }
+    }
+  }
+  octx.putImageData(img, 0, 0);
 }
 
 export function renderCarSpriteCanvas(scene, key, style, hexColor, pixelScale = 2, wheelColor = '#94a3b8', spoilerId = 'none') {
@@ -1688,19 +1700,32 @@ export function renderCarSpriteCanvas(scene, key, style, hexColor, pixelScale = 
   const canvasTex = scene.textures.createCanvas(key, w, h);
   const ctx = canvasTex.getContext();
 
-  ctx.save();
-  ctx.imageSmoothingEnabled = true;
-  ctx.scale(w / 96, h / 36);
-
   const palette = makePalette(hexColor, wheelColor);
   const renderer = CAR_RENDERERS[style] || CAR_RENDERERS.coupe;
-  const wingAnchor = renderer(ctx, palette);
-  if (spoilerId && spoilerId !== 'none') {
-    drawAftermarketSpoiler(ctx, spoilerId, wingAnchor, palette);
-  }
-  applyFinishingPass(ctx);
+  const paintCar = (c) => {
+    const wingAnchor = renderer(c, palette);
+    if (spoilerId && spoilerId !== 'none') drawAftermarketSpoiler(c, spoilerId, wingAnchor, palette);
+    applyFinishingPass(c);
+  };
 
-  ctx.restore();
+  const off = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  if (off) {
+    // Pixel-art path: draw on a 96x36 pixel grid, harden it, then scale up with no smoothing.
+    off.width = 96;
+    off.height = 36;
+    const octx = off.getContext('2d', { willReadFrequently: true });
+    paintCar(octx);
+    pixelize(octx, 96, 36);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, 0, 0, w, h);
+    ctx.restore();
+  } else {
+    ctx.save();
+    ctx.scale(w / 96, h / 36);
+    paintCar(ctx);
+    ctx.restore();
+  }
   canvasTex.refresh();
   return key;
 }

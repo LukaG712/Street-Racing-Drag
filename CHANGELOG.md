@@ -6,6 +6,8 @@ All notable changes to Street Racing: Drag will be documented in this file.
 
 ### Added
 
+- **Pixel-art cars**: hard-edged 96x36 pixel grid rendering, redrawn Ferrari F40, and factory paint colours for real-named cars
+
 - **Story Mode**: Career expanded from 7 to 16 chapters in 3 acts, each with a named rival, story card, objective and prize
 - **New race modes**: 1 Mile High-Speed and 0-60 MPH Launch
 - **Car models**: 6 real-car replicas (GNX, R32 GT-R, Supra MK4, Hemi 'Cuda, F40 LM, AE86) and a finishing pass (sheen, light bloom, ground shadow) on every car

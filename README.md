@@ -51,7 +51,10 @@ Pick **CAREER** on the menu — a story card shows the chapter, rival, objective
 | **III: The Legend** (REP 1,500–4,000) | Hypercar Showdown → Terminal Velocity → Rematch (Rusty returns) → World Drag Finals → Legends Night → **Hall of Fame** (`$250,000` finale) |
 
 ### 🏎️ Model Upgrades
-- **Every car** now gets a clearcoat sheen pass, headlight/tail-light bloom and a soft ground shadow.
+- **True pixel art:** every car is drawn on a 96×36 pixel grid with hard edges, banded shading and a stepped ground shadow, then scaled up with no smoothing — chunky pixels like a real pixel-art racer.
+- **Factory colours:** real-named cars default to their real paint (Hellcat Plum Crazy, C8 Z06 Accelerate Yellow, Huracán Verde Mantis, EK9 Championship White, FD3S Vintage Red, ...) until you repaint them.
+- **Ferrari F40** redrawn as a proper pixelated F40: low wedge nose, steep windscreen, louvered Plexiglass engine deck, integrated tail wing, rear-fender extractors, door NACA scoop, yellow prancing-horse badge and centre-lock wheels.
+- **Every car** also gets a clearcoat sheen pass and headlight/tail-light glow.
 - **6 new real-car replicas:** `'87 Buick Grand National GNX` (hood intercooler scoop, boxy notchback), `Nissan Skyline R32 GT-R` (quad round tail-lights, tall wing), `Toyota Supra MK4` (long fastback, big wing), `'70 Hemi 'Cuda` (shaker scoop, hockey-stick stripe), `Ferrari F40 LM` (louvered engine cover, NACA duct, giant wing) and `Toyota AE86 Trueno` (panda two-tone, flip-up lights). The Barnfind restorations now use them, and they are selectable as Body Styles in the Garage.
 - **Engines:** all 85+ engines get a spec badge (`RB26DETT`, `2JZ-GTE`, `HELLCAT`, `K20A`, ...) and ~50 famous engines use their factory colours (Honda red crackle, RB26 black cover, McLaren S70/2 gold heat shielding, silver-top 4A-GE, Hellcat black/orange, Coyote blue, ...).
 
@@ -137,6 +140,7 @@ Street-Racing-Drag/
 │   ├── LaunchLabScene.js       # Reaction-time practice tree (Sportsman / Pro)
 │   ├── SaveSelectScene.js      # 5 IndexedDB save slots + JSON import/export
 │   └── MultiplayerScene.js     # WebSocket room lobby
+├── signaturePaint.js           # Factory paint colours for real-named cars
 ├── carSpritesReal.js           # Real-car replica renderers (GNX, R32, Supra MK4, 'Cuda, F40 LM, AE86)
 ├── engineSignatures.js         # Per-engine factory colours & badge text
 ├── secretVault.js / ranks.js   # Hashed secret-code matcher; driver ranks & win-streak bonus
