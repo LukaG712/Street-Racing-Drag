@@ -5,6 +5,7 @@
 // plus 25 model-accurate side-profile car silhouettes via carSprites.js.
 
 import { renderCarSpriteCanvas, hasCarStyle, CAR_STYLE_KEYS } from './carSprites.js';
+import { getEngineSignature } from './engineSignatures.js';
 import { renderEngineSpriteCanvas, renderCrateEngineSpriteCanvas, ENGINE_ARCHITECTURES } from './engineSprites.js';
 export { CAR_STYLE_KEYS, ENGINE_ARCHITECTURES };
 
@@ -537,9 +538,20 @@ export function getEngineVisualProfile(engineDef) {
     valve = '#b91c1c'; highlight = '#fca5a5'; turbo = '#e2e8f0';
   }
 
+  // 3. Factory-accurate signature colours + badge text for known real-world engines
+  const sig = getEngineSignature(engineDef);
+  const o = sig.overrides;
+  if (o.V) valve = o.V;
+  if (o.h) highlight = o.h;
+  if (o.G) plenum = o.G;
+  if (o.B) block = o.B;
+  if (o.T) turbo = o.T;
+
   return {
     layout,
     palette: {
+      tag: sig.tag,
+      tagColor: o.tagColor || '#e2e8f0',
       b: '#090d16',
       V: valve,
       h: highlight,

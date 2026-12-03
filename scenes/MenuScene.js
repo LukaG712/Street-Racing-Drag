@@ -229,6 +229,8 @@ export default class MenuScene extends Phaser.Scene {
       { key: 'quartermile', label: isMobile ? '1/4 MILE' : '1/4 MILE DRAG', sub: '402m' },
       { key: 'halfmile', label: isMobile ? '1/2 MILE' : '1/2 MILE SPEED', sub: '804m' },
       { key: 'topspeed', label: 'TOP SPEED', sub: '1.0km' },
+      { key: 'mile', label: isMobile ? '1 MILE' : '1 MILE HIGH-SPEED', sub: '1609m' },
+      { key: 'zero60', label: '0–60 MPH', sub: 'LAUNCH' },
       { key: 'zero100', label: '0–100 KM/H', sub: 'ACCEL' },
       { key: 'zero200', label: '0–200 KM/H', sub: 'HYPER' },
       { key: 'roll', label: '60–100 ROLL', sub: 'HWY' },
@@ -479,6 +481,18 @@ export default class MenuScene extends Phaser.Scene {
       contentBottomY = btnStartY + step * 9 + 24;
     }
 
+    // Make sure every mode card stays reachable on short screens
+    const modeRows = twoCol ? modes.length : Math.ceil(modes.length / 2);
+    contentBottomY = Math.max(contentBottomY, startY + modeRows * (cardH + cardGap) + 16);
+
+    // Rank progress strip across the very top of the menu
+    const rankInfo = getRank(save.getReputation());
+    const strip = this.add.graphics().setScrollFactor(0).setDepth(30);
+    strip.fillStyle(0x0f172a, 1);
+    strip.fillRect(0, 0, width, 4);
+    strip.fillStyle(0xfacc15, 1);
+    strip.fillRect(0, 0, width * rankInfo.progress, 4);
+
     // Smooth touch-drag + mouse-wheel vertical scroll when viewport is shorter than menu
     const maxScrollY = Math.max(0, contentBottomY - height);
     if (maxScrollY > 0) {
@@ -608,7 +622,7 @@ export default class MenuScene extends Phaser.Scene {
       const nextLocked = raceModes.career.series.find((s) => !careerProgress.includes(s.id));
       const lockMsg = nextLocked
         ? `Next Career Stage: "${nextLocked.name}"\nRequires ${nextLocked.requiredRep} REP (You have ${currentRep} REP)`
-        : '🏆 ALL 7 CAREER STAGES COMPLETED!\nYou are the Street Racing Drag Champion!';
+        : `🏆 ALL ${raceModes.career.series.length} CAREER STAGES COMPLETED!\nYou are in the Drag Racing Hall of Fame!`;
       const msg = this.add.text(this.cameras.main.width / 2, this.cameras.main.height / 2, lockMsg, {
         fontSize: '15px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15',
         backgroundColor: '#060913', padding: { x: 18, y: 12 }, align: 'center'
@@ -616,6 +630,10 @@ export default class MenuScene extends Phaser.Scene {
       this.time.delayedCall(2600, () => { if (msg.active) msg.destroy(); });
       return;
     }
+    this.openStoryCard(nextEvent, careerProgress.length, raceModes.career.series.length);
+  }
+
+  launchCareerEvent(nextEvent) {
     this.registry.set('raceMode', nextEvent.race);
     this.registry.set('careerStageId', nextEvent.id);
     this.registry.set('careerEvent', nextEvent);
@@ -624,6 +642,45 @@ export default class MenuScene extends Phaser.Scene {
     this.registry.set('pinkSlipBossId', null);
     this.registry.set('raceWager', 0);
     this.scene.start('RaceScene');
+  }
+
+  openStoryCard(ev, done, total) {
+    if (this.secretModal) return;
+    const { width, height } = this.cameras.main;
+    const cx = width / 2;
+    const cy = height / 2;
+    const modal = this.add.container(0, 0).setDepth(300).setScrollFactor(0);
+    this.secretModal = modal; // reuse the modal guard so menu scrolling is paused
+    const close = () => { modal.destroy(true); this.secretModal = null; };
+    modal.add(this.add.rectangle(cx, cy, width, height, 0x020617, 0.88).setInteractive().on('pointerdown', close));
+    const pw = Math.min(440, width - 28);
+    const ph = 300;
+    const card = this.add.graphics();
+    card.fillGradientStyle(0x0f172a, 0x0f172a, 0x1e1b4b, 0x090d16, 0.98);
+    card.fillRoundedRect(cx - pw / 2, cy - ph / 2, pw, ph, 14);
+    card.lineStyle(2.5, 0x38bdf8, 0.95);
+    card.strokeRoundedRect(cx - pw / 2, cy - ph / 2, pw, ph, 14);
+    modal.add(card);
+    const font = '"Chakra Petch", sans-serif';
+    modal.add(this.add.text(cx, cy - 122, ev.act || 'STORY', { fontSize: '11px', fontFamily: font, fontStyle: 'bold', color: '#94a3b8' }).setOrigin(0.5));
+    modal.add(this.add.text(cx, cy - 98, `CHAPTER ${done + 1}/${total}: ${ev.name.toUpperCase()}`, {
+      fontSize: '18px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15', align: 'center', wordWrap: { width: pw - 28 } }).setOrigin(0.5));
+    modal.add(this.add.text(cx, cy - 36, ev.story || '', {
+      fontSize: '12px', fontFamily: font, color: '#e2e8f0', align: 'center', wordWrap: { width: pw - 40 }, lineSpacing: 4 }).setOrigin(0.5));
+    modal.add(this.add.text(cx, cy + 36, `RIVAL: ${ev.rival || 'Unknown'}\nGOAL: ${ev.objective || ''}\nPRIZE: $${ev.reward.toLocaleString()} + ${ev.repReward} REP`, {
+      fontSize: '12px', fontFamily: font, fontStyle: 'bold', color: '#38bdf8', align: 'center', lineSpacing: 4 }).setOrigin(0.5));
+    const mk = (x, label, fill, txt, fn) => {
+      const bw = Math.floor((pw - 40) / 2);
+      const g = this.add.graphics();
+      g.fillStyle(fill, 1);
+      g.fillRoundedRect(x, cy + 96, bw, 42, 9);
+      const hit = this.add.rectangle(x + bw / 2, cy + 117, bw, 42, 0x000000, 0).setInteractive({ useHandCursor: true });
+      hit.on('pointerdown', () => { if (this.sfx) this.sfx.click(); fn(); });
+      const t = this.add.text(x + bw / 2, cy + 117, label, { fontSize: '13px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: txt }).setOrigin(0.5);
+      modal.add([g, hit, t]);
+    };
+    mk(cx - pw / 2 + 14, 'NOT YET', 0x1e293b, '#cbd5e1', close);
+    mk(cx + 6, 'RACE!', 0x38bdf8, '#040711', () => { close(); this.launchCareerEvent(ev); });
   }
 
   drawModeCard(graphics, x, y, w, h, isSelected, isSpecial = false) {

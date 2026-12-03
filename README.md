@@ -23,11 +23,13 @@
 | **1/8 Mile Sprint** (`201m`) | Pure launch & low-end acceleration shootout |
 | **1/4 Mile Drag** (`402m`) | Classic quarter-mile drag strip |
 | **1/2 Mile Speed** (`804m`) | High-gear pull and top-end power test |
+| **1 Mile High-Speed** (`1609m`) | *New:* full-mile airfield run — gearing and top-end power decide it |
 | **Top Speed Challenge** (`1.0km`) | Highest peak speed (`KM/H`) over a 1 km runway wins |
+| **0–60 MPH Launch** | *New:* pure launch test — first car to `60 mph` (96.6 km/h) wins |
 | **0–100 km/h Sprint** | First car to hit `100 km/h` from a standstill wins |
 | **0–200 km/h Sprint** | First car to hit `200 km/h` wins |
 | **60–100 km/h Roll** | True highway rolling launch starting at `60 km/h` in 2nd gear |
-| **Career Series** | 7 progressive story events (`Novice Night` → `World Drag Finals`) |
+| **Career Series (Story Mode)** | *Expanded:* **16 chapters in 3 acts** (see below) — each with a named rival, story intro card, objective and prize |
 | **Tournament Bracket** | 3-round elimination (`Quarterfinals → Semifinals → Finals`), one-time `$500` entry fee, per-round cash/REP prizes & `$10,000` cup bonus |
 | **Pink Slip Boss Battles** | 5 underground bosses — beat them to win their custom cars & cash |
 | **🕵️ Secret Vault Race** | Hidden race with no on-screen hint — race an overloaded 55 HP armored gold van for a massive **`$250,000` jackpot** + guaranteed salvage drop. See "The Secret Vault Race" section below |
@@ -38,6 +40,20 @@
 - **🧪 Launch Lab (new scene):** A no-stakes practice tree on the main menu. Train your reaction time on a **Sportsman tree** (3 ambers, 0.5 s apart) or a **Pro tree** (all ambers, green after 0.4 s). Get graded from `SLEEPY` to `GOD-TIER`, track your lab best and last-10 average. Practice only — it never changes your real race records, cash, or achievements.
 - **Harder-to-find secret:** The mystery `???` badge is gone. The Secret Vault Race is now unlocked by a hidden input code, and the code is stored only as a hash in the source.
 - **2 new achievements:** `Drag Legend` (reach 2,000 REP) and the hidden `Vault Cracker`.
+
+### 📖 Story Mode: 16 Chapters, 3 Acts
+Pick **CAREER** on the menu — a story card shows the chapter, rival, objective and prize before every race. Chapters unlock by REP and use a mix of race types.
+
+| Act | Chapters |
+| :--- | :--- |
+| **I: The Streets** (REP 0–300) | Novice Night → Launch Control (0–60 mph) → Street Outlaws → Highway Hustle (roll) → Pro Drag Circuit |
+| **II: The Circuit** (REP 450–1,250) | Century Sprint → Elite Half-Mile → The Mile Run → Champion's Sprint → Double Century (0–200 km/h) |
+| **III: The Legend** (REP 1,500–4,000) | Hypercar Showdown → Terminal Velocity → Rematch (Rusty returns) → World Drag Finals → Legends Night → **Hall of Fame** (`$250,000` finale) |
+
+### 🏎️ Model Upgrades
+- **Every car** now gets a clearcoat sheen pass, headlight/tail-light bloom and a soft ground shadow.
+- **6 new real-car replicas:** `'87 Buick Grand National GNX` (hood intercooler scoop, boxy notchback), `Nissan Skyline R32 GT-R` (quad round tail-lights, tall wing), `Toyota Supra MK4` (long fastback, big wing), `'70 Hemi 'Cuda` (shaker scoop, hockey-stick stripe), `Ferrari F40 LM` (louvered engine cover, NACA duct, giant wing) and `Toyota AE86 Trueno` (panda two-tone, flip-up lights). The Barnfind restorations now use them, and they are selectable as Body Styles in the Garage.
+- **Engines:** all 85+ engines get a spec badge (`RB26DETT`, `2JZ-GTE`, `HELLCAT`, `K20A`, ...) and ~50 famous engines use their factory colours (Honda red crackle, RB26 black cover, McLaren S70/2 gold heat shielding, silver-top 4A-GE, Hellcat black/orange, Coyote blue, ...).
 
 ### 🛒 Parts Shop & Separate-Piece Garage Inventory
 - **Dedicated Parts Shop (`ShopScene`):** Visit the **Parts Shop** to purchase any of the **144 standalone performance parts** across 16 slots with **zero forced sequential Stage 1 → 2 → 3 gating** — jump straight to a `MoTeC M150 ECU` or `Top-Fuel Wrinkle Slicks` whenever you can afford them. Also includes full **Engines**, **Turbos (6)**, and **Dealership (25 Cars)** tabs.
@@ -102,7 +118,7 @@ Street-Racing-Drag/
 ├── manifest.json / sw.js       # PWA manifest & Service Worker offline cache
 ├── data/
 │   ├── parts.json              # 25 cars, 85 real engines, 6 turbos, 144 standalone upgrades
-│   ├── races.json              # Race mode distances, speed targets & 7 Career stages
+│   ├── races.json              # Race mode distances, speed targets & 16 story Career chapters
 │   └── translations/           # English (en.json) & German (de.json) localization
 ├── scenes/
 │   ├── BootScene.js            # Asset & JSON loader
@@ -121,6 +137,8 @@ Street-Racing-Drag/
 │   ├── LaunchLabScene.js       # Reaction-time practice tree (Sportsman / Pro)
 │   ├── SaveSelectScene.js      # 5 IndexedDB save slots + JSON import/export
 │   └── MultiplayerScene.js     # WebSocket room lobby
+├── carSpritesReal.js           # Real-car replica renderers (GNX, R32, Supra MK4, 'Cuda, F40 LM, AE86)
+├── engineSignatures.js         # Per-engine factory colours & badge text
 ├── secretVault.js / ranks.js   # Hashed secret-code matcher; driver ranks & win-streak bonus
 ├── physics.js / carBuilder.js  # Vehicle build aggregation & gear/RPM/traction simulation
 ├── dyno.js / balance.js        # Dyno curve generator & quarter-mile balance simulator

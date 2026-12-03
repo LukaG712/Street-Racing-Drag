@@ -2,6 +2,20 @@
 
 All notable changes to Street Racing: Drag will be documented in this file.
 
+## [1.2.0] - 2026-12-03
+
+### Added
+
+- **Story Mode**: Career expanded from 7 to 16 chapters in 3 acts, each with a named rival, story card, objective and prize
+- **New race modes**: 1 Mile High-Speed and 0-60 MPH Launch
+- **Car models**: 6 real-car replicas (GNX, R32 GT-R, Supra MK4, Hemi 'Cuda, F40 LM, AE86) and a finishing pass (sheen, light bloom, ground shadow) on every car
+- **Engine models**: spec badges on every engine and factory-accurate colours for ~50 known engines
+
+### Changed
+
+- Menu: rank progress strip, all mode cards stay scrollable, story card before every career race
+- Barnfind restorations use the new replica body styles
+
 ## [1.1.0] - 2026-12-03
 
 ### Added

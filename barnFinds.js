@@ -10,7 +10,7 @@ export const BARN_FINDS = [
     scoutCost: 1500,
     rewardCarId: 3,
     rewardEngineId: 37, // Mitsubishi 4G63T turbo swap
-    bodyStyle: 'muscle',
+    bodyStyle: 'gnx',
     paintColor: 0x18181b,
     wheelStyle: 'gold',
     spoilerId: 'lip',
@@ -32,7 +32,7 @@ export const BARN_FINDS = [
     scoutCost: 3000,
     rewardCarId: 12,
     rewardEngineId: 18, // RB26DETT
-    bodyStyle: 'gtr',
+    bodyStyle: 'r32',
     paintColor: 0x0284c7,
     wheelStyle: 'bronze',
     spoilerId: 'gt',
@@ -54,7 +54,7 @@ export const BARN_FINDS = [
     scoutCost: 4800,
     rewardCarId: 7,
     rewardEngineId: 4, // 2JZ-GTE
-    bodyStyle: 'jdm',
+    bodyStyle: 'supra',
     paintColor: 0xdc2626,
     wheelStyle: 'white',
     spoilerId: 'bigwang',
@@ -76,7 +76,7 @@ export const BARN_FINDS = [
     scoutCost: 7500,
     rewardCarId: 13,
     rewardEngineId: 50, // Hellcat HEMI 707hp
-    bodyStyle: 'drag_muscle',
+    bodyStyle: 'cuda',
     paintColor: 0xea580c,
     wheelStyle: 'chrome',
     spoilerId: 'drag',
@@ -98,7 +98,7 @@ export const BARN_FINDS = [
     scoutCost: 13500,
     rewardCarId: 14,
     rewardEngineId: 13, // Ferrari F40 F120A
-    bodyStyle: 'supercar',
+    bodyStyle: 'f40',
     paintColor: 0xdc2626,
     wheelStyle: 'gold',
     spoilerId: 'gt',

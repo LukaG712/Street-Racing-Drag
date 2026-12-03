@@ -236,7 +236,7 @@ test('aiRivals & achievements: all 10 rivals load and achievement conditions eva
   assert.equal(checkAchievementConditions('custom_paint', state), true);
   assert.equal(checkAchievementConditions('hundred_races', state), false);
   assert.ok(ACHIEVEMENTS.length >= 20);
-  assert.equal(racesData.career.series.length, 7);
+  assert.equal(racesData.career.series.length, 16);
 });
 
 test('sponsors.js: evaluates per-race bonuses and contract milestones cleanly', async () => {
@@ -343,7 +343,7 @@ test('pixelArt.js & crates.js: all 85 engines have pixel-art layouts, palettes, 
 test('chassis.js: chassis upgrades reduce weight, increase traction, and persist cleanly', async () => {
   const { CHASSIS_UPGRADES, BODY_STYLES, getChassisById } = await import('../chassis.js');
   assert.equal(CHASSIS_UPGRADES.length, 6);
-  assert.equal(BODY_STYLES.length, 24);
+  assert.equal(BODY_STYLES.length, 30);
 
   const stock = buildCar(partsData, 1, 1, [], null, 100, 'stock');
   const promod = buildCar(partsData, 1, 1, [], null, 100, 'promod_frame');
@@ -655,4 +655,53 @@ test('Launch Lab scene, new modules and new achievements are wired up', () => {
   }
   assert.ok(checkAchievementConditions('vault_cracker', { secretFound: true }));
   assert.ok(!checkAchievementConditions('vault_cracker', { secretFound: false }));
+});
+
+import { hasCarStyle, CAR_STYLE_KEYS } from '../carSprites.js';
+import { BODY_STYLES } from '../chassis.js';
+import { BARN_FINDS } from '../barnFinds.js';
+import { getEngineSignature, engineTag } from '../engineSignatures.js';
+
+test('Story mode: 16 chapters across 3 acts with valid races, rising REP gates and story text', () => {
+  const series = racesData.career.series;
+  assert.ok(series.length >= 16);
+  const ids = new Set();
+  let lastRep = -1;
+  for (const stage of series) {
+    assert.ok(!ids.has(stage.id), `duplicate stage ${stage.id}`);
+    ids.add(stage.id);
+    assert.ok(racesData[stage.race] && stage.race !== 'career', `${stage.id} race ${stage.race} must exist`);
+    assert.ok(stage.requiredRep >= lastRep, `${stage.id} requiredRep must not decrease`);
+    lastRep = stage.requiredRep;
+    for (const f of ['name', 'act', 'rival', 'story', 'objective']) assert.ok(stage[f], `${stage.id}.${f}`);
+    assert.ok(stage.reward > 0 && stage.repReward > 0);
+  }
+  assert.equal(new Set(series.map((s) => s.act)).size, 3);
+  assert.ok(racesData.mile && racesData.zero60);
+});
+
+test('Car models: every real-car replica style and every body style has a renderer', () => {
+  for (const id of ['gnx', 'r32', 'supra', 'cuda', 'f40', 'ae86']) {
+    assert.ok(hasCarStyle(id), `${id} renderer`);
+    assert.ok(CAR_STYLE_KEYS.includes(id));
+    assert.ok(BODY_STYLES.some((b) => b.id === id), `${id} selectable in garage`);
+  }
+  for (const b of BODY_STYLES) assert.ok(hasCarStyle(b.id), `body style ${b.id}`);
+  for (const barn of BARN_FINDS) assert.ok(hasCarStyle(barn.bodyStyle), `barn ${barn.id}`);
+  const styles = Object.fromEntries(BARN_FINDS.map((b) => [b.id, b.bodyStyle]));
+  assert.equal(styles.barn_gnx, 'gnx');
+  assert.equal(styles.barn_r32, 'r32');
+  assert.equal(styles.barn_supra, 'supra');
+  assert.equal(styles.barn_cuda, 'cuda');
+  assert.equal(styles.barn_f40, 'f40');
+});
+
+test('Engine signatures: every engine gets a badge tag and signature overrides are well-formed', () => {
+  for (const e of partsData.engines) {
+    const sig = getEngineSignature(e);
+    assert.ok(sig.tag && sig.tag.length <= 12, `engine ${e.id} tag "${sig.tag}"`);
+  }
+  assert.equal(getEngineSignature({ id: 18, name: 'x' }).tag, 'RB26DETT');
+  assert.equal(engineTag('Honda K20A'), 'K20A');
+  assert.equal(engineTag('Lexus IS F - 2UR-GSE'), '2UR-GSE');
 });

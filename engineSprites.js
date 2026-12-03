@@ -759,10 +759,31 @@ export function renderEngineSpriteCanvas(scene, key, layout, palette, width = 12
 
   const renderer = ENGINE_RENDERERS[layout] || ENGINE_RENDERERS.i4;
   renderer(ctx, palette);
+  drawSpecPlate(ctx, palette);
 
   ctx.restore();
   canvasTex.refresh();
   return key;
+}
+
+// Small engine-code badge under the engine (e.g. "RB26DETT", "HELLCAT") in the engine's signature colour.
+function drawSpecPlate(ctx, palette) {
+  const tag = palette && palette.tag;
+  if (!tag) return;
+  ctx.save();
+  ctx.font = 'bold 3.6px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const w = Math.min(34, ctx.measureText(tag).width + 5);
+  roundRectPath(ctx, 30 - w / 2, 42.8, w, 5, 1.2);
+  ctx.fillStyle = 'rgba(9, 13, 22, 0.92)';
+  ctx.fill();
+  ctx.strokeStyle = palette.tagColor || '#e2e8f0';
+  ctx.lineWidth = 0.55;
+  ctx.stroke();
+  ctx.fillStyle = palette.tagColor || '#e2e8f0';
+  ctx.fillText(tag, 30, 45.4);
+  ctx.restore();
 }
 
 /**

@@ -42,7 +42,23 @@
         "race": "eighthmile",
         "requiredRep": 0,
         "reward": 1500,
-        "repReward": 50
+        "repReward": 50,
+        "act": "ACT I: THE STREETS",
+        "rival": "Rusty",
+        "story": "A beat-up car, five grand, and a dream. The crew at the old airstrip lets anyone run once. Win and they learn your name.",
+        "objective": "Win a 1/8 mile sprint."
+      },
+      {
+        "id": "career_launch",
+        "name": "Launch Control",
+        "race": "zero60",
+        "requiredRep": 25,
+        "reward": 2200,
+        "repReward": 60,
+        "act": "ACT I: THE STREETS",
+        "rival": "Mia 'Twitch' Okoro",
+        "story": "Twitch is the fastest launch on the east side. She bets you can't even hit 60 before she does.",
+        "objective": "Reach 0-60 MPH first."
       },
       {
         "id": "career_street",
@@ -50,7 +66,23 @@
         "race": "quartermile",
         "requiredRep": 100,
         "reward": 3000,
-        "repReward": 100
+        "repReward": 100,
+        "act": "ACT I: THE STREETS",
+        "rival": "Danny 'Nitro' Reyes",
+        "story": "The outlaws race the back road quarter at midnight. No cops, no rules, cash on the hood.",
+        "objective": "Win a 1/4 mile drag."
+      },
+      {
+        "id": "career_rolling",
+        "name": "Highway Hustle",
+        "race": "roll",
+        "requiredRep": 180,
+        "reward": 4200,
+        "repReward": 120,
+        "act": "ACT I: THE STREETS",
+        "rival": "Coach Vega",
+        "story": "Vega runs the highway rolling races. He says real drivers win in the gears, not the launch.",
+        "objective": "Win the 60-100 km/h roll."
       },
       {
         "id": "career_pro",
@@ -58,7 +90,23 @@
         "race": "quartermile",
         "requiredRep": 300,
         "reward": 6000,
-        "repReward": 150
+        "repReward": 150,
+        "act": "ACT I: THE STREETS",
+        "rival": "Sierra Blaze",
+        "story": "A scout from the Pro Circuit has been watching. One clean pass in front of her and you are in.",
+        "objective": "Win a 1/4 mile drag."
+      },
+      {
+        "id": "career_sprint100",
+        "name": "Century Sprint",
+        "race": "zero100",
+        "requiredRep": 450,
+        "reward": 8500,
+        "repReward": 180,
+        "act": "ACT II: THE CIRCUIT",
+        "rival": "Kenji Arai",
+        "story": "Rookie season. Kenji is the circuit's golden boy, and he is already tired of hearing your name.",
+        "objective": "Reach 100 km/h first."
       },
       {
         "id": "career_elite",
@@ -66,7 +114,23 @@
         "race": "halfmile",
         "requiredRep": 600,
         "reward": 12000,
-        "repReward": 250
+        "repReward": 250,
+        "act": "ACT II: THE CIRCUIT",
+        "rival": "Victor 'The Wall' Hale",
+        "story": "Half-mile pulls punish weak builds. Hale's team has not lost on this stretch in two seasons.",
+        "objective": "Win a 1/2 mile run."
+      },
+      {
+        "id": "career_mile",
+        "name": "The Mile Run",
+        "race": "mile",
+        "requiredRep": 800,
+        "reward": 16000,
+        "repReward": 300,
+        "act": "ACT II: THE CIRCUIT",
+        "rival": "Ingrid Solberg",
+        "story": "A full mile of airfield runway. Ingrid's twin-turbo monster is built for exactly this.",
+        "objective": "Win the 1 mile high-speed run."
       },
       {
         "id": "career_champion",
@@ -74,7 +138,23 @@
         "race": "eighthmile",
         "requiredRep": 1000,
         "reward": 25000,
-        "repReward": 500
+        "repReward": 500,
+        "act": "ACT II: THE CIRCUIT",
+        "rival": "Defending Champ Marcus Bell",
+        "story": "Marcus has held the championship for three years. Beat him and the title is yours.",
+        "objective": "Win a 1/8 mile sprint."
+      },
+      {
+        "id": "career_double",
+        "name": "Double Century",
+        "race": "zero200",
+        "requiredRep": 1250,
+        "reward": 32000,
+        "repReward": 550,
+        "act": "ACT II: THE CIRCUIT",
+        "rival": "Dr. Ayana Cole",
+        "story": "Ayana is a race engineer turned driver. Her car is a rolling science project. Out-power the math.",
+        "objective": "Reach 200 km/h first."
       },
       {
         "id": "career_hypercar",
@@ -82,7 +162,35 @@
         "race": "halfmile",
         "requiredRep": 1500,
         "reward": 45000,
-        "repReward": 750
+        "repReward": 750,
+        "act": "ACT III: THE LEGEND",
+        "rival": "Lucien Marchetti",
+        "story": "Invitation only. The hypercar crowd thinks street racers are a joke. Make them stop laughing.",
+        "objective": "Win a 1/2 mile run."
+      },
+      {
+        "id": "career_topspeed",
+        "name": "Terminal Velocity",
+        "race": "topspeed",
+        "requiredRep": 1800,
+        "reward": 58000,
+        "repReward": 850,
+        "act": "ACT III: THE LEGEND",
+        "rival": "Axel Vandenberg",
+        "story": "One kilometer, flat out. Axel's record has stood for five years and he wants to keep it.",
+        "objective": "Hit the highest top speed over 1 km."
+      },
+      {
+        "id": "career_rival",
+        "name": "Rematch",
+        "race": "quartermile",
+        "requiredRep": 2000,
+        "reward": 70000,
+        "repReward": 1000,
+        "act": "ACT III: THE LEGEND",
+        "rival": "Rusty (Reloaded)",
+        "story": "Remember Rusty from night one? He spent two years and every dollar on a comeback build. Rematch at the old strip.",
+        "objective": "Win a 1/4 mile drag."
       },
       {
         "id": "career_world_finals",
@@ -90,8 +198,44 @@
         "race": "quartermile",
         "requiredRep": 2200,
         "reward": 80000,
-        "repReward": 1200
+        "repReward": 1200,
+        "act": "ACT III: THE LEGEND",
+        "rival": "The World Finals Field",
+        "story": "Sixteen countries, one strip. This is what everything was for.",
+        "objective": "Win a 1/4 mile drag."
+      },
+      {
+        "id": "career_legend",
+        "name": "Legends Night",
+        "race": "mile",
+        "requiredRep": 3000,
+        "reward": 120000,
+        "repReward": 1500,
+        "act": "ACT III: THE LEGEND",
+        "rival": "The Ghost of the Strip",
+        "story": "Nobody has seen the Ghost's face. He turns up once a decade and races only champions.",
+        "objective": "Win the 1 mile high-speed run."
+      },
+      {
+        "id": "career_hall_of_fame",
+        "name": "Hall of Fame",
+        "race": "quartermile",
+        "requiredRep": 4000,
+        "reward": 250000,
+        "repReward": 2500,
+        "act": "ACT III: THE LEGEND",
+        "rival": "Everyone You Ever Beat",
+        "story": "Every rival lines up at once on the old airstrip. One last pass for the Hall of Fame.",
+        "objective": "Win a 1/4 mile drag."
       }
     ]
+  },
+  "mile": {
+    "name": "1 Mile High-Speed (1609m)",
+    "distance_km": 1.609344
+  },
+  "zero60": {
+    "name": "0-60 MPH Launch",
+    "target_speed_kmh": 96.56
   }
 }

@@ -288,6 +288,9 @@ export default class RaceScene extends Phaser.Scene {
       };
     } else {
       this.rival = getRandomRival(rep);
+      const storyStage = this.registry.get('careerStageId');
+      const storyEvent = storyStage ? this.cache.json.get('races')?.career?.series?.find((s) => s.id === storyStage) : null;
+      if (storyEvent?.rival) this.rival = { ...this.rival, name: storyEvent.rival };
       this.rivalBehavior = getAIBehavior(this.rival, this.activeWager);
     }
 
@@ -1476,7 +1479,7 @@ export default class RaceScene extends Phaser.Scene {
       bestQuarterTime: save.getBestQuarterTime(),
       bestReactionTime: save.getBestReactionTime(),
       currentWinStreak: save.getWinStreak(),
-      careerCompleted: getCareerProgress().length >= 5,
+      careerCompleted: getCareerProgress().length >= (this.cache.json.get('races')?.career?.series?.length || 16),
       tournamentWins: save.getTournamentWins(),
       totalUpgradesInstalled: save.getTotalUpgradesInstalled(),
       ownedCarCount: save.getOwnedCarIds().length,
