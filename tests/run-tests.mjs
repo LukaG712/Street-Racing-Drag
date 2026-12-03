@@ -674,3 +674,13 @@ test('Story mode: 16 chapters across 3 acts with valid races, rising REP gates a
   assert.equal(new Set(series.map((s) => s.act)).size, 3);
   assert.ok(racesData.mile && racesData.zero60);
 });
+
+test('Staging system and screen controls: desktop has no on-screen buttons, touch has STAGE', () => {
+  const race = fs.readFileSync(path.join(ROOT, 'scenes', 'RaceScene.js'), 'utf8');
+  const touch = fs.readFileSync(path.join(ROOT, 'touchControls.js'), 'utf8');
+  assert.ok(race.includes('beginStaging') && race.includes("stagePhase === 'counting'"));
+  assert.ok(race.includes("'touchStage'") && touch.includes("'touchStage'"));
+  assert.ok(touch.includes("createButton('stage'"));
+  assert.ok(touch.includes('showOnScreen') && touch.includes('createKeyboardHint'));
+  assert.ok(!touch.includes('HIDE PEDALS'), 'desktop pedal toggle removed');
+});

@@ -2,6 +2,18 @@
 
 All notable changes to Street Racing: Drag will be documented in this file.
 
+## [1.3.0] - 2026-12-03
+
+### Added
+
+- **Staging system**: races start with PRE-STAGE -> STAGED -> 3-2-1 tree, with a STAGE button (touch), Enter/Space (keyboard) or tap-to-stage
+- **Mobile cockpit**: new portrait thumb layout (left: shift + brake, centre: stage / NOS / burn / 2-step, right: one huge gas pedal), haptic taps, bigger menu buttons, safe-area padding
+
+### Changed
+
+- **Desktop**: on-screen pedal buttons removed; a fading keyboard cheat-sheet is shown instead
+- Menu buttons fire on release and ignore scroll drags (no accidental taps on phones)
+
 ## [1.2.0] - 2026-12-03
 
 ### Added

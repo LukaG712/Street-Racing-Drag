@@ -422,13 +422,13 @@ export default class MenuScene extends Phaser.Scene {
         { label: settingsLabel, color: '#e2e8f0', bg: 0x0c152b, accent: 0x64748b, fn: () => this.scene.start('SettingsScene') },
       ];
       const cellW = Math.floor((navW - 10) / 2);
-      const cellH = 48;
+      const cellH = 54;
       gridItems.forEach((item, i) => {
         const col = i % 2;
         const row = Math.floor(i / 2);
         const ix = navColX - navW / 2 + col * (cellW + 10) + cellW / 2;
         const iy = btnStartY + 64 + row * (cellH + 10);
-        this.createNavButton(ix, iy, item.label, item.color, item.bg, item.accent, item.fn, cellW, cellH, '14px');
+        this.createNavButton(ix, iy, item.label, item.color, item.bg, item.accent, item.fn, cellW, cellH, '15px');
         contentBottomY = Math.max(contentBottomY, iy + cellH + 12);
       });
       this.createNavButton(navColX, contentBottomY, 'SAVE SLOTS', '#e2e8f0', 0x0c152b, 0x64748b, () => {
@@ -739,15 +739,29 @@ export default class MenuScene extends Phaser.Scene {
       letterSpacing: isHero ? 1.5 : 0.5
     }).setOrigin(0.5);
 
-    hit.on('pointerdown', () => {
+    // Fire on release (not press) and ignore drags, so scrolling the menu on a phone never triggers a button.
+    let downAt = null;
+    hit.on('pointerdown', (pointer) => {
+      downAt = { x: pointer.x, y: pointer.y };
+      draw(true);
+      btn.setScale(0.97);
+    });
+    hit.on('pointerup', (pointer) => {
+      const moved = downAt ? Math.hypot(pointer.x - downAt.x, pointer.y - downAt.y) : 99;
+      downAt = null;
+      draw(false);
+      btn.setScale(1);
+      if (moved > 14) return;
       if (this.sfx) this.sfx.click();
       onClick();
     });
-    hit.on('pointerover', () => {
+    hit.on('pointerover', (pointer) => {
+      if (pointer && pointer.wasTouch) return;
       draw(true);
       btn.setScale(1.02);
     });
     hit.on('pointerout', () => {
+      downAt = null;
       draw(false);
       btn.setScale(1);
     });

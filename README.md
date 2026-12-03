@@ -80,8 +80,26 @@ A **"SECRET RACE DISCOVERED!"** card appears. Accept it to race Rusty's armored 
 
 ## 🎮 Controls (Desktop & Mobile)
 
-| Action | Keyboard | Mobile / Mouse On-Screen |
+**Desktop (mouse + keyboard) has no on-screen buttons** — just a keyboard cheat-sheet that fades out once you're racing. **Touch devices** get a dedicated thumb cockpit.
+
+| Action | Keyboard | Mobile (touch) |
 | :--- | :--- | :--- |
+| **Stage** | `Enter` / `Space` (or click `STAGE UP`) | **STAGE** (centre column) |
+| **Gas / Throttle** | `↑` or `W` | **GAS** — one huge pedal under your right thumb |
+| **Brake / Transbrake** | `B` or `S` | **BRAKE** (bottom-left) — hold with **GAS** while staged, release on green |
+| **Shift Up** | `Space`, `E`, `→`, or Mouse Wheel Up | **SHIFT +** (top-left) |
+| **Shift Down** | `↓`, `Q`, `←`, or Mouse Wheel Down | **SHIFT -** (left, under SHIFT +) |
+| **Burnout (Tire Warming)** | `Shift` | **BURN** (centre, bottom row) |
+| **2-Step Anti-Lag** | `L` | **2-STEP** (centre, bottom row) |
+| **Nitrous (NOS)** | `N` | **NOS** (centre) |
+
+### 🚦 Staging System (reworked)
+Every race now starts with a **PRE-STAGE** step instead of an instant countdown:
+1. **STAGE UP** — nothing happens until you stage, so you can warm tires (**BURN**) or spool (**2-STEP**) first.
+2. **STAGED** — a random 0.6–1.4 s pause so the tree can't be guessed. Hold **BRAKE + GAS**.
+3. **3 → 2 → 1 → GO** — release **BRAKE** on green. Holding **GAS** without **BRAKE** during the live tree is a red-light false start.
+
+--- | :--- | :--- |
 | **Gas / Throttle** | `↑` or `W` | Hold **GAS** (bottom-right) |
 | **Brake / Stage (Transbrake)** | `B` or `S` | Hold **BRAKE** (bottom-left) — hold with **GAS** at staging, release on green! |
 | **Shift Up** | `Space`, `E`, `→`, or Mouse Wheel Up | Tap **SHIFT +** (left above Brake) |

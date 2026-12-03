@@ -81,6 +81,8 @@ class SFX {
 
   // Button click sound
   click() {
+    // Light haptic tick on touch devices for every UI tap
+    try { if (navigator.vibrate && window.matchMedia('(pointer: coarse)').matches) navigator.vibrate(8); } catch { /* ignore */ }
     if (!this.initialized) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();

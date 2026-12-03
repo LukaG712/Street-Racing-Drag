@@ -468,34 +468,42 @@ export default class RaceScene extends Phaser.Scene {
     const hintY = isPortraitMobile ? roadY + 106 : 152;
     const defaultHint = this.isRollRace
       ? 'ROLLING START AT 60 KM/H  •  SLAM GAS ON GREEN!'
-      : 'HOLD BRAKE + GAS TO STAGE  •  RELEASE BRAKE ON GREEN!';
+      : 'STAGE UP, THEN HOLD BRAKE + GAS  •  RELEASE BRAKE ON GREEN!';
     this.burnoutHintText = this.add.text(
       this.cameras.main.width / 2,
       hintY,
       defaultHint,
       {
-        fontSize: '11px',
+        fontSize: isPortraitMobile ? '13px' : '11px',
         fontFamily: '"Chakra Petch", sans-serif',
         fontStyle: 'bold',
         color: '#38bdf8',
         backgroundColor: '#090d16',
-        padding: { x: 10, y: 5 }
+        padding: { x: 10, y: 6 },
+        align: 'center',
+        wordWrap: { width: this.cameras.main.width - 24 }
       }
     ).setOrigin(0.5);
 
     // Live strip progress bar at top of screen
     this.createProgressBar();
 
-    // Countdown (light up Amber 3 immediately so full 3-2-1-GO sequence shows)
+    // Staging system: PRE-STAGE (waiting for you) -> STAGED -> 3-2-1 tree -> GO
+    // Nothing starts until the driver stages (STAGE button, ENTER/SPACE, or tap the prompt).
     this.countdown = 3;
-    this.countdownText = this.add.text(this.cameras.main.width / 2, Math.max(195, roadY - 76), '3', {
-      fontSize: '64px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15',
+    this.stagePhase = 'prestage';
+    this.countdownText = this.add.text(this.cameras.main.width / 2, Math.max(195, roadY - 76), 'STAGE UP', {
+      fontSize: '44px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#22d3ee',
       stroke: '#060913', strokeThickness: 6
-    }).setOrigin(0.5).setDepth(1150);
-    if (this.raceTrack) this.raceTrack.setCountdown(3);
-    this.countdownEvent = this.time.addEvent({
-      delay: 1000, callback: this.updateCountdown, callbackScope: this, loop: true
-    });
+    }).setOrigin(0.5).setDepth(1150).setInteractive({ useHandCursor: true });
+    this.countdownText.on('pointerdown', () => this.beginStaging());
+    this.tweens.add({ targets: this.countdownText, alpha: { from: 1, to: 0.55 }, duration: 700, yoyo: true, repeat: -1 });
+    if (this.raceTrack) this.raceTrack.setCountdown(4);
+    this.events.off('touchStage');
+    this.events.on('touchStage', () => this.beginStaging());
+    this.input.keyboard.on('keydown-ENTER', () => this.beginStaging());
+    this.input.keyboard.on('keydown-SPACE', () => this.beginStaging());
+    if (this.touchControls) this.touchControls.setStagePhase('prestage');
     this.raceStarted = false;
     this.raceFinished = false;
     this.raceStartTime = null;
@@ -688,6 +696,28 @@ export default class RaceScene extends Phaser.Scene {
     if (this.raceTrack) this.raceTrack.drawFinishLine(this.isSpeedRace ? Infinity : this.finishDistance);
   }
 
+  // Driver confirms staging: short random delay (so the tree can't be guessed), then 3-2-1-GO.
+  beginStaging() {
+    if (this.stagePhase !== 'prestage' || this.raceStarted || this.falseStart || this.raceFinished) return;
+    this.stagePhase = 'staged';
+    this.tweens.killTweensOf(this.countdownText);
+    this.countdownText.setAlpha(1).setText('STAGED').setColor('#22c55e').disableInteractive();
+    if (this.sfx) this.sfx.click();
+    if (this.touchControls) this.touchControls.setStagePhase('staged');
+    this.time.delayedCall(Phaser.Math.Between(600, 1400), () => {
+      if (this.falseStart || this.raceFinished || this.raceStarted) return;
+      this.stagePhase = 'counting';
+      this.countdown = 3;
+      this.countdownText.setText('3').setColor('#facc15');
+      if (this.raceTrack) this.raceTrack.setCountdown(3);
+      if (this.sfx) this.sfx.countdownBeep(false);
+      if (this.touchControls) this.touchControls.setStagePhase('counting');
+      this.countdownEvent = this.time.addEvent({
+        delay: 800, callback: this.updateCountdown, callbackScope: this, loop: true
+      });
+    });
+  }
+
   updateCountdown() {
     this.countdown--;
     if (this.countdown > 0) {
@@ -707,6 +737,8 @@ export default class RaceScene extends Phaser.Scene {
       this.countdownEvent.remove();
       this.countdownEvent = null;
       this.raceStarted = true;
+      this.stagePhase = 'racing';
+      if (this.touchControls) this.touchControls.setStagePhase('racing');
       this.aiSpeedFinishTime = null;
       if (this.raceTrack) {
         this.raceTrack.setGreen();
@@ -762,7 +794,7 @@ export default class RaceScene extends Phaser.Scene {
 
     // False start check: holding GAS *without* holding BRAKE before GO!! fouls the beams!
     // Holding BRAKE + GAS stages cleanly on the transbrake until you release BRAKE on green!
-    if (!this.raceStarted && !this.falseStart && !this.raceFinished && isThrottleHeld && !isBrakeHeld) {
+    if (!this.raceStarted && !this.falseStart && !this.raceFinished && this.stagePhase === 'counting' && isThrottleHeld && !isBrakeHeld) {
       this.falseStart = true;
       this.pointerThrottleDown = false;
       this.pointerBrakeDown = false;
@@ -873,7 +905,15 @@ export default class RaceScene extends Phaser.Scene {
           const brakePct = Math.round((this.brakeLaunchCharge || 0) / 5) * 5;
           let hintText;
           let hintColor;
-          if (isBrakeStaged) {
+          if (this.stagePhase === 'prestage') {
+            hintText = this.touchControls?.showOnScreen
+              ? 'TAP STAGE TO ROLL INTO THE BEAMS'
+              : 'PRESS ENTER (OR CLICK STAGE UP) TO STAGE';
+            hintColor = '#22d3ee';
+          } else if (this.stagePhase === 'staged') {
+            hintText = 'STAGED!  HOLD BRAKE + GAS, RELEASE BRAKE ON GREEN';
+            hintColor = '#22c55e';
+          } else if (isBrakeStaged) {
             hintText = brakePct >= 75
               ? 'TRANSBRAKE LOCKED! RELEASE BRAKE ON GREEN!!'
               : `STAGING ON BRAKE (${brakePct}%) — RELEASE BRAKE ON GO!`;
