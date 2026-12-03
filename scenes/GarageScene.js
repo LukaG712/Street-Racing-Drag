@@ -15,6 +15,7 @@ import {
   getTurboSpriteKey,
   createPixelCarTexture,
   getCarStyleForId,
+  CAR_TEX_MULT,
 } from '../pixelArt.js';
 import { CHASSIS_UPGRADES, BODY_STYLES } from '../chassis.js';
 import { WHEEL_STYLES, getWheelById } from '../pinkSlip.js';
@@ -1511,7 +1512,7 @@ export default class GarageScene extends Phaser.Scene {
       const spoilerId = owned ? save.getCarSpoiler(car.id) : 'none';
       const texKey = createPixelCarTexture(this, style, paint, 2, wheelColor, spoilerId);
       if (texKey) {
-        this.scrollContainer.add(this.add.image(x + 56, y + cardH / 2, texKey).setScale(0.95));
+        this.scrollContainer.add(this.add.image(x + 56, y + cardH / 2, texKey).setScale((0.95) / CAR_TEX_MULT));
       }
 
       // Car Name + Base Specs
@@ -1620,7 +1621,7 @@ export default class GarageScene extends Phaser.Scene {
       const previewSpoiler = isGleaming ? barn.spoilerId : 'none';
       const texKey = createPixelCarTexture(this, barn.bodyStyle, previewPaint, 2, previewWheel, previewSpoiler);
       if (texKey) {
-        const img = this.add.image(x + 56, y + 44, texKey).setScale(0.95);
+        const img = this.add.image(x + 56, y + 44, texKey).setScale((0.95) / CAR_TEX_MULT);
         if (!isDiscovered) img.setAlpha(0.55);
         this.scrollContainer.add(img);
       }
@@ -1958,7 +1959,7 @@ export default class GarageScene extends Phaser.Scene {
 
         const texKey = createPixelCarTexture(this, style.id, curPaint, 2, curWheelColor, curSpoilerId);
         if (texKey) {
-          this.scrollContainer.add(this.add.image(bx + 54, by + cellH / 2, texKey).setScale(0.88));
+          this.scrollContainer.add(this.add.image(bx + 54, by + cellH / 2, texKey).setScale((0.88) / CAR_TEX_MULT));
         }
 
         this.scrollContainer.add(this.add.text(bx + 106, by + cellH / 2 - 7, style.name, {
@@ -2004,7 +2005,7 @@ export default class GarageScene extends Phaser.Scene {
 
         const texKey = createPixelCarTexture(this, curStyle, curPaint, 2, wheel.color, curSpoilerId);
         if (texKey) {
-          this.scrollContainer.add(this.add.image(x + 54, y + cardH / 2, texKey).setScale(0.86));
+          this.scrollContainer.add(this.add.image(x + 54, y + cardH / 2, texKey).setScale((0.86) / CAR_TEX_MULT));
         }
 
         const swatchHex = parseInt(wheel.color.replace('#', ''), 16);
@@ -2064,7 +2065,7 @@ export default class GarageScene extends Phaser.Scene {
 
       const texKey = createPixelCarTexture(this, curStyle, curPaint, 2, curWheelColor, sp.id);
       if (texKey) {
-        this.scrollContainer.add(this.add.image(x + 52, y + cardH / 2, texKey).setScale(0.8));
+        this.scrollContainer.add(this.add.image(x + 52, y + cardH / 2, texKey).setScale((0.8) / CAR_TEX_MULT));
       }
       this.scrollContainer.add(this.add.text(x + 106, y + cardH / 2, sp.name, {
         fontSize: '12px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold',
@@ -2301,7 +2302,7 @@ export default class GarageScene extends Phaser.Scene {
 
       const texKey = createPixelCarTexture(this, getCarStyleForId(car.id), 0x8b5cf6, 2);
       if (texKey) {
-        this.scrollContainer.add(this.add.image(x + 48, y + cardH / 2, texKey).setScale(0.82));
+        this.scrollContainer.add(this.add.image(x + 48, y + cardH / 2, texKey).setScale((0.82) / CAR_TEX_MULT));
       }
 
       this.scrollContainer.add(this.add.text(x + 100, y + 22, car.name, {

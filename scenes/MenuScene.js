@@ -7,7 +7,7 @@ import SFX from '../sfx.js';
 import { t } from '../i18n.js';
 import { getDailyBonusReward, getWheelById } from '../pinkSlip.js';
 import { getUnderglowById } from '../cosmetics.js';
-import { createPixelCarTexture, getCarStyleForId } from '../pixelArt.js';
+import { createPixelCarTexture, getCarStyleForId, CAR_TEX_MULT } from '../pixelArt.js';
 import { SecretSequence, titleZone } from '../secretVault.js';
 import { getRank } from '../ranks.js';
 import { WAGER_TIERS, getWagerDifficultyProfile } from '../aiRivals.js';
@@ -155,7 +155,7 @@ export default class MenuScene extends Phaser.Scene {
 
     // Live Pixel-Art Car preview inside status pill (cleanly padded from text)
     const carX = pillLeft + (isNarrow ? 54 : 64);
-    const carScale = isNarrow ? 1.1 : 1.2;
+    const carScale = isNarrow ? 1.2 : 1.35;
     if (underglowHex !== null) {
       stripBg.fillStyle(underglowHex, 0.5);
       stripBg.fillEllipse(carX, stripY + 12, isNarrow ? 70 : 80, 8);
@@ -163,7 +163,7 @@ export default class MenuScene extends Phaser.Scene {
     const heroKey = createPixelCarTexture(this, carStyle, carPaint, 2, wheelColor, spoilerId);
     if (heroKey) {
       this.heroBaseY = stripY;
-      this.heroCarSprite = this.add.image(carX, stripY, heroKey).setScale(carScale);
+      this.heroCarSprite = this.add.image(carX, stripY, heroKey).setScale(carScale / CAR_TEX_MULT);
     }
 
     const carLabel = curCarDef ? curCarDef.name.toUpperCase() : 'CAR';

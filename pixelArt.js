@@ -4,10 +4,11 @@
 // including unique per-engine pixel art & shipping crate sprites for all 85 engines,
 // plus 25 model-accurate side-profile car silhouettes via carSprites.js.
 
-import { renderCarSpriteCanvas, hasCarStyle, CAR_STYLE_KEYS } from './carSprites.js';
+import { renderCarSpriteCanvas, hasCarStyle, CAR_STYLE_KEYS, CAR_TEX_MULT } from './carSprites.js';
 import { getEngineSignature } from './engineSignatures.js';
 import { renderEngineSpriteCanvas, renderCrateEngineSpriteCanvas, ENGINE_ARCHITECTURES } from './engineSprites.js';
 export { CAR_STYLE_KEYS, ENGINE_ARCHITECTURES };
+export { CAR_TEX_MULT } from './carSprites.js';
 
 function shadeHex(hex, factor) {
   const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 0xff) * factor)));
@@ -720,7 +721,7 @@ export function createPixelCarTexture(scene, style, bodyColor, pixelScale = 2, w
   const hex = parseColorToHex(bodyColor, 0xd97706);
   const wheelTag = String(wheelColor || '#94a3b8').replace('#', '');
   const spTag = spoilerId || 'none';
-  const key = `px_car_v2_${safeStyle}_${hex.toString(16).padStart(6, '0')}_w${wheelTag}_sp${spTag}_s${pixelScale}`;
+  const key = `px_car_v2_${safeStyle}_${hex.toString(16).padStart(6, '0')}_w${wheelTag}_sp${spTag}_s${pixelScale}_m`;
   return renderCarSpriteCanvas(scene, key, safeStyle, hex, pixelScale, wheelColor || '#94a3b8', spTag);
 }
 

@@ -292,6 +292,15 @@ export function drawWheel(ctx, cx, cy, r, p, opts = {}) {
   ctx.lineWidth = 1.1;
   ctx.stroke();
 
+  // Light-grey tire lip ring (Pixel Car Racer look)
+  if (!dragSlick) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 0.95, 0, Math.PI * 2);
+    ctx.strokeStyle = '#d1d5db';
+    ctx.lineWidth = 1.0;
+    ctx.stroke();
+  }
+
   // Tire sidewall ring + optional race/drag white tire lettering arcs!
   const rimR = Math.max(2.1, r * (dragSlick ? 0.43 : rimRatio));
   const midR = (r + rimR) * 0.5;
@@ -1670,11 +1679,26 @@ function applyFinishingPass(ctx) {
 
 // Turns the smooth vector render into true pixel art: hard silhouette edges, a limited colour
 // palette (banded shading) and a chunky stepped ground shadow.
-// Low-res logical pixel grid: chunky Pixel Car Racer style sprites.
-const PIXEL_GRID_W = 64;
-const PIXEL_GRID_H = 24;
+// Scales every stroke width so outlines stay ~1-2 grid pixels thin (hand-drawn pixel-art feel).
+function thinLines(ctx, factor) {
+  const proto = typeof CanvasRenderingContext2D !== 'undefined' ? CanvasRenderingContext2D.prototype : null;
+  const desc = proto && Object.getOwnPropertyDescriptor(proto, 'lineWidth');
+  if (!desc) return;
+  let cur = 1;
+  Object.defineProperty(ctx, 'lineWidth', {
+    configurable: true,
+    get() { return cur; },
+    set(v) { cur = v; desc.set.call(ctx, v * factor); },
+  });
+}
 
-function pixelize(octx, w, h, levels = 32) {
+// Low-res logical pixel grid: chunky Pixel Car Racer style sprites.
+const PIXEL_GRID_W = 192;
+const PIXEL_GRID_H = 72;
+// Textures are CAR_TEX_MULT x larger than the legacy 96x36 sprites (callers scale images by 1 / CAR_TEX_MULT).
+export const CAR_TEX_MULT = 2;
+
+function pixelize(octx, w, h, levels = 24) {
   const img = octx.getImageData(0, 0, w, h);
   const d = img.data;
   for (let i = 0; i < d.length; i += 4) {
@@ -1700,8 +1724,8 @@ export function renderCarSpriteCanvas(scene, key, style, hexColor, pixelScale = 
   if (!scene?.textures) return null;
   if (scene.textures.exists(key)) return key;
 
-  const w = Math.round(48 * pixelScale);
-  const h = Math.round(18 * pixelScale);
+  const w = Math.round(48 * pixelScale * CAR_TEX_MULT);
+  const h = Math.round(18 * pixelScale * CAR_TEX_MULT);
   const canvasTex = scene.textures.createCanvas(key, w, h);
   const ctx = canvasTex.getContext();
 
@@ -1720,6 +1744,7 @@ export function renderCarSpriteCanvas(scene, key, style, hexColor, pixelScale = 
     off.height = PIXEL_GRID_H;
     const octx = off.getContext('2d', { willReadFrequently: true });
     octx.scale(PIXEL_GRID_W / 96, PIXEL_GRID_H / 36);
+    thinLines(octx, 0.6);
     paintCar(octx);
     octx.setTransform(1, 0, 0, 1, 0, 0);
     pixelize(octx, PIXEL_GRID_W, PIXEL_GRID_H);

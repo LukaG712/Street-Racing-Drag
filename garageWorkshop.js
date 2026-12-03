@@ -3,7 +3,7 @@
 // polished reflective showroom floor, and illuminated showcase pedestal.
 // Supports both full-width mobile hero stage and left-column desktop showroom layouts.
 
-import { createPixelCarTexture, getCarStyleForId } from './pixelArt.js';
+import { createPixelCarTexture, getCarStyleForId, CAR_TEX_MULT } from './pixelArt.js';
 
 export class GarageWorkshop {
   constructor(scene) {
@@ -171,7 +171,7 @@ export class GarageWorkshop {
 
     const style = customStyle || getCarStyleForId(carId);
     const texKey = createPixelCarTexture(this.scene, style, color, 4, wheelColor, spoilerId);
-    const spriteScale = this.carScale / 4;
+    const spriteScale = this.carScale / (4 * CAR_TEX_MULT);
 
     // Glossy showroom floor mirror reflection underneath turntable
     if (texKey) {
