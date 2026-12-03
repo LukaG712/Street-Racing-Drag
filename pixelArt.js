@@ -4,11 +4,9 @@
 // including unique per-engine pixel art & shipping crate sprites for all 85 engines,
 // plus 25 model-accurate side-profile car silhouettes via carSprites.js.
 
-import { renderCarSpriteCanvas, hasCarStyle, CAR_STYLE_KEYS, CAR_TEX_MULT } from './carSprites.js';
-import { getEngineSignature } from './engineSignatures.js';
+import { renderCarSpriteCanvas, hasCarStyle, CAR_STYLE_KEYS } from './carSprites.js';
 import { renderEngineSpriteCanvas, renderCrateEngineSpriteCanvas, ENGINE_ARCHITECTURES } from './engineSprites.js';
 export { CAR_STYLE_KEYS, ENGINE_ARCHITECTURES };
-export { CAR_TEX_MULT } from './carSprites.js';
 
 function shadeHex(hex, factor) {
   const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 0xff) * factor)));
@@ -539,20 +537,9 @@ export function getEngineVisualProfile(engineDef) {
     valve = '#b91c1c'; highlight = '#fca5a5'; turbo = '#e2e8f0';
   }
 
-  // 3. Factory-accurate signature colours + badge text for known real-world engines
-  const sig = getEngineSignature(engineDef);
-  const o = sig.overrides;
-  if (o.V) valve = o.V;
-  if (o.h) highlight = o.h;
-  if (o.G) plenum = o.G;
-  if (o.B) block = o.B;
-  if (o.T) turbo = o.T;
-
   return {
     layout,
     palette: {
-      tag: sig.tag,
-      tagColor: o.tagColor || '#e2e8f0',
       b: '#090d16',
       V: valve,
       h: highlight,
@@ -721,7 +708,7 @@ export function createPixelCarTexture(scene, style, bodyColor, pixelScale = 2, w
   const hex = parseColorToHex(bodyColor, 0xd97706);
   const wheelTag = String(wheelColor || '#94a3b8').replace('#', '');
   const spTag = spoilerId || 'none';
-  const key = `px_car_v2_${safeStyle}_${hex.toString(16).padStart(6, '0')}_w${wheelTag}_sp${spTag}_s${pixelScale}_m`;
+  const key = `px_car_v2_${safeStyle}_${hex.toString(16).padStart(6, '0')}_w${wheelTag}_sp${spTag}_s${pixelScale}`;
   return renderCarSpriteCanvas(scene, key, safeStyle, hex, pixelScale, wheelColor || '#94a3b8', spTag);
 }
 

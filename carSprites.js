@@ -27,8 +27,6 @@ function blendHex(hex, targetHex, amount) {
   return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
 }
 
-import { REAL_RENDERERS } from './carSpritesReal.js';
-
 export const CAR_STYLE_KEYS = [
   'coupe',
   'hatch',
@@ -55,12 +53,6 @@ export const CAR_STYLE_KEYS = [
   'valkyrie',
   'topfuel',
   'armored_van',
-  'gnx',
-  'r32',
-  'supra',
-  'cuda',
-  'f40',
-  'ae86',
 ];
 
 function makePalette(hex, wheelColor) {
@@ -90,7 +82,7 @@ function makePalette(hex, wheelColor) {
   };
 }
 
-export function tracePoly(ctx, pts) {
+function tracePoly(ctx, pts) {
   ctx.beginPath();
   ctx.moveTo(pts[0][0], pts[0][1]);
   for (let i = 1; i < pts.length; i++) {
@@ -99,7 +91,7 @@ export function tracePoly(ctx, pts) {
   ctx.closePath();
 }
 
-export function drawBodyShell(ctx, pts, p, topY = 9, botY = 29, beltY = 18.5) {
+function drawBodyShell(ctx, pts, p, topY = 9, botY = 29, beltY = 18.5) {
   // 5-stop glossy automotive metallic clearcoat gradient
   const grad = ctx.createLinearGradient(0, topY, 0, botY);
   grad.addColorStop(0.0, p.hi2);
@@ -141,7 +133,7 @@ export function drawBodyShell(ctx, pts, p, topY = 9, botY = 29, beltY = 18.5) {
   ctx.stroke();
 }
 
-export function drawGlass(ctx, pts, p, pillars = [], opts = {}) {
+function drawGlass(ctx, pts, p, pillars = [], opts = {}) {
   const { rollCage = false, cageColor = '#94a3b8' } = opts;
   const ys = pts.map((pt) => pt[1]);
   const xs = pts.map((pt) => pt[0]);
@@ -230,7 +222,7 @@ export function drawGlass(ctx, pts, p, pillars = [], opts = {}) {
   ctx.stroke();
 }
 
-export function drawMirror(ctx, x, y, color, outline = '#070b14') {
+function drawMirror(ctx, x, y, color, outline = '#070b14') {
   ctx.fillStyle = color;
   ctx.strokeStyle = outline;
   ctx.lineWidth = 0.95;
@@ -240,7 +232,7 @@ export function drawMirror(ctx, x, y, color, outline = '#070b14') {
   ctx.stroke();
 }
 
-export function drawExhaust(ctx, x, y, titanium = false) {
+function drawExhaust(ctx, x, y, titanium = false) {
   ctx.fillStyle = titanium ? '#38bdf8' : '#cbd5e1';
   ctx.strokeStyle = '#070b14';
   ctx.lineWidth = 0.9;
@@ -252,7 +244,7 @@ export function drawExhaust(ctx, x, y, titanium = false) {
   }
 }
 
-export function drawWheel(ctx, cx, cy, r, p, opts = {}) {
+function drawWheel(ctx, cx, cy, r, p, opts = {}) {
   const {
     caliper = '#ef4444',
     rimRatio = 0.64,
@@ -291,15 +283,6 @@ export function drawWheel(ctx, cx, cy, r, p, opts = {}) {
   ctx.strokeStyle = p.outline;
   ctx.lineWidth = 1.1;
   ctx.stroke();
-
-  // Light-grey tire lip ring (Pixel Car Racer look)
-  if (!dragSlick) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, r - 0.95, 0, Math.PI * 2);
-    ctx.strokeStyle = '#d1d5db';
-    ctx.lineWidth = 1.0;
-    ctx.stroke();
-  }
 
   // Tire sidewall ring + optional race/drag white tire lettering arcs!
   const rimR = Math.max(2.1, r * (dragSlick ? 0.43 : rimRatio));
@@ -382,7 +365,7 @@ export function drawWheel(ctx, cx, cy, r, p, opts = {}) {
   ctx.stroke();
 }
 
-export function drawFactoryWing(ctx, x1, y1, x2, y2, struts, color, outline) {
+function drawFactoryWing(ctx, x1, y1, x2, y2, struts, color, outline) {
   ctx.strokeStyle = outline;
   ctx.lineWidth = 2.2;
   struts.forEach(([sx, sy1, sy2]) => {
@@ -419,7 +402,7 @@ export function drawFactoryWing(ctx, x1, y1, x2, y2, struts, color, outline) {
   ctx.stroke();
 }
 
-export function drawDoorSeam(ctx, x1, yTop, x2, yBot, p, handleX = null, handleY = null) {
+function drawDoorSeam(ctx, x1, yTop, x2, yBot, p, handleX = null, handleY = null) {
   ctx.strokeStyle = p.deep;
   ctx.lineWidth = 0.85;
   ctx.beginPath();
@@ -1647,117 +1630,31 @@ const CAR_RENDERERS = {
   },
 };
 
-Object.assign(CAR_RENDERERS, REAL_RENDERERS);
-
 /**
  * Render a high-detail model-accurate car sprite onto a Phaser CanvasTexture.
  * Exact dimensions: 48 * pixelScale by 18 * pixelScale (96x36 @ scale=2, 144x54 @ scale=3).
  */
-// Final polish applied to every car: clearcoat sheen, light bloom and a soft ground contact shadow.
-function applyFinishingPass(ctx) {
-  ctx.save();
-  ctx.globalCompositeOperation = 'source-atop';
-  const sheen = ctx.createLinearGradient(0, 6, 0, 33);
-  sheen.addColorStop(0, 'rgba(255,255,255,0.16)');
-  sheen.addColorStop(0.35, 'rgba(255,255,255,0)');
-  sheen.addColorStop(1, 'rgba(0,0,0,0.22)');
-  ctx.fillStyle = sheen;
-  ctx.fillRect(0, 0, 96, 36);
-
-  const glow = (x, y, r, rgb) => {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(${rgb},0.34)`);
-    g.addColorStop(1, `rgba(${rgb},0)`);
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  };
-  glow(87, 20.6, 5.5, '255,244,190');
-  glow(10.5, 19.8, 4.5, '255,60,60');
-
-  ctx.restore();
-}
-
-// Turns the smooth vector render into true pixel art: hard silhouette edges, a limited colour
-// palette (banded shading) and a chunky stepped ground shadow.
-// Scales every stroke width so outlines stay ~1-2 grid pixels thin (hand-drawn pixel-art feel).
-function thinLines(ctx, factor) {
-  const proto = typeof CanvasRenderingContext2D !== 'undefined' ? CanvasRenderingContext2D.prototype : null;
-  const desc = proto && Object.getOwnPropertyDescriptor(proto, 'lineWidth');
-  if (!desc) return;
-  let cur = 1;
-  Object.defineProperty(ctx, 'lineWidth', {
-    configurable: true,
-    get() { return cur; },
-    set(v) { cur = v; desc.set.call(ctx, v * factor); },
-  });
-}
-
-// Low-res logical pixel grid: chunky Pixel Car Racer style sprites.
-const PIXEL_GRID_W = 192;
-const PIXEL_GRID_H = 72;
-// Textures are CAR_TEX_MULT x larger than the legacy 96x36 sprites (callers scale images by 1 / CAR_TEX_MULT).
-export const CAR_TEX_MULT = 2;
-
-function pixelize(octx, w, h, levels = 24) {
-  const img = octx.getImageData(0, 0, w, h);
-  const d = img.data;
-  for (let i = 0; i < d.length; i += 4) {
-    if (d[i + 3] < 100) { d[i + 3] = 0; continue; }
-    d[i + 3] = 255;
-    d[i] = Math.min(255, Math.round(d[i] / levels) * levels);
-    d[i + 1] = Math.min(255, Math.round(d[i + 1] / levels) * levels);
-    d[i + 2] = Math.min(255, Math.round(d[i + 2] / levels) * levels);
-  }
-  // Stepped contact shadow under the wheels
-  const sx = w / 96;
-  const shadowRows = [[Math.round(34 * h / 36), Math.round(40 * sx), 110]];
-  for (const [y, half, alpha] of shadowRows) {
-    for (let x = Math.round(48 * sx) - half; x <= Math.round(48 * sx) + half; x++) {
-      const idx = (y * w + x) * 4;
-      if (d[idx + 3] === 0) { d[idx] = 0; d[idx + 1] = 0; d[idx + 2] = 0; d[idx + 3] = alpha; }
-    }
-  }
-  octx.putImageData(img, 0, 0);
-}
-
 export function renderCarSpriteCanvas(scene, key, style, hexColor, pixelScale = 2, wheelColor = '#94a3b8', spoilerId = 'none') {
   if (!scene?.textures) return null;
   if (scene.textures.exists(key)) return key;
 
-  const w = Math.round(48 * pixelScale * CAR_TEX_MULT);
-  const h = Math.round(18 * pixelScale * CAR_TEX_MULT);
+  const w = Math.round(48 * pixelScale);
+  const h = Math.round(18 * pixelScale);
   const canvasTex = scene.textures.createCanvas(key, w, h);
   const ctx = canvasTex.getContext();
 
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.scale(w / 96, h / 36);
+
   const palette = makePalette(hexColor, wheelColor);
   const renderer = CAR_RENDERERS[style] || CAR_RENDERERS.coupe;
-  const paintCar = (c) => {
-    const wingAnchor = renderer(c, palette);
-    if (spoilerId && spoilerId !== 'none') drawAftermarketSpoiler(c, spoilerId, wingAnchor, palette);
-    applyFinishingPass(c);
-  };
-
-  const off = typeof document !== 'undefined' ? document.createElement('canvas') : null;
-  if (off) {
-    // Pixel-art path: draw on a 96x36 pixel grid, harden it, then scale up with no smoothing.
-    off.width = PIXEL_GRID_W;
-    off.height = PIXEL_GRID_H;
-    const octx = off.getContext('2d', { willReadFrequently: true });
-    octx.scale(PIXEL_GRID_W / 96, PIXEL_GRID_H / 36);
-    thinLines(octx, 0.6);
-    paintCar(octx);
-    octx.setTransform(1, 0, 0, 1, 0, 0);
-    pixelize(octx, PIXEL_GRID_W, PIXEL_GRID_H);
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(off, 0, 0, w, h);
-    ctx.restore();
-  } else {
-    ctx.save();
-    ctx.scale(w / 96, h / 36);
-    paintCar(ctx);
-    ctx.restore();
+  const wingAnchor = renderer(ctx, palette);
+  if (spoilerId && spoilerId !== 'none') {
+    drawAftermarketSpoiler(ctx, spoilerId, wingAnchor, palette);
   }
+
+  ctx.restore();
   canvasTex.refresh();
   return key;
 }

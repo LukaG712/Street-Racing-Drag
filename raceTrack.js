@@ -7,10 +7,7 @@
 // and post-processing effects (bloom, motion blur, chromatic aberration).
 
 import { getTrack, getSkyColors, getParallaxPositions, drawParallaxLayer, getWeatherEffect } from './tracks.js';
-import { createPixelCarTexture, getCarStyleForId, CAR_TEX_MULT } from './pixelArt.js';
-
-// Cars are drawn bigger on the strip for a chunky Pixel Car Racer feel.
-const CAR_DISPLAY_SCALE = 1.7;
+import { createPixelCarTexture, getCarStyleForId } from './pixelArt.js';
 
 export class RaceTrack {
   constructor(scene) {
@@ -446,7 +443,7 @@ export class RaceTrack {
     if (this.carRef) {
       this.carRef.setVisible(false);
     }
-    this.carVisual = this.scene.add.container(this.startDistance, this.roadY + 14).setScale(CAR_DISPLAY_SCALE);
+    this.carVisual = this.scene.add.container(this.startDistance, this.roadY + 20);
 
     const g = this.scene.add.graphics();
     g.fillStyle(0x000000, 0.45);
@@ -465,7 +462,7 @@ export class RaceTrack {
     const spoilerId = this.customSpoilerId || 'none';
     const texKey = createPixelCarTexture(this.scene, style, carColor, 2, wheelColor, spoilerId);
     if (texKey) {
-      const carSprite = this.scene.add.image(0, -1, texKey).setOrigin(0.5).setScale(1 / CAR_TEX_MULT);
+      const carSprite = this.scene.add.image(0, -1, texKey).setOrigin(0.5);
       this.carVisual.add(carSprite);
     }
 
@@ -506,7 +503,7 @@ export class RaceTrack {
   }
 
   createOpponentCarVisual() {
-    this.opponentCarVisual = this.scene.add.container(this.startDistance, this.roadY + 72).setScale(CAR_DISPLAY_SCALE);
+    this.opponentCarVisual = this.scene.add.container(this.startDistance, this.roadY + 60);
 
     const g = this.scene.add.graphics();
     g.fillStyle(0x000000, 0.45);
@@ -524,7 +521,7 @@ export class RaceTrack {
 
     const texKey = createPixelCarTexture(this.scene, style, color, 2, wheelColor);
     if (texKey) {
-      this.opponentCarVisual.add(this.scene.add.image(0, -1, texKey).setOrigin(0.5).setScale(1 / CAR_TEX_MULT));
+      this.opponentCarVisual.add(this.scene.add.image(0, -1, texKey).setOrigin(0.5));
     }
 
     // Opponent flame
@@ -534,13 +531,13 @@ export class RaceTrack {
 
   // Ghost car for replay racing
   createGhostCarVisual() {
-    this.ghostCarVisual = this.scene.add.container(this.startDistance, this.roadY + 14).setScale(CAR_DISPLAY_SCALE);
+    this.ghostCarVisual = this.scene.add.container(this.startDistance, this.roadY + 20);
     this.ghostCarVisual.setAlpha(0.45);
 
     const style = this.customBodyStyle || getCarStyleForId(this.scene?.carId || 1);
     const texKey = createPixelCarTexture(this.scene, style, 0x38bdf8, 2);
     if (texKey) {
-      this.ghostCarVisual.add(this.scene.add.image(0, -1, texKey).setOrigin(0.5).setScale(1 / CAR_TEX_MULT));
+      this.ghostCarVisual.add(this.scene.add.image(0, -1, texKey).setOrigin(0.5));
     }
 
     // Ghost flame
@@ -603,7 +600,7 @@ export class RaceTrack {
     this.pitchAngle = (this.pitchAngle || 0) * 0.86 + targetPitch * 0.14;
 
     if (this.carVisual) {
-      this.carVisual.setY(this.roadY + 14 + this.suspensionOffset);
+      this.carVisual.setY(this.roadY + 20 + this.suspensionOffset);
       this.carVisual.setAngle(this.reducedMotion ? 0 : this.pitchAngle);
     }
 

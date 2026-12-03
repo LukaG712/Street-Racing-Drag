@@ -3,7 +3,7 @@
 
 import * as save from '../save.js';
 import { PINK_SLIP_BOSSES } from '../pinkSlip.js';
-import { createPixelCarTexture, CAR_TEX_MULT } from '../pixelArt.js';
+import { createPixelCarTexture } from '../pixelArt.js';
 import SFX from '../sfx.js';
 
 export default class PinkSlipScene extends Phaser.Scene {
@@ -72,7 +72,7 @@ export default class PinkSlipScene extends Phaser.Scene {
       // Boss Pixel-Art Car preview!
       const texKey = createPixelCarTexture(this, boss.bodyStyle, boss.paintColor, 2, boss.wheelColor);
       if (texKey) {
-        this.add.image(cx - cardW / 2 + (isMobile ? 54 : 68), y + (isMobile ? 46 : cardH / 2), texKey).setScale((isMobile ? 0.95 : 1.1) / CAR_TEX_MULT);
+        this.add.image(cx - cardW / 2 + (isMobile ? 54 : 68), y + (isMobile ? 46 : cardH / 2), texKey).setScale(isMobile ? 0.95 : 1.1);
       }
 
       const infoX = cx - cardW / 2 + (isMobile ? 108 : 138);

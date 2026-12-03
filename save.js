@@ -1,4 +1,3 @@
-import { getSignaturePaint } from './signaturePaint.js';
 // IndexedDB-based persistence layer for Street Racing: Drag.
 // Supports multiple save slots with synchronous in-memory cache and
 // background IndexedDB persistence so both sync and async callers work reliably.
@@ -445,7 +444,7 @@ export function degradePartsWear(carId, slot, amount) {
 // ==================== Paint & Livery ====================
 
 export function getCarPaint(carId) {
-  return getData().paint?.[carId] ?? getSignaturePaint(carId);
+  return getData().paint?.[carId] ?? null;
 }
 
 export function setCarPaint(carId, color) {

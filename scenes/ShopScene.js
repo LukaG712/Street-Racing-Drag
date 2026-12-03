@@ -9,7 +9,6 @@ import {
   getEngineSpriteKey,
   getTurboSpriteKey,
   createPixelCarTexture,
-  CAR_TEX_MULT,
   getCarStyleForId,
 } from '../pixelArt.js';
 import SFX from '../sfx.js';
@@ -705,7 +704,7 @@ export default class ShopScene extends Phaser.Scene {
       const paint = CAR_PALETTE[(car.id - 1) % CAR_PALETTE.length];
       const texKey = createPixelCarTexture(this, style, paint, 2, '#94a3b8', 'none');
       if (texKey) {
-        this.scrollContainer.add(this.add.image(x + 56, y + cardH / 2, texKey).setScale((0.95) / CAR_TEX_MULT));
+        this.scrollContainer.add(this.add.image(x + 56, y + cardH / 2, texKey).setScale(0.95));
       }
 
       this.scrollContainer.add(this.add.text(x + 112, y + 22, car.name, {

@@ -91,12 +91,6 @@ export const BODY_STYLES = [
   { id: 'valkyrie', name: 'Valkyrie Carbon' },
   { id: 'promod', name: 'Pro-Mod Dragster' },
   { id: 'topfuel', name: 'Top-Fuel Rail' },
-  { id: 'gnx', name: "'87 Buick GNX" },
-  { id: 'r32', name: 'Skyline R32 GT-R' },
-  { id: 'supra', name: 'Supra MK4' },
-  { id: 'cuda', name: "'70 Hemi 'Cuda" },
-  { id: 'f40', name: 'Ferrari F40 LM' },
-  { id: 'ae86', name: 'Toyota AE86 Trueno' },
 ];
 
 export function getChassisById(chassisId) {
