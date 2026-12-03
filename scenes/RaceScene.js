@@ -25,6 +25,7 @@ import SFX from '../sfx.js';
 import { checkChallengeCompletion, completeChallenge, getChallengeReward, getStreakBonus } from '../dailyChallenges.js';
 import { evaluateSponsorRace, getSponsorById } from '../sponsors.js';
 import { getBossById, getWheelById } from '../pinkSlip.js';
+import { streakBonus as winStreakBonus } from '../ranks.js';
 import { getUnderglowById } from '../cosmetics.js';
 import { rollRandomSalvagePiece } from '../partsAssembly.js';
 
@@ -1392,7 +1393,13 @@ export default class RaceScene extends Phaser.Scene {
     incrementTotalRaces();
     if (won) {
       incrementTotalWins();
-      incrementWinStreak();
+      const newStreak = incrementWinStreak();
+      const bonusPct = this.isSecretVaultRace ? 0 : winStreakBonus(newStreak);
+      if (bonusPct > 0) {
+        const bonusCash = Math.floor(reward * bonusPct);
+        reward += bonusCash;
+        this.showFloatingCallout(`🔥 ${newStreak}-WIN STREAK +${Math.round(bonusPct * 100)}% (+$${bonusCash.toLocaleString()})`, '#f59e0b');
+      }
     } else {
       resetWinStreak();
     }
@@ -1478,6 +1485,7 @@ export default class RaceScene extends Phaser.Scene {
       hasCustomPaint: save.getHasCustomPaint(),
       money: save.getMoney(),
       reputation: getReputation(),
+      secretFound: save.getSecretRaceUnlocked(),
     };
 
     if (!this.unlockedAchievements) this.unlockedAchievements = [];

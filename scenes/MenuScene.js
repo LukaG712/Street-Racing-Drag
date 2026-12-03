@@ -8,6 +8,8 @@ import { t } from '../i18n.js';
 import { getDailyBonusReward, getWheelById } from '../pinkSlip.js';
 import { getUnderglowById } from '../cosmetics.js';
 import { createPixelCarTexture, getCarStyleForId } from '../pixelArt.js';
+import { SecretSequence, titleZone } from '../secretVault.js';
+import { getRank } from '../ranks.js';
 import { WAGER_TIERS, getWagerDifficultyProfile } from '../aiRivals.js';
 
 export default class MenuScene extends Phaser.Scene {
@@ -92,7 +94,6 @@ export default class MenuScene extends Phaser.Scene {
       color: '#78350f'
     }).setOrigin(0.5);
 
-    this.secretTapCount = 0;
     this.secretModal = null;
     const titleText = this.add.text(cx, titleY, 'STREET RACING: DRAG', {
       fontSize: titleSize,
@@ -102,29 +103,30 @@ export default class MenuScene extends Phaser.Scene {
       strokeThickness: 5
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
-    titleText.on('pointerdown', () => {
-      this.secretTapCount = (this.secretTapCount || 0) + 1;
-      if (this.secretTapCount >= 3) {
-        this.secretTapCount = 0;
+    // Hidden unlock: a secret tap pattern on the title or a typed word (see README). No visible hint.
+    this.secretSeq = new SecretSequence();
+    titleText.on('pointerdown', (pointer) => {
+      const b = titleText.getBounds();
+      if (this.secretSeq.push(titleZone(pointer.worldX ?? pointer.x, b.left, b.right))) {
         this.openSecretVaultModal();
       }
     });
-
-    // Subtle glowing mystery badge in top-left corner for the Secret Vault Race
-    const secretUnlocked = save.getSecretRaceUnlocked();
-    const secretBadge = this.add.text(14, 22, secretUnlocked ? '💰 VAULT' : '???', {
-      fontSize: '11px',
-      fontFamily: '"JetBrains Mono", monospace',
-      fontStyle: 'bold',
-      color: secretUnlocked ? '#facc15' : '#64748b',
-      backgroundColor: secretUnlocked ? '#291c04' : '#0b1222',
-      padding: { x: 8, y: 4 },
-    }).setOrigin(0, 0.5).setInteractive({ useHandCursor: true }).setDepth(15);
-    secretBadge.on('pointerdown', () => {
-      this.openSecretVaultModal();
+    this.input.keyboard?.on('keydown', (ev) => {
+      if (this.secretModal) return;
+      if (this.secretSeq.push(ev.key)) this.openSecretVaultModal();
     });
-    if (!secretUnlocked) {
-      this.tweens.add({ targets: secretBadge, alpha: { from: 0.42, to: 0.9 }, duration: 1400, yoyo: true, repeat: -1 });
+
+    // Once discovered, a small VAULT shortcut appears in the corner.
+    if (save.getSecretRaceUnlocked()) {
+      const secretBadge = this.add.text(14, 22, '💰 VAULT', {
+        fontSize: '11px',
+        fontFamily: '"JetBrains Mono", monospace',
+        fontStyle: 'bold',
+        color: '#facc15',
+        backgroundColor: '#291c04',
+        padding: { x: 8, y: 4 },
+      }).setOrigin(0, 0.5).setInteractive({ useHandCursor: true }).setDepth(15);
+      secretBadge.on('pointerdown', () => this.openSecretVaultModal());
     }
 
     // Status Pill Bar + Live Current Pixel Car Showcase
@@ -167,8 +169,8 @@ export default class MenuScene extends Phaser.Scene {
     const carLabel = curCarDef ? curCarDef.name.toUpperCase() : 'CAR';
     const formatBanner = () => (
       isNarrow
-        ? `${carLabel}  |  $${save.getMoney().toLocaleString()}  |  REP ${save.getReputation()}`
-        : `${carLabel}   |   $${save.getMoney().toLocaleString()}   |   REP ${save.getReputation()}`
+        ? `${carLabel}  |  $${save.getMoney().toLocaleString()}  |  ${getRank(save.getReputation()).rank.icon} REP ${save.getReputation()}`
+        : `${carLabel}   |   $${save.getMoney().toLocaleString()}   |   ${getRank(save.getReputation()).rank.icon} ${getRank(save.getReputation()).rank.name.toUpperCase()} · REP ${save.getReputation()}`
     );
     const textCenterX = ((carX + (isNarrow ? 46 : 52)) + (pillRight - 14)) / 2;
     this.statusBanner = this.add.text(textCenterX, stripY, formatBanner(), {
@@ -414,6 +416,7 @@ export default class MenuScene extends Phaser.Scene {
         { label: activeSponsor ? 'SPONSORS *' : 'SPONSORS', color: '#fb923c', bg: 0x0c152b, accent: 0xf97316, fn: () => this.scene.start('SponsorScene') },
         { label: 'TOURNAMENT', color: '#c084fc', bg: 0x0c152b, accent: 0xa855f7, fn: () => this.scene.start('TournamentScene') },
         { label: 'STATISTICS', color: '#4ade80', bg: 0x0c152b, accent: 0x22c55e, fn: () => this.scene.start('StatisticsScene') },
+        { label: 'LAUNCH LAB', color: '#f472b6', bg: 0x0c152b, accent: 0xec4899, fn: () => this.scene.start('LaunchLabScene') },
         { label: settingsLabel, color: '#e2e8f0', bg: 0x0c152b, accent: 0x64748b, fn: () => this.scene.start('SettingsScene') },
       ];
       const cellW = Math.floor((navW - 10) / 2);
@@ -456,9 +459,14 @@ export default class MenuScene extends Phaser.Scene {
         this.scene.start('TournamentScene');
       }, navW, 33, '13px');
 
-      this.createNavButton(navColX, btnStartY + step * 7 + 8, 'STATISTICS', '#4ade80', 0x0c152b, 0x22c55e, () => {
+      const halfRowW = Math.floor((navW - 8) / 2);
+      this.createNavButton(navColX - halfRowW / 2 - 4, btnStartY + step * 7 + 8, 'STATISTICS', '#4ade80', 0x0c152b, 0x22c55e, () => {
         this.scene.start('StatisticsScene');
-      }, navW, 33, '13px');
+      }, halfRowW, 33, '12px');
+
+      this.createNavButton(navColX + halfRowW / 2 + 4, btnStartY + step * 7 + 8, 'LAUNCH LAB', '#f472b6', 0x0c152b, 0xec4899, () => {
+        this.scene.start('LaunchLabScene');
+      }, halfRowW, 33, '12px');
 
       const halfW = Math.floor((navW - 8) / 2);
       this.createNavButton(navColX - halfW / 2 - 4, btnStartY + step * 8 + 8, settingsLabel, '#e2e8f0', 0x0c152b, 0x64748b, () => {

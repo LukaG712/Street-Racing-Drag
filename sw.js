@@ -1,7 +1,7 @@
 // Service Worker for Street Racing: Drag
 // Caches all game assets for offline play
 
-const CACHE_NAME = 'drag-racing-v34';
+const CACHE_NAME = 'drag-racing-v35';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -42,6 +42,8 @@ const ASSETS_TO_CACHE = [
   './replaySystem.js',
   './dailyChallenges.js',
   './tracks.js',
+  './secretVault.js',
+  './ranks.js',
   './scenes/BootScene.js',
   './scenes/SaveSelectScene.js',
   './scenes/MenuScene.js',
@@ -51,6 +53,7 @@ const ASSETS_TO_CACHE = [
   './scenes/TuningScene.js',
   './scenes/DynoScene.js',
   './scenes/SponsorScene.js',
+  './scenes/LaunchLabScene.js',
   './scenes/CrateScene.js',
   './scenes/PinkSlipScene.js',
   './scenes/SettingsScene.js',

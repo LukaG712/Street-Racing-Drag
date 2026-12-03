@@ -158,6 +158,7 @@ const LAZY_SCENE_LOADERS = {
   StatisticsScene: () => import('./scenes/StatisticsScene.js'),
   DynoScene: () => import('./scenes/DynoScene.js'),
   SponsorScene: () => import('./scenes/SponsorScene.js'),
+  LaunchLabScene: () => import('./scenes/LaunchLabScene.js'),
   CrateScene: () => import('./scenes/CrateScene.js'),
   PinkSlipScene: () => import('./scenes/PinkSlipScene.js'),
 };

@@ -30,7 +30,14 @@
 | **Career Series** | 7 progressive story events (`Novice Night` → `World Drag Finals`) |
 | **Tournament Bracket** | 3-round elimination (`Quarterfinals → Semifinals → Finals`), one-time `$500` entry fee, per-round cash/REP prizes & `$10,000` cup bonus |
 | **Pink Slip Boss Battles** | 5 underground bosses — beat them to win their custom cars & cash |
-| **🕵️ Secret Vault Race** | Hidden Easter egg on the main menu (look closely at the header/title!) — race an overloaded 55 HP armored gold van for a massive **`$250,000` jackpot** + guaranteed salvage drop |
+| **🕵️ Secret Vault Race** | Hidden race with no on-screen hint — race an overloaded 55 HP armored gold van for a massive **`$250,000` jackpot** + guaranteed salvage drop. See "The Secret Vault Race" section below |
+
+### 🆕 v1.1 "Next Level" Upgrades
+- **Driver Ranks:** Your REP now earns a rank shown on the main menu — `Rookie` (0) → `Street Racer` (50) → `Local Legend` (200) → `Pro Driver` (500) → `Strip Champion` (1,000) → `Drag Legend` (2,000) → `Hall of Famer` (4,000).
+- **Win-Streak Cash Bonus:** From your 3rd consecutive win, every win pays `+5%` more cash per streak step, capped at `+25%` (not applied to the Secret Vault jackpot). A loss resets the streak.
+- **🧪 Launch Lab (new scene):** A no-stakes practice tree on the main menu. Train your reaction time on a **Sportsman tree** (3 ambers, 0.5 s apart) or a **Pro tree** (all ambers, green after 0.4 s). Get graded from `SLEEPY` to `GOD-TIER`, track your lab best and last-10 average. Practice only — it never changes your real race records, cash, or achievements.
+- **Harder-to-find secret:** The mystery `???` badge is gone. The Secret Vault Race is now unlocked by a hidden input code, and the code is stored only as a hash in the source.
+- **2 new achievements:** `Drag Legend` (reach 2,000 REP) and the hidden `Vault Cracker`.
 
 ### 🛒 Parts Shop & Separate-Piece Garage Inventory
 - **Dedicated Parts Shop (`ShopScene`):** Visit the **Parts Shop** to purchase any of the **144 standalone performance parts** across 16 slots with **zero forced sequential Stage 1 → 2 → 3 gating** — jump straight to a `MoTeC M150 ECU` or `Top-Fuel Wrinkle Slicks` whenever you can afford them. Also includes full **Engines**, **Turbos (6)**, and **Dealership (25 Cars)** tabs.
@@ -44,6 +51,19 @@
 ### 🏚️ Barnfinds & 🔧 Multi-Piece Masterwork Workbench
 - **Barnfinds (`CARS → BARNFINDS`):** Discover 6 dusty abandoned classic & exotic shells (`'87 GNX`, `'93 R32 GT-R`, `'94 Supra MK4`, `'70 HEMI 'Cuda`, `'92 F40 LM`, `'68 Pro-Mod`), restore each across 4 workshop jobs, and claim custom cars + bonus engines + cash.
 - **Masterwork Workbench (`PARTS → WORKBENCH`):** Collect 3–4 individual salvage pieces per kit from race wins, crates, or scrap buys, then complete 3 machining & assembly steps to unlock permanent bonuses (`+HP`, `+TQ`, `+RPM`, `+Grip`, `-120 kg`) across **all** your cars.
+
+---
+
+## 🕵️ The Secret Vault Race (spoilers!)
+
+There is no badge or hint on the menu any more. Open the **main menu** and use either code:
+
+| Platform | Code |
+| :--- | :--- |
+| **Keyboard** | Type `goldvan` on the main menu (keys must be pressed less than 2.5 s apart) |
+| **Touch / Mouse** | Tap the **`STREET RACING: DRAG` title** in this order, splitting the title into thirds (left / middle / right): **middle → left → right → right → middle** (each tap less than 2.5 s after the last) |
+
+A **"SECRET RACE DISCOVERED!"** card appears. Accept it to race Rusty's armored gold van (`$250,000` + `150 REP` + a salvage piece, plus the `Vault Cracker` achievement). After the first discovery, a small **💰 VAULT** shortcut shows in the top-left corner of the menu. Only hashes of the codes live in `secretVault.js`, so reading the source won't give them away.
 
 ---
 
@@ -98,8 +118,10 @@ Street-Racing-Drag/
 │   ├── SponsorScene.js         # 5 sponsor contracts & milestone payouts
 │   ├── StatisticsScene.js      # Career charts, personal bests & CSV export
 │   ├── SettingsScene.js        # Audio, weather, track, graphics & accessibility
+│   ├── LaunchLabScene.js       # Reaction-time practice tree (Sportsman / Pro)
 │   ├── SaveSelectScene.js      # 5 IndexedDB save slots + JSON import/export
 │   └── MultiplayerScene.js     # WebSocket room lobby
+├── secretVault.js / ranks.js   # Hashed secret-code matcher; driver ranks & win-streak bonus
 ├── physics.js / carBuilder.js  # Vehicle build aggregation & gear/RPM/traction simulation
 ├── dyno.js / balance.js        # Dyno curve generator & quarter-mile balance simulator
 ├── aiRivals.js                 # 10 AI rivals & wager difficulty scaling profiles

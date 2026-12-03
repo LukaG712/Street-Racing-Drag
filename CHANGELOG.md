@@ -2,6 +2,20 @@
 
 All notable changes to Street Racing: Drag will be documented in this file.
 
+## [1.1.0] - 2026-12-03
+
+### Added
+
+- **Driver Ranks**: 7 ranks from Rookie to Hall of Famer, shown on the main menu
+- **Win-Streak Bonus**: +5% cash per consecutive win from the 3rd win, capped at +25%
+- **Launch Lab**: practice Christmas tree (Sportsman and Pro trees) with grades and lab-best tracking
+- **Achievements**: `Drag Legend` and the hidden `Vault Cracker`
+
+### Changed
+
+- **Secret Vault Race** is now unlocked by a hidden code (hashed in source) instead of a visible `???` badge and triple-tap; the code is documented in the README
+- Service worker cache bumped to v35
+
 ## [1.0.0] - 2026-10-21
 
 ### Added
