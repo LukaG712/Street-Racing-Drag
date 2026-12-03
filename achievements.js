@@ -195,6 +195,24 @@ export const ACHIEVEMENTS = [
     category: 'reputation',
     reward: { money: 5000, rep: 0 },
   },
+  {
+    id: 'rank_legend',
+    name: 'Drag Legend',
+    description: 'Reach the Drag Legend rank (2000 reputation).',
+    icon: '👑',
+    category: 'reputation',
+    reward: { money: 10000, rep: 0 },
+  },
+
+  // Secret achievement
+  {
+    id: 'vault_cracker',
+    name: 'Vault Cracker',
+    description: 'Find the hidden vault.',
+    icon: '🕵️',
+    category: 'secret',
+    reward: { money: 2500, rep: 25 },
+  },
 ];
 
 /**
@@ -246,6 +264,8 @@ export function checkAchievementConditions(achievementId, gameState) {
     rich_100k: gameState.money >= 100000,
     rep_500: gameState.reputation >= 500,
     rep_1000: gameState.reputation >= 1000,
+    vault_cracker: Boolean(gameState.secretFound),
+    rank_legend: gameState.reputation >= 2000,
   };
   
   return conditions[achievementId] || false;

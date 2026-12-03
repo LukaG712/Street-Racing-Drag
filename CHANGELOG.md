@@ -2,6 +2,44 @@
 
 All notable changes to Street Racing: Drag will be documented in this file.
 
+## [1.3.0] - 2026-12-03
+
+### Added
+
+- **Staging system**: races start with PRE-STAGE -> STAGED -> 3-2-1 tree, with a STAGE button (touch), Enter/Space (keyboard) or tap-to-stage
+- **Mobile cockpit**: new portrait thumb layout (left: shift + brake, centre: stage / NOS / burn / 2-step, right: one huge gas pedal), haptic taps, bigger menu buttons, safe-area padding
+
+### Changed
+
+- **Desktop**: on-screen pedal buttons removed; a fading keyboard cheat-sheet is shown instead
+- Menu buttons fire on release and ignore scroll drags (no accidental taps on phones)
+
+## [1.2.0] - 2026-12-03
+
+### Added
+
+
+- **Story Mode**: Career expanded from 7 to 16 chapters in 3 acts, each with a named rival, story card, objective and prize
+- **New race modes**: 1 Mile High-Speed and 0-60 MPH Launch
+
+### Changed
+
+- Menu: rank progress strip, all mode cards stay scrollable, story card before every career race
+
+## [1.1.0] - 2026-12-03
+
+### Added
+
+- **Driver Ranks**: 7 ranks from Rookie to Hall of Famer, shown on the main menu
+- **Win-Streak Bonus**: +5% cash per consecutive win from the 3rd win, capped at +25%
+- **Launch Lab**: practice Christmas tree (Sportsman and Pro trees) with grades and lab-best tracking
+- **Achievements**: `Drag Legend` and the hidden `Vault Cracker`
+
+### Changed
+
+- **Secret Vault Race** is now unlocked by a hidden code (hashed in source) instead of a visible `???` badge and triple-tap; the code is documented in the README
+- Service worker cache bumped to v35
+
 ## [1.0.0] - 2026-10-21
 
 ### Added

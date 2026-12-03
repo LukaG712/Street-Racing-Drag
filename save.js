@@ -1169,6 +1169,22 @@ export function completeAssemblyPart(kitId) {
   return Promise.resolve();
 }
 
+// ==================== Launch Lab (practice tree) ====================
+
+export function getLabBestReaction() {
+  const v = getData().labBestReaction;
+  return typeof v === 'number' ? v : null;
+}
+
+export function setLabBestReaction(seconds) {
+  const cur = getLabBestReaction();
+  if (cur === null || seconds < cur) {
+    getData().labBestReaction = seconds;
+    return persistSlot();
+  }
+  return Promise.resolve();
+}
+
 // ==================== Secret Vault Race ====================
 
 export function getSecretRaceUnlocked() {

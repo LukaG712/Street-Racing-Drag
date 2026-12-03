@@ -85,6 +85,8 @@ export default class StatisticsScene extends Phaser.Scene {
       zero100: '0-100 km/h',
       zero200: '0-200 km/h',
       roll: 'Roll Race',
+      mile: '1 Mile',
+      zero60: '0-60 mph',
     };
 
     const modeStats = stats.modeStats || {};

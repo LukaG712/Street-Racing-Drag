@@ -236,7 +236,7 @@ test('aiRivals & achievements: all 10 rivals load and achievement conditions eva
   assert.equal(checkAchievementConditions('custom_paint', state), true);
   assert.equal(checkAchievementConditions('hundred_races', state), false);
   assert.ok(ACHIEVEMENTS.length >= 20);
-  assert.equal(racesData.career.series.length, 7);
+  assert.equal(racesData.career.series.length, 16);
 });
 
 test('sponsors.js: evaluates per-race bonuses and contract milestones cleanly', async () => {
@@ -606,4 +606,81 @@ test('CarPhysics: framerate-independent parity (60 FPS vs 20 FPS) and mobile-fri
   // Verify touchControls module parses cleanly
   const { default: TouchControls } = await import('../touchControls.js');
   assert.equal(typeof TouchControls, 'function');
+});
+
+import { SecretSequence, hashCode } from '../secretVault.js';
+import { getRank, streakBonus, RANKS } from '../ranks.js';
+
+test('Secret vault: accepts the documented codes, ignores wrong input and slow input, hides plaintext', () => {
+  const feed = (seq, str, step = 100) => {
+    let hit = false;
+    let t = 1000;
+    for (const c of str) { hit = seq.push(c, t) || hit; t += step; }
+    return hit;
+  };
+  assert.ok(feed(new SecretSequence(), 'goldvan'));
+  assert.ok(feed(new SecretSequence(), 'mlrrm'));
+  assert.ok(feed(new SecretSequence(), 'xxgoldvan'), 'code may follow stray input');
+  assert.ok(!feed(new SecretSequence(), 'goldvab'));
+  assert.ok(!feed(new SecretSequence(), 'goldvan', 3000), 'too slow between inputs resets');
+  assert.notEqual(hashCode('goldvan'), hashCode('goldvam'));
+  const src = fs.readFileSync(path.join(ROOT, 'secretVault.js'), 'utf8');
+  assert.ok(!src.includes('goldvan') && !src.includes('mlrrm'), 'codes must not appear in source');
+  const menu = fs.readFileSync(path.join(ROOT, 'scenes', 'MenuScene.js'), 'utf8');
+  assert.ok(!menu.includes("'???'"), 'no visible mystery badge on the menu');
+});
+
+test('Ranks and win-streak bonus', () => {
+  assert.equal(getRank(0).rank.id, 'rookie');
+  assert.equal(getRank(499).rank.id, 'local');
+  assert.equal(getRank(500).rank.id, 'pro');
+  assert.equal(getRank(99999).rank.id, RANKS[RANKS.length - 1].id);
+  assert.equal(getRank(99999).next, null);
+  assert.ok(getRank(125).progress > 0 && getRank(125).progress < 1);
+  assert.equal(streakBonus(2), 0);
+  assert.ok(Math.abs(streakBonus(3) - 0.05) < 1e-9);
+  assert.equal(streakBonus(50), 0.25);
+});
+
+test('Launch Lab scene, new modules and new achievements are wired up', () => {
+  const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  for (const f of ['scenes/LaunchLabScene.js', 'secretVault.js', 'ranks.js']) {
+    assert.ok(fs.existsSync(path.join(ROOT, f)), f);
+    assert.ok(sw.includes(`./${f}`), `${f} must be in service worker cache`);
+  }
+  assert.ok(main.includes('LaunchLabScene'));
+  for (const id of ['vault_cracker', 'rank_legend']) {
+    assert.ok(ACHIEVEMENTS.some((a) => a.id === id), id);
+  }
+  assert.ok(checkAchievementConditions('vault_cracker', { secretFound: true }));
+  assert.ok(!checkAchievementConditions('vault_cracker', { secretFound: false }));
+});
+
+test('Story mode: 16 chapters across 3 acts with valid races, rising REP gates and story text', () => {
+  const series = racesData.career.series;
+  assert.ok(series.length >= 16);
+  const ids = new Set();
+  let lastRep = -1;
+  for (const stage of series) {
+    assert.ok(!ids.has(stage.id), `duplicate stage ${stage.id}`);
+    ids.add(stage.id);
+    assert.ok(racesData[stage.race] && stage.race !== 'career', `${stage.id} race ${stage.race} must exist`);
+    assert.ok(stage.requiredRep >= lastRep, `${stage.id} requiredRep must not decrease`);
+    lastRep = stage.requiredRep;
+    for (const f of ['name', 'act', 'rival', 'story', 'objective']) assert.ok(stage[f], `${stage.id}.${f}`);
+    assert.ok(stage.reward > 0 && stage.repReward > 0);
+  }
+  assert.equal(new Set(series.map((s) => s.act)).size, 3);
+  assert.ok(racesData.mile && racesData.zero60);
+});
+
+test('Staging system and screen controls: desktop has no on-screen buttons, touch has STAGE', () => {
+  const race = fs.readFileSync(path.join(ROOT, 'scenes', 'RaceScene.js'), 'utf8');
+  const touch = fs.readFileSync(path.join(ROOT, 'touchControls.js'), 'utf8');
+  assert.ok(race.includes('beginStaging') && race.includes("stagePhase === 'counting'"));
+  assert.ok(race.includes("'touchStage'") && touch.includes("'touchStage'"));
+  assert.ok(touch.includes("createButton('stage'"));
+  assert.ok(touch.includes('showOnScreen') && touch.includes('createKeyboardHint'));
+  assert.ok(!touch.includes('HIDE PEDALS'), 'desktop pedal toggle removed');
 });

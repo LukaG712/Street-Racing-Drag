@@ -23,14 +23,32 @@
 | **1/8 Mile Sprint** (`201m`) | Pure launch & low-end acceleration shootout |
 | **1/4 Mile Drag** (`402m`) | Classic quarter-mile drag strip |
 | **1/2 Mile Speed** (`804m`) | High-gear pull and top-end power test |
+| **1 Mile High-Speed** (`1609m`) | *New:* full-mile airfield run — gearing and top-end power decide it |
 | **Top Speed Challenge** (`1.0km`) | Highest peak speed (`KM/H`) over a 1 km runway wins |
+| **0–60 MPH Launch** | *New:* pure launch test — first car to `60 mph` (96.6 km/h) wins |
 | **0–100 km/h Sprint** | First car to hit `100 km/h` from a standstill wins |
 | **0–200 km/h Sprint** | First car to hit `200 km/h` wins |
 | **60–100 km/h Roll** | True highway rolling launch starting at `60 km/h` in 2nd gear |
-| **Career Series** | 7 progressive story events (`Novice Night` → `World Drag Finals`) |
+| **Career Series (Story Mode)** | *Expanded:* **16 chapters in 3 acts** (see below) — each with a named rival, story intro card, objective and prize |
 | **Tournament Bracket** | 3-round elimination (`Quarterfinals → Semifinals → Finals`), one-time `$500` entry fee, per-round cash/REP prizes & `$10,000` cup bonus |
 | **Pink Slip Boss Battles** | 5 underground bosses — beat them to win their custom cars & cash |
-| **🕵️ Secret Vault Race** | Hidden Easter egg on the main menu (look closely at the header/title!) — race an overloaded 55 HP armored gold van for a massive **`$250,000` jackpot** + guaranteed salvage drop |
+| **🕵️ Secret Vault Race** | Hidden race with no on-screen hint — race an overloaded 55 HP armored gold van for a massive **`$250,000` jackpot** + guaranteed salvage drop. See "The Secret Vault Race" section below |
+
+### 🆕 v1.1 "Next Level" Upgrades
+- **Driver Ranks:** Your REP now earns a rank shown on the main menu — `Rookie` (0) → `Street Racer` (50) → `Local Legend` (200) → `Pro Driver` (500) → `Strip Champion` (1,000) → `Drag Legend` (2,000) → `Hall of Famer` (4,000).
+- **Win-Streak Cash Bonus:** From your 3rd consecutive win, every win pays `+5%` more cash per streak step, capped at `+25%` (not applied to the Secret Vault jackpot). A loss resets the streak.
+- **🧪 Launch Lab (new scene):** A no-stakes practice tree on the main menu. Train your reaction time on a **Sportsman tree** (3 ambers, 0.5 s apart) or a **Pro tree** (all ambers, green after 0.4 s). Get graded from `SLEEPY` to `GOD-TIER`, track your lab best and last-10 average. Practice only — it never changes your real race records, cash, or achievements.
+- **Harder-to-find secret:** The mystery `???` badge is gone. The Secret Vault Race is now unlocked by a hidden input code, and the code is stored only as a hash in the source.
+- **2 new achievements:** `Drag Legend` (reach 2,000 REP) and the hidden `Vault Cracker`.
+
+### 📖 Story Mode: 16 Chapters, 3 Acts
+Pick **CAREER** on the menu — a story card shows the chapter, rival, objective and prize before every race. Chapters unlock by REP and use a mix of race types.
+
+| Act | Chapters |
+| :--- | :--- |
+| **I: The Streets** (REP 0–300) | Novice Night → Launch Control (0–60 mph) → Street Outlaws → Highway Hustle (roll) → Pro Drag Circuit |
+| **II: The Circuit** (REP 450–1,250) | Century Sprint → Elite Half-Mile → The Mile Run → Champion's Sprint → Double Century (0–200 km/h) |
+| **III: The Legend** (REP 1,500–4,000) | Hypercar Showdown → Terminal Velocity → Rematch (Rusty returns) → World Drag Finals → Legends Night → **Hall of Fame** (`$250,000` finale) |
 
 ### 🛒 Parts Shop & Separate-Piece Garage Inventory
 - **Dedicated Parts Shop (`ShopScene`):** Visit the **Parts Shop** to purchase any of the **144 standalone performance parts** across 16 slots with **zero forced sequential Stage 1 → 2 → 3 gating** — jump straight to a `MoTeC M150 ECU` or `Top-Fuel Wrinkle Slicks` whenever you can afford them. Also includes full **Engines**, **Turbos (6)**, and **Dealership (25 Cars)** tabs.
@@ -47,10 +65,41 @@
 
 ---
 
+## 🕵️ The Secret Vault Race (spoilers!)
+
+There is no badge or hint on the menu any more. Open the **main menu** and use either code:
+
+| Platform | Code |
+| :--- | :--- |
+| **Keyboard** | Type `goldvan` on the main menu (keys must be pressed less than 2.5 s apart) |
+| **Touch / Mouse** | Tap the **`STREET RACING: DRAG` title** in this order, splitting the title into thirds (left / middle / right): **middle → left → right → right → middle** (each tap less than 2.5 s after the last) |
+
+A **"SECRET RACE DISCOVERED!"** card appears. Accept it to race Rusty's armored gold van (`$250,000` + `150 REP` + a salvage piece, plus the `Vault Cracker` achievement). After the first discovery, a small **💰 VAULT** shortcut shows in the top-left corner of the menu. Only hashes of the codes live in `secretVault.js`, so reading the source won't give them away.
+
+---
+
 ## 🎮 Controls (Desktop & Mobile)
 
-| Action | Keyboard | Mobile / Mouse On-Screen |
+**Desktop (mouse + keyboard) has no on-screen buttons** — just a keyboard cheat-sheet that fades out once you're racing. **Touch devices** get a dedicated thumb cockpit.
+
+| Action | Keyboard | Mobile (touch) |
 | :--- | :--- | :--- |
+| **Stage** | `Enter` / `Space` (or click `STAGE UP`) | **STAGE** (centre column) |
+| **Gas / Throttle** | `↑` or `W` | **GAS** — one huge pedal under your right thumb |
+| **Brake / Transbrake** | `B` or `S` | **BRAKE** (bottom-left) — hold with **GAS** while staged, release on green |
+| **Shift Up** | `Space`, `E`, `→`, or Mouse Wheel Up | **SHIFT +** (top-left) |
+| **Shift Down** | `↓`, `Q`, `←`, or Mouse Wheel Down | **SHIFT -** (left, under SHIFT +) |
+| **Burnout (Tire Warming)** | `Shift` | **BURN** (centre, bottom row) |
+| **2-Step Anti-Lag** | `L` | **2-STEP** (centre, bottom row) |
+| **Nitrous (NOS)** | `N` | **NOS** (centre) |
+
+### 🚦 Staging System (reworked)
+Every race now starts with a **PRE-STAGE** step instead of an instant countdown:
+1. **STAGE UP** — nothing happens until you stage, so you can warm tires (**BURN**) or spool (**2-STEP**) first.
+2. **STAGED** — a random 0.6–1.4 s pause so the tree can't be guessed. Hold **BRAKE + GAS**.
+3. **3 → 2 → 1 → GO** — release **BRAKE** on green. Holding **GAS** without **BRAKE** during the live tree is a red-light false start.
+
+--- | :--- | :--- |
 | **Gas / Throttle** | `↑` or `W` | Hold **GAS** (bottom-right) |
 | **Brake / Stage (Transbrake)** | `B` or `S` | Hold **BRAKE** (bottom-left) — hold with **GAS** at staging, release on green! |
 | **Shift Up** | `Space`, `E`, `→`, or Mouse Wheel Up | Tap **SHIFT +** (left above Brake) |
@@ -82,7 +131,7 @@ Street-Racing-Drag/
 ├── manifest.json / sw.js       # PWA manifest & Service Worker offline cache
 ├── data/
 │   ├── parts.json              # 25 cars, 85 real engines, 6 turbos, 144 standalone upgrades
-│   ├── races.json              # Race mode distances, speed targets & 7 Career stages
+│   ├── races.json              # Race mode distances, speed targets & 16 story Career chapters
 │   └── translations/           # English (en.json) & German (de.json) localization
 ├── scenes/
 │   ├── BootScene.js            # Asset & JSON loader
@@ -98,8 +147,10 @@ Street-Racing-Drag/
 │   ├── SponsorScene.js         # 5 sponsor contracts & milestone payouts
 │   ├── StatisticsScene.js      # Career charts, personal bests & CSV export
 │   ├── SettingsScene.js        # Audio, weather, track, graphics & accessibility
+│   ├── LaunchLabScene.js       # Reaction-time practice tree (Sportsman / Pro)
 │   ├── SaveSelectScene.js      # 5 IndexedDB save slots + JSON import/export
 │   └── MultiplayerScene.js     # WebSocket room lobby
+├── secretVault.js / ranks.js   # Hashed secret-code matcher; driver ranks & win-streak bonus
 ├── physics.js / carBuilder.js  # Vehicle build aggregation & gear/RPM/traction simulation
 ├── dyno.js / balance.js        # Dyno curve generator & quarter-mile balance simulator
 ├── aiRivals.js                 # 10 AI rivals & wager difficulty scaling profiles

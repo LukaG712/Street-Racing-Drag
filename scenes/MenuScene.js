@@ -8,6 +8,8 @@ import { t } from '../i18n.js';
 import { getDailyBonusReward, getWheelById } from '../pinkSlip.js';
 import { getUnderglowById } from '../cosmetics.js';
 import { createPixelCarTexture, getCarStyleForId } from '../pixelArt.js';
+import { SecretSequence, titleZone } from '../secretVault.js';
+import { getRank } from '../ranks.js';
 import { WAGER_TIERS, getWagerDifficultyProfile } from '../aiRivals.js';
 
 export default class MenuScene extends Phaser.Scene {
@@ -92,7 +94,6 @@ export default class MenuScene extends Phaser.Scene {
       color: '#78350f'
     }).setOrigin(0.5);
 
-    this.secretTapCount = 0;
     this.secretModal = null;
     const titleText = this.add.text(cx, titleY, 'STREET RACING: DRAG', {
       fontSize: titleSize,
@@ -102,29 +103,30 @@ export default class MenuScene extends Phaser.Scene {
       strokeThickness: 5
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
-    titleText.on('pointerdown', () => {
-      this.secretTapCount = (this.secretTapCount || 0) + 1;
-      if (this.secretTapCount >= 3) {
-        this.secretTapCount = 0;
+    // Hidden unlock: a secret tap pattern on the title or a typed word (see README). No visible hint.
+    this.secretSeq = new SecretSequence();
+    titleText.on('pointerdown', (pointer) => {
+      const b = titleText.getBounds();
+      if (this.secretSeq.push(titleZone(pointer.worldX ?? pointer.x, b.left, b.right))) {
         this.openSecretVaultModal();
       }
     });
-
-    // Subtle glowing mystery badge in top-left corner for the Secret Vault Race
-    const secretUnlocked = save.getSecretRaceUnlocked();
-    const secretBadge = this.add.text(14, 22, secretUnlocked ? '💰 VAULT' : '???', {
-      fontSize: '11px',
-      fontFamily: '"JetBrains Mono", monospace',
-      fontStyle: 'bold',
-      color: secretUnlocked ? '#facc15' : '#64748b',
-      backgroundColor: secretUnlocked ? '#291c04' : '#0b1222',
-      padding: { x: 8, y: 4 },
-    }).setOrigin(0, 0.5).setInteractive({ useHandCursor: true }).setDepth(15);
-    secretBadge.on('pointerdown', () => {
-      this.openSecretVaultModal();
+    this.input.keyboard?.on('keydown', (ev) => {
+      if (this.secretModal) return;
+      if (this.secretSeq.push(ev.key)) this.openSecretVaultModal();
     });
-    if (!secretUnlocked) {
-      this.tweens.add({ targets: secretBadge, alpha: { from: 0.42, to: 0.9 }, duration: 1400, yoyo: true, repeat: -1 });
+
+    // Once discovered, a small VAULT shortcut appears in the corner.
+    if (save.getSecretRaceUnlocked()) {
+      const secretBadge = this.add.text(14, 22, '💰 VAULT', {
+        fontSize: '11px',
+        fontFamily: '"JetBrains Mono", monospace',
+        fontStyle: 'bold',
+        color: '#facc15',
+        backgroundColor: '#291c04',
+        padding: { x: 8, y: 4 },
+      }).setOrigin(0, 0.5).setInteractive({ useHandCursor: true }).setDepth(15);
+      secretBadge.on('pointerdown', () => this.openSecretVaultModal());
     }
 
     // Status Pill Bar + Live Current Pixel Car Showcase
@@ -167,8 +169,8 @@ export default class MenuScene extends Phaser.Scene {
     const carLabel = curCarDef ? curCarDef.name.toUpperCase() : 'CAR';
     const formatBanner = () => (
       isNarrow
-        ? `${carLabel}  |  $${save.getMoney().toLocaleString()}  |  REP ${save.getReputation()}`
-        : `${carLabel}   |   $${save.getMoney().toLocaleString()}   |   REP ${save.getReputation()}`
+        ? `${carLabel}  |  $${save.getMoney().toLocaleString()}  |  ${getRank(save.getReputation()).rank.icon} REP ${save.getReputation()}`
+        : `${carLabel}   |   $${save.getMoney().toLocaleString()}   |   ${getRank(save.getReputation()).rank.icon} ${getRank(save.getReputation()).rank.name.toUpperCase()} · REP ${save.getReputation()}`
     );
     const textCenterX = ((carX + (isNarrow ? 46 : 52)) + (pillRight - 14)) / 2;
     this.statusBanner = this.add.text(textCenterX, stripY, formatBanner(), {
@@ -227,6 +229,8 @@ export default class MenuScene extends Phaser.Scene {
       { key: 'quartermile', label: isMobile ? '1/4 MILE' : '1/4 MILE DRAG', sub: '402m' },
       { key: 'halfmile', label: isMobile ? '1/2 MILE' : '1/2 MILE SPEED', sub: '804m' },
       { key: 'topspeed', label: 'TOP SPEED', sub: '1.0km' },
+      { key: 'mile', label: isMobile ? '1 MILE' : '1 MILE HIGH-SPEED', sub: '1609m' },
+      { key: 'zero60', label: '0–60 MPH', sub: 'LAUNCH' },
       { key: 'zero100', label: '0–100 KM/H', sub: 'ACCEL' },
       { key: 'zero200', label: '0–200 KM/H', sub: 'HYPER' },
       { key: 'roll', label: '60–100 ROLL', sub: 'HWY' },
@@ -414,16 +418,17 @@ export default class MenuScene extends Phaser.Scene {
         { label: activeSponsor ? 'SPONSORS *' : 'SPONSORS', color: '#fb923c', bg: 0x0c152b, accent: 0xf97316, fn: () => this.scene.start('SponsorScene') },
         { label: 'TOURNAMENT', color: '#c084fc', bg: 0x0c152b, accent: 0xa855f7, fn: () => this.scene.start('TournamentScene') },
         { label: 'STATISTICS', color: '#4ade80', bg: 0x0c152b, accent: 0x22c55e, fn: () => this.scene.start('StatisticsScene') },
+        { label: 'LAUNCH LAB', color: '#f472b6', bg: 0x0c152b, accent: 0xec4899, fn: () => this.scene.start('LaunchLabScene') },
         { label: settingsLabel, color: '#e2e8f0', bg: 0x0c152b, accent: 0x64748b, fn: () => this.scene.start('SettingsScene') },
       ];
       const cellW = Math.floor((navW - 10) / 2);
-      const cellH = 48;
+      const cellH = 54;
       gridItems.forEach((item, i) => {
         const col = i % 2;
         const row = Math.floor(i / 2);
         const ix = navColX - navW / 2 + col * (cellW + 10) + cellW / 2;
         const iy = btnStartY + 64 + row * (cellH + 10);
-        this.createNavButton(ix, iy, item.label, item.color, item.bg, item.accent, item.fn, cellW, cellH, '14px');
+        this.createNavButton(ix, iy, item.label, item.color, item.bg, item.accent, item.fn, cellW, cellH, '15px');
         contentBottomY = Math.max(contentBottomY, iy + cellH + 12);
       });
       this.createNavButton(navColX, contentBottomY, 'SAVE SLOTS', '#e2e8f0', 0x0c152b, 0x64748b, () => {
@@ -456,9 +461,14 @@ export default class MenuScene extends Phaser.Scene {
         this.scene.start('TournamentScene');
       }, navW, 33, '13px');
 
-      this.createNavButton(navColX, btnStartY + step * 7 + 8, 'STATISTICS', '#4ade80', 0x0c152b, 0x22c55e, () => {
+      const halfRowW = Math.floor((navW - 8) / 2);
+      this.createNavButton(navColX - halfRowW / 2 - 4, btnStartY + step * 7 + 8, 'STATISTICS', '#4ade80', 0x0c152b, 0x22c55e, () => {
         this.scene.start('StatisticsScene');
-      }, navW, 33, '13px');
+      }, halfRowW, 33, '12px');
+
+      this.createNavButton(navColX + halfRowW / 2 + 4, btnStartY + step * 7 + 8, 'LAUNCH LAB', '#f472b6', 0x0c152b, 0xec4899, () => {
+        this.scene.start('LaunchLabScene');
+      }, halfRowW, 33, '12px');
 
       const halfW = Math.floor((navW - 8) / 2);
       this.createNavButton(navColX - halfW / 2 - 4, btnStartY + step * 8 + 8, settingsLabel, '#e2e8f0', 0x0c152b, 0x64748b, () => {
@@ -470,6 +480,18 @@ export default class MenuScene extends Phaser.Scene {
       }, halfW, 33, '12px');
       contentBottomY = btnStartY + step * 9 + 24;
     }
+
+    // Make sure every mode card stays reachable on short screens
+    const modeRows = twoCol ? modes.length : Math.ceil(modes.length / 2);
+    contentBottomY = Math.max(contentBottomY, startY + modeRows * (cardH + cardGap) + 16);
+
+    // Rank progress strip across the very top of the menu
+    const rankInfo = getRank(save.getReputation());
+    const strip = this.add.graphics().setScrollFactor(0).setDepth(30);
+    strip.fillStyle(0x0f172a, 1);
+    strip.fillRect(0, 0, width, 4);
+    strip.fillStyle(0xfacc15, 1);
+    strip.fillRect(0, 0, width * rankInfo.progress, 4);
 
     // Smooth touch-drag + mouse-wheel vertical scroll when viewport is shorter than menu
     const maxScrollY = Math.max(0, contentBottomY - height);
@@ -600,7 +622,7 @@ export default class MenuScene extends Phaser.Scene {
       const nextLocked = raceModes.career.series.find((s) => !careerProgress.includes(s.id));
       const lockMsg = nextLocked
         ? `Next Career Stage: "${nextLocked.name}"\nRequires ${nextLocked.requiredRep} REP (You have ${currentRep} REP)`
-        : '🏆 ALL 7 CAREER STAGES COMPLETED!\nYou are the Street Racing Drag Champion!';
+        : `🏆 ALL ${raceModes.career.series.length} CAREER STAGES COMPLETED!\nYou are in the Drag Racing Hall of Fame!`;
       const msg = this.add.text(this.cameras.main.width / 2, this.cameras.main.height / 2, lockMsg, {
         fontSize: '15px', fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', color: '#facc15',
         backgroundColor: '#060913', padding: { x: 18, y: 12 }, align: 'center'
@@ -608,6 +630,10 @@ export default class MenuScene extends Phaser.Scene {
       this.time.delayedCall(2600, () => { if (msg.active) msg.destroy(); });
       return;
     }
+    this.openStoryCard(nextEvent, careerProgress.length, raceModes.career.series.length);
+  }
+
+  launchCareerEvent(nextEvent) {
     this.registry.set('raceMode', nextEvent.race);
     this.registry.set('careerStageId', nextEvent.id);
     this.registry.set('careerEvent', nextEvent);
@@ -616,6 +642,45 @@ export default class MenuScene extends Phaser.Scene {
     this.registry.set('pinkSlipBossId', null);
     this.registry.set('raceWager', 0);
     this.scene.start('RaceScene');
+  }
+
+  openStoryCard(ev, done, total) {
+    if (this.secretModal) return;
+    const { width, height } = this.cameras.main;
+    const cx = width / 2;
+    const cy = height / 2;
+    const modal = this.add.container(0, 0).setDepth(300).setScrollFactor(0);
+    this.secretModal = modal; // reuse the modal guard so menu scrolling is paused
+    const close = () => { modal.destroy(true); this.secretModal = null; };
+    modal.add(this.add.rectangle(cx, cy, width, height, 0x020617, 0.88).setInteractive().on('pointerdown', close));
+    const pw = Math.min(440, width - 28);
+    const ph = 300;
+    const card = this.add.graphics();
+    card.fillGradientStyle(0x0f172a, 0x0f172a, 0x1e1b4b, 0x090d16, 0.98);
+    card.fillRoundedRect(cx - pw / 2, cy - ph / 2, pw, ph, 14);
+    card.lineStyle(2.5, 0x38bdf8, 0.95);
+    card.strokeRoundedRect(cx - pw / 2, cy - ph / 2, pw, ph, 14);
+    modal.add(card);
+    const font = '"Chakra Petch", sans-serif';
+    modal.add(this.add.text(cx, cy - 122, ev.act || 'STORY', { fontSize: '11px', fontFamily: font, fontStyle: 'bold', color: '#94a3b8' }).setOrigin(0.5));
+    modal.add(this.add.text(cx, cy - 98, `CHAPTER ${done + 1}/${total}: ${ev.name.toUpperCase()}`, {
+      fontSize: '18px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: '#facc15', align: 'center', wordWrap: { width: pw - 28 } }).setOrigin(0.5));
+    modal.add(this.add.text(cx, cy - 36, ev.story || '', {
+      fontSize: '12px', fontFamily: font, color: '#e2e8f0', align: 'center', wordWrap: { width: pw - 40 }, lineSpacing: 4 }).setOrigin(0.5));
+    modal.add(this.add.text(cx, cy + 36, `RIVAL: ${ev.rival || 'Unknown'}\nGOAL: ${ev.objective || ''}\nPRIZE: $${ev.reward.toLocaleString()} + ${ev.repReward} REP`, {
+      fontSize: '12px', fontFamily: font, fontStyle: 'bold', color: '#38bdf8', align: 'center', lineSpacing: 4 }).setOrigin(0.5));
+    const mk = (x, label, fill, txt, fn) => {
+      const bw = Math.floor((pw - 40) / 2);
+      const g = this.add.graphics();
+      g.fillStyle(fill, 1);
+      g.fillRoundedRect(x, cy + 96, bw, 42, 9);
+      const hit = this.add.rectangle(x + bw / 2, cy + 117, bw, 42, 0x000000, 0).setInteractive({ useHandCursor: true });
+      hit.on('pointerdown', () => { if (this.sfx) this.sfx.click(); fn(); });
+      const t = this.add.text(x + bw / 2, cy + 117, label, { fontSize: '13px', fontFamily: '"Racing Sans One", "Chakra Petch", sans-serif', color: txt }).setOrigin(0.5);
+      modal.add([g, hit, t]);
+    };
+    mk(cx - pw / 2 + 14, 'NOT YET', 0x1e293b, '#cbd5e1', close);
+    mk(cx + 6, 'RACE!', 0x38bdf8, '#040711', () => { close(); this.launchCareerEvent(ev); });
   }
 
   drawModeCard(graphics, x, y, w, h, isSelected, isSpecial = false) {
@@ -674,15 +739,29 @@ export default class MenuScene extends Phaser.Scene {
       letterSpacing: isHero ? 1.5 : 0.5
     }).setOrigin(0.5);
 
-    hit.on('pointerdown', () => {
+    // Fire on release (not press) and ignore drags, so scrolling the menu on a phone never triggers a button.
+    let downAt = null;
+    hit.on('pointerdown', (pointer) => {
+      downAt = { x: pointer.x, y: pointer.y };
+      draw(true);
+      btn.setScale(0.97);
+    });
+    hit.on('pointerup', (pointer) => {
+      const moved = downAt ? Math.hypot(pointer.x - downAt.x, pointer.y - downAt.y) : 99;
+      downAt = null;
+      draw(false);
+      btn.setScale(1);
+      if (moved > 14) return;
       if (this.sfx) this.sfx.click();
       onClick();
     });
-    hit.on('pointerover', () => {
+    hit.on('pointerover', (pointer) => {
+      if (pointer && pointer.wasTouch) return;
       draw(true);
       btn.setScale(1.02);
     });
     hit.on('pointerout', () => {
+      downAt = null;
       draw(false);
       btn.setScale(1);
     });
