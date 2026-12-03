@@ -155,7 +155,7 @@ export default class MenuScene extends Phaser.Scene {
 
     // Live Pixel-Art Car preview inside status pill (cleanly padded from text)
     const carX = pillLeft + (isNarrow ? 54 : 64);
-    const carScale = isNarrow ? 0.86 : 0.92;
+    const carScale = isNarrow ? 1.1 : 1.2;
     if (underglowHex !== null) {
       stripBg.fillStyle(underglowHex, 0.5);
       stripBg.fillEllipse(carX, stripY + 12, isNarrow ? 70 : 80, 8);

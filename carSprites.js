@@ -1670,7 +1670,11 @@ function applyFinishingPass(ctx) {
 
 // Turns the smooth vector render into true pixel art: hard silhouette edges, a limited colour
 // palette (banded shading) and a chunky stepped ground shadow.
-function pixelize(octx, w, h, levels = 22) {
+// Low-res logical pixel grid: chunky Pixel Car Racer style sprites.
+const PIXEL_GRID_W = 64;
+const PIXEL_GRID_H = 24;
+
+function pixelize(octx, w, h, levels = 32) {
   const img = octx.getImageData(0, 0, w, h);
   const d = img.data;
   for (let i = 0; i < d.length; i += 4) {
@@ -1681,9 +1685,10 @@ function pixelize(octx, w, h, levels = 22) {
     d[i + 2] = Math.min(255, Math.round(d[i + 2] / levels) * levels);
   }
   // Stepped contact shadow under the wheels
-  const shadowRows = [[34, 40, 110], [35, 30, 70]];
+  const sx = w / 96;
+  const shadowRows = [[Math.round(34 * h / 36), Math.round(40 * sx), 110]];
   for (const [y, half, alpha] of shadowRows) {
-    for (let x = 48 - half; x <= 48 + half; x++) {
+    for (let x = Math.round(48 * sx) - half; x <= Math.round(48 * sx) + half; x++) {
       const idx = (y * w + x) * 4;
       if (d[idx + 3] === 0) { d[idx] = 0; d[idx + 1] = 0; d[idx + 2] = 0; d[idx + 3] = alpha; }
     }
@@ -1711,11 +1716,13 @@ export function renderCarSpriteCanvas(scene, key, style, hexColor, pixelScale = 
   const off = typeof document !== 'undefined' ? document.createElement('canvas') : null;
   if (off) {
     // Pixel-art path: draw on a 96x36 pixel grid, harden it, then scale up with no smoothing.
-    off.width = 96;
-    off.height = 36;
+    off.width = PIXEL_GRID_W;
+    off.height = PIXEL_GRID_H;
     const octx = off.getContext('2d', { willReadFrequently: true });
+    octx.scale(PIXEL_GRID_W / 96, PIXEL_GRID_H / 36);
     paintCar(octx);
-    pixelize(octx, 96, 36);
+    octx.setTransform(1, 0, 0, 1, 0, 0);
+    pixelize(octx, PIXEL_GRID_W, PIXEL_GRID_H);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(off, 0, 0, w, h);

@@ -51,7 +51,7 @@ Pick **CAREER** on the menu — a story card shows the chapter, rival, objective
 | **III: The Legend** (REP 1,500–4,000) | Hypercar Showdown → Terminal Velocity → Rematch (Rusty returns) → World Drag Finals → Legends Night → **Hall of Fame** (`$250,000` finale) |
 
 ### 🏎️ Model Upgrades
-- **True pixel art:** every car is drawn on a 96×36 pixel grid with hard edges, banded shading and a stepped ground shadow, then scaled up with no smoothing — chunky pixels like a real pixel-art racer.
+- **True pixel art:** every car is drawn on a chunky 64×24 pixel grid with hard edges, banded shading and a stepped ground shadow, then scaled up with no smoothing — chunky pixels like a real pixel-art racer.
 - **Factory colours:** real-named cars default to their real paint (Hellcat Plum Crazy, C8 Z06 Accelerate Yellow, Huracán Verde Mantis, EK9 Championship White, FD3S Vintage Red, ...) until you repaint them.
 - **Ferrari F40** redrawn as a proper pixelated F40: low wedge nose, steep windscreen, louvered Plexiglass engine deck, integrated tail wing, rear-fender extractors, door NACA scoop, yellow prancing-horse badge and centre-lock wheels.
 - **Every car** also gets a clearcoat sheen pass and headlight/tail-light glow.

@@ -9,6 +9,9 @@
 import { getTrack, getSkyColors, getParallaxPositions, drawParallaxLayer, getWeatherEffect } from './tracks.js';
 import { createPixelCarTexture, getCarStyleForId } from './pixelArt.js';
 
+// Cars are drawn bigger on the strip for a chunky Pixel Car Racer feel.
+const CAR_DISPLAY_SCALE = 1.3;
+
 export class RaceTrack {
   constructor(scene) {
     this.scene = scene;
@@ -443,7 +446,7 @@ export class RaceTrack {
     if (this.carRef) {
       this.carRef.setVisible(false);
     }
-    this.carVisual = this.scene.add.container(this.startDistance, this.roadY + 20);
+    this.carVisual = this.scene.add.container(this.startDistance, this.roadY + 16).setScale(CAR_DISPLAY_SCALE);
 
     const g = this.scene.add.graphics();
     g.fillStyle(0x000000, 0.45);
@@ -503,7 +506,7 @@ export class RaceTrack {
   }
 
   createOpponentCarVisual() {
-    this.opponentCarVisual = this.scene.add.container(this.startDistance, this.roadY + 60);
+    this.opponentCarVisual = this.scene.add.container(this.startDistance, this.roadY + 68).setScale(CAR_DISPLAY_SCALE);
 
     const g = this.scene.add.graphics();
     g.fillStyle(0x000000, 0.45);
@@ -531,7 +534,7 @@ export class RaceTrack {
 
   // Ghost car for replay racing
   createGhostCarVisual() {
-    this.ghostCarVisual = this.scene.add.container(this.startDistance, this.roadY + 20);
+    this.ghostCarVisual = this.scene.add.container(this.startDistance, this.roadY + 16).setScale(CAR_DISPLAY_SCALE);
     this.ghostCarVisual.setAlpha(0.45);
 
     const style = this.customBodyStyle || getCarStyleForId(this.scene?.carId || 1);
@@ -600,7 +603,7 @@ export class RaceTrack {
     this.pitchAngle = (this.pitchAngle || 0) * 0.86 + targetPitch * 0.14;
 
     if (this.carVisual) {
-      this.carVisual.setY(this.roadY + 20 + this.suspensionOffset);
+      this.carVisual.setY(this.roadY + 16 + this.suspensionOffset);
       this.carVisual.setAngle(this.reducedMotion ? 0 : this.pitchAngle);
     }
 
